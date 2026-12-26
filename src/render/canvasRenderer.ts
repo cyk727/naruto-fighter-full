@@ -1,3 +1,4 @@
+import {drawBasketballProjectile,drawXiaoheiziMoveVisual} from './fighters/xiaoheizi';
 import type {MinionEntity} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
 import {drawGouyeMoveVisual,drawGroundCrackHazard} from './fighters/gouyeRenderer';
@@ -266,7 +267,9 @@ export class CanvasRenderer {
         if (cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
           ctx.save();
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
-          if (!paintSkill(ctx, move, f.stateFrame))
+          if(cfg.appearance==='XIAOHEIZI_KUN'){
+            drawXiaoheiziMoveVisual(ctx,move.visualStyle,f.stateFrame,f.facing);
+          }else if (!paintSkill(ctx, move, f.stateFrame))
             this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
           ctx.restore();
         }
@@ -300,7 +303,7 @@ export class CanvasRenderer {
       cfg.appearance === 'GOUJUN_BEAR' || cfg.appearance === 'GOUDIE_PUPPY' ||
       cfg.appearance === 'WAIGUA_PUPPY' ||
       cfg.appearance === 'WANZI_PUPPY' || cfg.appearance === 'GOUYE_PUPPY' || cfg.appearance === 'HAHA_PUPPY';
-    const ty=sy-(isPuppy?116:cfg.appearance==='NAIWA_FROG'?139:166);
+    const ty=sy-(isPuppy?116:cfg.appearance==='NAIWA_FROG'?139:cfg.appearance==='XIAOHEIZI_KUN'?(move?.id==='ULTIMATE'?155:130):166);
     ctx.shadowColor='#020d20';ctx.shadowBlur=5;
     ctx.fillText('P'+(f.slot+1)+(this.showDebugBoxes?' '+stateLabel:''),sx,ty);
     ctx.beginPath();ctx.moveTo(sx-4,ty+3);ctx.lineTo(sx+4,ty+3);ctx.lineTo(sx,ty+7);ctx.fill();
@@ -599,7 +602,9 @@ export class CanvasRenderer {
     ctx.ellipse(sx, groundY, 20, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if(p.kind==='DOG_ARMY_PUPPY'){
+    if(p.kind==='BASKETBALL'){
+      drawBasketballProjectile(ctx,p,sx,groundY);
+    }else if(p.kind==='DOG_ARMY_PUPPY'){
       ctx.translate(sx,groundY);ctx.scale(.61*p.facing,.61);
       const stride=p.id*7-p.remainingFrames;
       const trail=ctx.createLinearGradient(-148,0,0,0);

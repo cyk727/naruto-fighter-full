@@ -132,7 +132,8 @@ export class SoundEngine {
       if (f.state !== 'ATTACK' || !f.currentMove) continue;
       const cfg = configs[f.slot];
       if (f.stateFrame === 2 && (f.currentMove === 'A1' || f.currentMove === 'A2' || f.currentMove === 'A3')) {
-        this.playSwingWhoosh(cfg.appearance === 'SHIQI_YOUNG' ? 'blade' : 'paw');
+        if(cfg.appearance==='XIAOHEIZI_KUN')this.playBasketballBounce();
+        else this.playSwingWhoosh(cfg.appearance === 'SHIQI_YOUNG' ? 'blade' : 'paw');
       } else if (cfg.appearance === 'NAIWA_FROG' && f.currentMove === 'SKILL1' && f.stateFrame === 16) {
         playNaiwaBellyLaugh(this.getContext());
       }
@@ -186,6 +187,8 @@ export class SoundEngine {
       case 'ULTIMATE_CAST':
         if (configs[ev.slot].appearance === 'NAIWA_FROG') {
           playNaiwaManiacalLaugh(this.getContext());
+        } else if(configs[ev.slot].appearance==='XIAOHEIZI_KUN'){
+          this.playKunStageBeat();
         } else {
           this.playUltimateSurge();
         }
@@ -387,6 +390,62 @@ export class SoundEngine {
       this.playFrostWhoosh();
     } else if (kind === 'DROOL_SHOT') {
       this.playWaterBloop();
+    } else if(kind==='BASKETBALL'){
+      this.playBasketballBounce();
+    }
+  }
+
+  private playBasketballBounce(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(215, now);
+    osc.frequency.exponentialRampToValueAtTime(92, now + 0.085);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  private playKunStageBeat(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // 唱·跳·Rap·篮球：4 拍卡点电音合成节拍 + 篮球拍击回响
+    const notes = [330, 392, 440, 587, 523, 659];
+    notes.forEach((freq, idx) => {
+      const start = now + idx * 0.11;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'triangle' : 'sawtooth';
+      osc.frequency.setValueAtTime(freq, start);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.06, start + 0.08);
+      gain.gain.setValueAtTime(0.13, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.1);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.11);
+    });
+    // 同步三下篮球拍击底鼓
+    for (let i = 0; i < 3; i++) {
+      const t = now + i * 0.22;
+      const kick = ctx.createOscillator();
+      const kGain = ctx.createGain();
+      kick.type = 'sine';
+      kick.frequency.setValueAtTime(195, t);
+      kick.frequency.exponentialRampToValueAtTime(68, t + 0.1);
+      kGain.gain.setValueAtTime(0.22, t);
+      kGain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      kick.connect(kGain);
+      kGain.connect(ctx.destination);
+      kick.start(t);
+      kick.stop(t + 0.13);
     }
   }
 

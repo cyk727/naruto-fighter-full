@@ -118,10 +118,10 @@ article,.choices{--tint:#ff8766;--wash:#ba301c}
 #one .art.naiwa_frog{transform:none}
 #two .art.naiwa_frog{transform:scaleX(-1)}
 .choices>div{gap:.35cqw}
-#roster-modal .choices button{width:min(3.83cqw,10.5cqh);aspect-ratio:.84}
+#roster-modal .choices button{width:min(3.7cqw,10.5cqh);aspect-ratio:.84}
 @container arena (orientation:portrait){
-  .choices>div{display:grid;grid-template-columns:repeat(4,1fr);gap:1cqw}
-  #roster-modal .choices button{width:min(11cqw,7cqh);aspect-ratio:1}
+  .choices>div{display:grid;grid-template-columns:repeat(5,1fr);gap:.6cqw}
+  #roster-modal .choices button{width:min(8.5cqw,7cqh);aspect-ratio:1}
   .choices label{margin-bottom:.6cqh}
   .deck{grid-template-rows:65% 35%}
 }
@@ -190,5 +190,14 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 
 @container arena (max-width:810px) and (orientation:landscape){
  .choices button span{white-space:nowrap;font-size:clamp(8px,1.2cqw,10px);letter-spacing:-.06em}
- #roster-modal .choices button{width:4cqw;aspect-ratio:.76}
+ #roster-modal .choices button{width:3.75cqw;aspect-ratio:.73}
+}
+.art.xiaoheizi_kun,.face.xiaoheizi_kun{background-image:url('/assets/XIAOHEIZI_KUN.png')}
+.art.xiaoheizi_kun{background-size:460% auto;background-position:2% 35.6%}
+.face.xiaoheizi_kun{background-size:650% auto;background-position:6% 35%}
+#one .art.xiaoheizi_kun{transform:none}
+#two .art.xiaoheizi_kun{transform:scaleX(-1)}
+@container arena (orientation:landscape){
+ .deck{padding:0 2%;grid-template-columns:1fr 21% 1fr}
+ .choices button span{white-space:nowrap;font-size:clamp(8px,1.08cqw,16px);letter-spacing:-.05em}
 }

@@ -488,6 +488,10 @@ export function resolveCombatCollisions(
 
       if (boxesOverlap3D(projBox, hurtbox)) {
         proj.hitsRemaining -= 1;
+        // A clean bounce loses speed on contact so the remaining hits can catch the launch.
+        if(proj.kind==='BASKETBALL' && !isFighterGuarding(defender,defCfg)){
+          proj.vx=proj.facing*toFp(4.2);
+        }
         proj.hitCooldownFrames = proj.hitIntervalFrames;
         proj.hasHitAnyTarget = true;
         const shouldGrant = !proj.grantedChakra && proj.chakraGain > 0;

@@ -7,7 +7,7 @@ const portraits:Record<string,number[]> = {
   shiqi_young:[100,136,348], goudie_puppy:[545,263,325], waigua_puppy:[1040,285,337]
 };
 const newcomers:Record<string,HTMLImageElement>={}
-for(const [id,url] of Object.entries({naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
+for(const [id,url] of Object.entries({xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
   const img=new Image()
   img.src=url
   newcomers[id]=img
@@ -19,6 +19,10 @@ atlas.src='/assets/roster.png';
 export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:number,size:number){
   const portrait=newcomers[id]
   if(portrait?.naturalWidth){
+    if(id==='xiaoheizi_kun'){
+      ctx.drawImage(portrait,53,281,152,152,x,y,size,size)
+      return
+    }
     if(id==='naiwa_frog'){
       ctx.drawImage(portrait,45,10,224,224,x,y,size,size)
       return

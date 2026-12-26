@@ -1,3 +1,4 @@
+import { XIAOHEIZI_KUN_CONFIG } from '../src/content/fighters/xiaoheiziKun';
 import { getFighterSkillCard } from '../src/content/fighterSkillCards';
 import { getNinjaConfig, listNinjas } from '../src/content/registry';
 import { NAIWA_FROG_CONFIG } from '../src/content/fighters/naiwaFrog';
@@ -697,7 +698,7 @@ describe('movement and attack handoff', () => {
 describe('mobile held attack',()=>{
   const held=InputBit.HOLD_ATTACK;
   const roster=[SHIQI_YOUNG_CONFIG,GOUDIE_PUPPY_CONFIG,WAIGUA_PUPPY_CONFIG,
-    WANZI_PUPPY_CONFIG,HAHA_PUPPY_CONFIG,GOUYE_PUPPY_CONFIG,GOUJUN_BEAR_CONFIG,NAIWA_FROG_CONFIG];
+    WANZI_PUPPY_CONFIG,HAHA_PUPPY_CONFIG,GOUYE_PUPPY_CONFIG,GOUJUN_BEAR_CONFIG,NAIWA_FROG_CONFIG,XIAOHEIZI_KUN_CONFIG];
   function fight(cfg:NinjaConfig){
     const pair:[NinjaConfig,NinjaConfig]=[cfg,SHIQI_YOUNG_CONFIG];
     const w=createInitialWorld(...pair);
@@ -711,7 +712,7 @@ describe('mobile held attack',()=>{
     it(cfg.id+' repeats the entire chain without a queued follow-up after release',()=>{
       const {f,step}=fight(cfg);
       const chain:string[]=[];
-      const expected=cfg===NAIWA_FROG_CONFIG?['A1','A2','A3','A4']:cfg===SHIQI_YOUNG_CONFIG?['A1','A2','A3']:['A1','A2','A3','A4','A5'];
+      const expected=(cfg===XIAOHEIZI_KUN_CONFIG||cfg===NAIWA_FROG_CONFIG)?['A1','A2','A3','A4']:cfg===SHIQI_YOUNG_CONFIG?['A1','A2','A3']:['A1','A2','A3','A4','A5'];
       for(let t=0;t<150 && chain.length<=expected.length;t++){
         step(held);
         if(f.currentMove && !f.stateFrame)chain.push(f.currentMove);
@@ -772,7 +773,7 @@ describe('mobile held attack',()=>{
   });
 });
 
-describe('8 角色实战平衡调优与速查卡完整性', () => {
+describe('9 角色实战平衡调优与速查卡完整性', () => {
   it('单次格挡招式抵挡多段攻击时最多只回复1颗奥义豆', () => {
     const PAIR: [NinjaConfig, NinjaConfig] = [GOUJUN_BEAR_CONFIG, WAIGUA_PUPPY_CONFIG];
     const world = createInitialWorld(GOUJUN_BEAR_CONFIG, WAIGUA_PUPPY_CONFIG);
@@ -792,7 +793,7 @@ describe('8 角色实战平衡调优与速查卡完整性', () => {
 
   it('全部已注册角色均拥有完整的选角技能速查卡', () => {
     const fighters = listNinjas();
-    expect(fighters.length).toBeGreaterThanOrEqual(8);
+    expect(fighters.length).toBeGreaterThanOrEqual(9);
     for (const cfg of fighters) {
       const card = getFighterSkillCard(cfg.id);
       expect(card.id).toBe(cfg.id);
@@ -807,7 +808,7 @@ describe('8 角色实战平衡调优与速查卡完整性', () => {
 describe('耐打血量档位与火影决斗场 3v3 车轮生存战', () => {
   it('全部正式角色均处于 15500~16800 耐打血量档位', () => {
     const fighters = listNinjas().filter((c) => c.id !== 'prototype');
-    expect(fighters.length).toBe(8);
+    expect(fighters.length).toBe(9);
     for (const cfg of fighters) {
       expect(cfg.maxHp).toBeGreaterThanOrEqual(15500);
       expect(cfg.maxHp).toBeLessThanOrEqual(16800);
@@ -874,5 +875,66 @@ describe('耐打血量档位与火影决斗场 3v3 车轮生存战', () => {
     }
     expect(world.teams[1].defeatedCount).toBe(3);
     expect(world.winnerSlot).toBe(0);
+  });
+});
+
+describe('小黑子（练习两年半）专属战斗机制', () => {
+  const PAIR: [NinjaConfig, NinjaConfig] = [
+    XIAOHEIZI_KUN_CONFIG,
+    SHIQI_YOUNG_CONFIG,
+  ];
+
+  it('1技能·铁山靠自带起手霸体，高速撞飞对手并回复1豆', () => {
+    const world = createInitialWorld(XIAOHEIZI_KUN_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(570);
+    world.fighters[0].chakra = 0;
+
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 25; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.fighters[0].chakra).toBe(1);
+    expect(world.fighters[1].hp).toBe(SHIQI_YOUNG_CONFIG.maxHp - 840);
+    expect(world.fighters[1].x).toBeGreaterThan(toFp(620));
+  });
+
+  it('2技能·只因篮球抛出高速弹跳篮球飞行道具，命中对手多段弹跳并回1豆', () => {
+    const world = createInitialWorld(XIAOHEIZI_KUN_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(420);
+    world.fighters[1].x = toFp(620);
+    world.fighters[0].chakra = 0;
+
+    let hits = 0;
+    let spawnedBasketball = false;
+    stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 40; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+      hits += world.events.filter((event) => event.type === 'HIT').length;
+      if (world.projectiles.some((p) => p.kind === 'BASKETBALL')) {
+        spawnedBasketball = true;
+      }
+    }
+
+    expect(hits).toBe(3);
+    expect(spawnedBasketball).toBe(true);
+    expect(world.fighters[0].chakra).toBe(1);
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 300);
+  });
+
+  it('3技能·鸡你太美消耗4豆，聚光灯舞台3段连击造成高额爆发伤害', () => {
+    const world = createInitialWorld(XIAOHEIZI_KUN_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(460);
+    world.fighters[1].x = toFp(560);
+    world.fighters[0].chakra = 4;
+
+    stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].chakra).toBe(0);
+    for (let i = 0; i < 64; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2200);
   });
 });

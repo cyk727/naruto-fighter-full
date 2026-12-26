@@ -54,7 +54,8 @@ export type ProjectileKind =
   | 'ICE_BREATH'
   | 'SNOWBALL'
   | 'DROOL_SHOT'
-  | 'DOG_ARMY_PUPPY';
+  | 'DOG_ARMY_PUPPY'
+  | 'BASKETBALL';
 
 export type MoveVisualStyle =
   | 'PUNCH'
@@ -96,6 +97,11 @@ export type MoveVisualStyle =
   | 'FROG_STOMP'
   | 'BELLY_BOUNCE'
   | 'TONGUE_PULL'
+  | 'KUN_DRIBBLE'
+  | 'KUN_SPIN'
+  | 'IRON_SHOULDER'
+  | 'BASKETBALL_THROW'
+  | 'CHICKEN_BEAUTIFUL'
   | 'FROG_LAUGH'
   | 'DOG_ARMY_CALL'
   | 'ULTIMATE';
@@ -256,7 +262,8 @@ export interface NinjaConfig {
     | 'HAHA_PUPPY'
     | 'GOUYE_PUPPY'
     | 'GOUJUN_BEAR'
-    | 'NAIWA_FROG';
+    | 'NAIWA_FROG'
+    | 'XIAOHEIZI_KUN';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
   /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */

@@ -94,6 +94,16 @@ const CARDS: Record<string, FighterSkillCard> = {
     skill3: '3技·奶蛙魔性大笑：4豆捂肚癫狂大笑3段范围音波+减速+回750血（附笑瘫倒放）',
     tip: '快乐续航：血量不健康就用2技长舌吸一口，满4豆开声音放3技体验精神攻击！',
   },
+  xiaoheizi_kun: {
+    id: 'xiaoheizi_kun',
+    roleTag: '铁山篮球',
+    difficulty: 2,
+    normal: '4A：胯下运球 → 转身背运 → 指尖转球挑飞 → 背带裤滑步暴扣',
+    skill1: '1技·铁山靠：第4至15帧带霸体的招牌侧肩高速猛撞，撞飞对手并扫地',
+    skill2: '2技·只因篮球：向前拍出高速弹跳篮球，最多命中3次并扫地',
+    skill3: '3技·鸡你太美：4豆聚光灯舞台落下，唱跳Rap篮球3段范围连击，铁山靠收尾',
+    tip: '丝滑连招：2技扔出篮球封路起手 → 霸体1技铁山靠撞飞 → 接4A暴扣或开舞台大招！',
+  },
   prototype: {
     id: 'prototype',
     roleTag: '白盒测试',

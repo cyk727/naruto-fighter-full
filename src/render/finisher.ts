@@ -5,7 +5,7 @@ import type {WorldState,PlayerSlot} from '../core/types'
 
 type C=CanvasRenderingContext2D
 const palette:Record<string,string>={
-  naiwa_frog:'#ffe683',goujun_bear:'#64cbff',shiqi_young:'#ffe294',goudie_puppy:'#ff573c',waigua_puppy:'#79f4ff',
+  xiaoheizi_kun:'#ffad54',naiwa_frog:'#ffe683',goujun_bear:'#64cbff',shiqi_young:'#ffe294',goudie_puppy:'#ff573c',waigua_puppy:'#79f4ff',
   wanzi_puppy:'#ffbc64',haha_puppy:'#48c6ff',gouye_puppy:'#d595ff'
 }
 const tau=Math.PI*2
@@ -81,6 +81,21 @@ export function finisher(c:C,w:WorldState,slot:PlayerSlot,cfg:NinjaConfig,cam:nu
       const x=45+clamp((t-18)/21)*j*102
       c.beginPath();c.ellipse(x,-58,10+2*j,26+j*11,0,0,tau);c.stroke()
     }
+  }else if(id==='xiaoheizi_kun'){
+    for(const beat of [10,23,37]){
+      const u=clamp((t-beat+2)/12)
+      if(!u||u===1)continue
+      c.save()
+      c.globalAlpha*=Math.sin(Math.PI*u)
+      c.translate(45,-48)
+      for(let j=0;j<10;j++){
+        c.rotate(tau/10)
+        const r=36+u*88
+        c.fillStyle=j%2?'#ffc444':'#ff7133'
+        polygon(c,[r,-3,r+48*(1-u),0,r,3])
+      }
+      c.restore()
+    }
   }else if(id==='naiwa_frog'){
     for(let j=0;j<3;j++){
       const u=clamp((t-6-j*12)/18)
@@ -136,7 +151,7 @@ export function cutIn(c:C,cfg:NinjaConfig,t:number,slot:PlayerSlot){
   c.save()
   const size=267+t*1.3
   c.translate(140+t*.9,82)
-  if(cfg.id!=='shiqi_young'&&cfg.id!=='naiwa_frog'&&cfg.id!=='goujun_bear')c.scale(-1,1)
+  if(cfg.id!=='xiaoheizi_kun'&&cfg.id!=='shiqi_young'&&cfg.id!=='naiwa_frog'&&cfg.id!=='goujun_bear')c.scale(-1,1)
   drawPortrait(c,cfg.id,-size/2,-size*.56,size)
   c.restore()
   c.fillStyle=color;polygon(c,[0,140,660,94,0,153])

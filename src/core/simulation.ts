@@ -251,6 +251,11 @@ export function stepWorld(
   for (const proj of world.projectiles) {
     proj.x += proj.vx;
     proj.remainingFrames -= 1;
+    if(proj.kind==='BASKETBALL'){
+      // Twelve-frame parabolic bounces. Drawing and collision share one fixed-point height.
+      const phase=(78-proj.remainingFrames)%12;
+      proj.y=Math.trunc(toFp(28)*phase*(12-phase)/36);
+    }
     if (proj.hitCooldownFrames > 0) proj.hitCooldownFrames -= 1;
   }
 
@@ -579,6 +584,8 @@ export function computeWorldHash(world: WorldState): number {
     mix(p.z);
     mix(p.y);
     mix(p.hitsRemaining);
+    mix(p.hitCooldownFrames);
+    mix(p.vx);
   }
 
   mix(world.groundItems.length);
