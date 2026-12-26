@@ -13,6 +13,8 @@ import {
   toFp,
 } from './constants';
 import { handleRoundElimination, isFighterInvulnerable, resolveCombatCollisions } from './combat';
+import { DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL } from './scrolls';
+import type { ScrollId } from './scrolls';
 import { InputBit } from './types';
 import { getHorizontalAxis } from './input';
 import { stepFighterFSM } from './fighterFsm';
@@ -30,7 +32,8 @@ function createFighter(
   config: NinjaConfig,
   startXPx: number,
   startZPx: number,
-  facing: 1 | -1
+  facing: 1 | -1,
+  scrollId: ScrollId
 ): FighterEntity {
   return {
     slot,
@@ -61,6 +64,9 @@ function createFighter(
     subCooldownFrames: 0,
     skill1CooldownFrames: 0,
     skill2CooldownFrames: 0,
+    scrollId,
+    scrollCooldownFrames: 0,
+    scrollArmorFrames: 0,
     skill2Stage2Frames: 0,
     weaponDropped: false,
     empoweredBasicFrames: 0,
@@ -78,7 +84,8 @@ function createFighter(
 
 export function createInitialWorld(
   p1Input: NinjaConfig | NinjaConfig[],
-  p2Input: NinjaConfig | NinjaConfig[]
+  p2Input: NinjaConfig | NinjaConfig[],
+  scrolls: [ScrollId, ScrollId] = [DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL]
 ): WorldState {
   const p1Team = Array.isArray(p1Input) ? p1Input : [p1Input];
   const p2Team = Array.isArray(p2Input) ? p2Input : [p2Input];
@@ -101,16 +108,18 @@ export function createInitialWorld(
         rosterIds: p1Team.map((c) => c.id),
         activeIndex: 0,
         defeatedCount: 0,
+        scrollId: scrolls[0],
       },
       {
         rosterIds: p2Team.map((c) => c.id),
         activeIndex: 0,
         defeatedCount: 0,
+        scrollId: scrolls[1],
       },
     ],
     fighters: [
-      createFighter(0, p1First, 470, 125, 1),
-      createFighter(1, p2First, 930, 125, -1),
+      createFighter(0, p1First, 470, 125, 1, scrolls[0]),
+      createFighter(1, p2First, 930, 125, -1, scrolls[1]),
     ],
     projectiles: [],
     decoys: [],
@@ -156,7 +165,7 @@ function advanceNextTeamRound(
       const healAmount = Math.trunc((current.maxHp * ROUND_WIN_HEAL_PCT) / 100);
       const nextHp = Math.min(current.maxHp, Math.max(1, current.hp) + healAmount);
       const savedChakra = current.chakra;
-      const fresh = createFighter(slot, currentCfg, startX, 125, facing);
+      const fresh = createFighter(slot, currentCfg, startX, 125, facing, team.scrollId);
       fresh.hp = nextHp;
       fresh.chakra = savedChakra;
       world.fighters[slot] = fresh;
@@ -164,7 +173,7 @@ function advanceNextTeamRound(
       team.activeIndex = Math.min(team.defeatedCount, team.rosterIds.length - 1);
       const nextId = team.rosterIds[team.activeIndex];
       const nextCfg = resolveConfig ? resolveConfig(nextId) : configs[slot];
-      world.fighters[slot] = createFighter(slot, nextCfg, startX, 125, facing);
+      world.fighters[slot] = createFighter(slot, nextCfg, startX, 125, facing, team.scrollId);
     }
   }
 }
@@ -206,7 +215,7 @@ export function stepWorld(
     for (const f of world.fighters) {
       const bits = f.slot === 0 ? inputs.p1 : inputs.p2;
       const buttons = InputBit.ATTACK | InputBit.SKILL1 | InputBit.SKILL2 |
-        InputBit.ULTIMATE | InputBit.SUBSTITUTE;
+        InputBit.ULTIMATE | InputBit.SUBSTITUTE | InputBit.SCROLL;
       const presses = bits & ~f.prevInputBits & buttons;
       if (presses) f.stopFacing = getHorizontalAxis(bits);
       f.stopPresses |= presses;
@@ -236,8 +245,9 @@ export function stepWorld(
   // 1. 状态机推进
   for (const f of [f0, f1]) {
     const bits = f.slot === 0 ? inputs.p1 : inputs.p2;
+    const oppSlot = f.slot === 0 ? 1 : 0;
     f.prevInputBits &= ~f.stopPresses;
-    stepFighterFSM(world, f, f.slot === 0 ? f1 : f0, configs[f.slot], bits | f.stopPresses);
+    stepFighterFSM(world, f, f.slot === 0 ? f1 : f0, configs[f.slot], bits | f.stopPresses, configs[oppSlot]);
     f.stopPresses = 0;
     f.stopFacing = 0;
     f.prevInputBits = bits;
@@ -444,9 +454,29 @@ export function stepWorld(
       const enemyCfg = configs[enemySlot];
       const halfW = Math.trunc(hz.width / 2);
 
+      // 风杀阵持续吸附效果：把附近敌人拉向风眼中心
+      if (
+        hz.pullStrength &&
+        hz.pullStrength > 0 &&
+        enemy.y <= toFp(85) &&
+        !isFighterInvulnerable(enemy, enemyCfg) &&
+        Math.abs(enemy.x - hz.x) <= halfW + toFp(55) &&
+        Math.abs(enemy.z - hz.z) <= hz.zHalfWidth + toFp(38)
+      ) {
+        const pullDx = hz.x - enemy.x;
+        const pullDz = hz.z - enemy.z;
+        if (Math.abs(pullDx) > toFp(8)) {
+          enemy.x = clampInt(enemy.x + (pullDx > 0 ? hz.pullStrength : -hz.pullStrength), ARENA_MIN_X, ARENA_MAX_X);
+        }
+        if (Math.abs(pullDz) > toFp(8)) {
+          const zPull = Math.trunc(hz.pullStrength * 65 / 100);
+          enemy.z = clampInt(enemy.z + (pullDz > 0 ? zPull : -zPull), ARENA_MIN_Z, ARENA_MAX_Z);
+        }
+      }
+
       if (
         hz.tickCooldownFrames === 0 &&
-        enemy.y <= toFp(26) &&
+        enemy.y <= (hz.kind === 'WIND_VORTEX' ? toFp(80) : toFp(26)) &&
         !isFighterInvulnerable(enemy, enemyCfg) &&
         Math.abs(enemy.x - hz.x) <= halfW &&
         Math.abs(enemy.z - hz.z) <= hz.zHalfWidth
@@ -567,6 +597,8 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.subCooldownFrames);
     mix(f.skill1CooldownFrames);
     mix(f.skill2CooldownFrames);
+    mix(f.scrollCooldownFrames);
+    mix(f.scrollArmorFrames);
     mix(f.skill2Stage2Frames);
     mix(f.weaponDropped ? 1 : 0);
     mix(f.empoweredBasicFrames);

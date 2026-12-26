@@ -219,19 +219,48 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 
 /* 选角栏改为规整两行网格（每行最多 6 人，桌面与手机横竖屏皆清晰不拥挤） */
 #roster-modal{grid-template-rows:11% 55% 34%}
-.choices>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.36cqw .38cqw;justify-items:center}
-#roster-modal .choices button{width:min(5.25cqw,10.2cqh);aspect-ratio:.92}
-.choices label{margin-bottom:.7cqh}
+.choices-head{display:flex;align-items:center;justify-content:center;gap:.8cqw;margin-bottom:.6cqh}
+.choices-head label{margin-bottom:0}
+#roster-modal .scroll-pick-btn{
+  padding:.18em .65em;border:1px solid var(--scroll-color,#f59e0b);border-radius:3px;
+  background:#07182bd9;color:var(--scroll-color,#f59e0b);font-weight:800;font-size:.82em;
+  white-space:nowrap;transform:skew(-8deg)
+}
+#roster-modal .scroll-pick-btn:hover{filter:brightness(1.22)}
+.choices>#p1-roster-list,.choices>#p2-roster-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.36cqw .38cqw;justify-items:center}
+#roster-modal .choices>#p1-roster-list button,#roster-modal .choices>#p2-roster-list button{width:min(5.25cqw,10.2cqh);aspect-ratio:.92}
 .deck{padding:0 2%;grid-template-columns:1fr 20% 1fr}
+
+/* 移动端秘卷弧形按钮 */
+.btn-scroll{
+  right:162px;bottom:140px;width:52px;height:52px;
+  background:radial-gradient(circle at 30% 30%,rgba(245,158,11,.92),rgba(146,64,14,.92))
+}
+body.touch-mode .btn-scroll{bottom:146px;right:164px}
+
+/* 练功房顶部轻浮控制台 */
+.practice-panel{
+  position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:12;
+  display:flex;flex-wrap:wrap;justify-content:center;gap:5px;
+  padding:4px 8px;border-radius:8px;background:rgba(4,16,32,.84);
+  border:1px solid rgba(237,198,138,.45);backdrop-filter:blur(4px)
+}
+.prac-btn{
+  border:1px solid rgba(148,163,184,.4);border-radius:4px;background:rgba(15,23,42,.85);
+  color:#cbd5e1;font-size:11px;font-weight:700;padding:3px 7px;cursor:pointer
+}
+.prac-btn.active{border-color:#38bdf8;color:#7dd3fc;background:rgba(14,116,144,.32)}
+.prac-btn:hover{filter:brightness(1.2)}
+
 @container arena (max-width:810px) and (orientation:landscape){
- .choices>div{gap:.3cqw}
- #roster-modal .choices button{width:min(5.5cqw,9.5cqh);aspect-ratio:.86}
+ .choices>#p1-roster-list,.choices>#p2-roster-list{gap:.3cqw}
+ #roster-modal .choices>#p1-roster-list button,#roster-modal .choices>#p2-roster-list button{width:min(5.5cqw,9.5cqh);aspect-ratio:.86}
  .choices button span{white-space:nowrap;font-size:clamp(8px,1.15cqw,10px);letter-spacing:-.05em}
 }
 @container arena (orientation:portrait){
  #roster-modal{grid-template-rows:13% 49% 38%}
- .choices>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.5cqw}
- #roster-modal .choices button{width:min(7.5cqw,6.7cqh);aspect-ratio:.95}
- .choices label{margin-bottom:.5cqh}
+ .choices>#p1-roster-list,.choices>#p2-roster-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.5cqw}
+ #roster-modal .choices>#p1-roster-list button,#roster-modal .choices>#p2-roster-list button{width:min(7.5cqw,6.7cqh);aspect-ratio:.95}
+ .choices-head{margin-bottom:.4cqh;gap:1cqw}
  .deck{grid-template-rows:66% 34%;padding:0 1.5%}
 }

@@ -1,0 +1,154 @@
+/**
+ * 全 11 角色开场/KO 专属彩蛋互动台词库（纯数据模块，零 DOM 依赖）
+ * - 命中特定 CP / 兄弟 / 梗图宿敌组合时弹出双人专属互喷气泡
+ * - 其余对局弹出角色招牌个性化台词
+ */
+
+interface BanterPair {
+  a: string;
+  b: string;
+  lineA: string;
+  lineB: string;
+  winA: string;
+  winB: string;
+}
+
+const SPECIAL_PAIRS: readonly BanterPair[] = [
+  {
+    a: 'goudie_puppy',
+    b: 'waigua_puppy',
+    lineA: '歪瓜！今天不许再偷偷开挂！',
+    lineB: '哥，这叫科技与狠活，怎么能叫挂？',
+    winA: '开挂也打不过你狗爹，老实罚站！',
+    winB: '外挂一开，谁也不爱，哥承让啦～',
+  },
+  {
+    a: 'goudie_puppy',
+    b: 'wanzi_puppy',
+    lineA: '丸子别滚雪球了，来切磋两招！',
+    lineB: '好咧狗爹！看我三兄弟抱团大法！',
+    winA: '小丸子雪球滚得还不够圆啊！',
+    winB: '嘻嘻，大雪球碾压成功！',
+  },
+  {
+    a: 'xiaoheizi_kun',
+    b: 'naiwa_frog',
+    lineA: '厉不厉害你鸡哥？先吃我一记铁山靠！',
+    lineB: '鹅哈哈哈哈哈哈哈笑死本蛙了！',
+    winA: '练习两年半，专治魔性大笑！',
+    winB: '鹅哈哈哈！运球运到蛙肚皮上啦！',
+  },
+  {
+    a: 'sikong_thunder',
+    b: 'xiaoheizi_kun',
+    lineA: '敬肘不吃吃罚肘！雷霆之力懂不懂？',
+    lineB: '这球我练了两年半，可不怕你的肘！',
+    winA: '以雷霆击碎篮球！哈哈哈！',
+    winB: '背带裤闪避罚肘，鸡你太美拿下！',
+  },
+  {
+    a: 'sikong_thunder',
+    b: 'bohe_cat',
+    lineA: '小猫崽子，挡得住我的雷霆万钧吗？',
+    lineB: '哼！本薄荷龙卷风把你电弧全吹散！',
+    winA: '风助雷势，这局雷霆之王笑纳了！',
+    winB: '吹飞大叔！薄荷猫猫天下第一！',
+  },
+  {
+    a: 'goujun_bear',
+    b: 'goudie_puppy',
+    lineA: '狗爹，看看谁才是狗家军真老大！',
+    lineB: '好小子，还敢带帽子跟本爹叫板！',
+    winA: '狗家军全员出击，稳稳拿下！',
+    winB: '红眼一开，小狗全给我立正！',
+  },
+  {
+    a: 'haha_puppy',
+    b: 'gouye_puppy',
+    lineA: '狗爷别团成球撞我，我吐你一脸口水！',
+    lineB: '哈哈你转晕之前先吃我一记裂地！',
+    winA: '哈哈哈！高压口水炮真解气！',
+    winB: '滚球拐弯专治转圈圈！',
+  },
+  {
+    a: 'shiqi_young',
+    b: 'sikong_thunder',
+    lineA: '短刃也能斩雷霆，请赐教！',
+    lineB: '少年好胆识，先接我一招奔雷疾！',
+    winA: '刀光快过闪电，承让了！',
+    winB: '小友刀法凌厉，可惜雷霆更胜一筹！',
+  },
+  {
+    a: 'bohe_cat',
+    b: 'naiwa_frog',
+    lineA: '这只黄胖蛙怎么一直在怪笑呀？',
+    lineB: '鹅哈哈哈哈小蓝猫别过来吹风啊！',
+    winA: '哼，再也不许对着本猫怪笑了！',
+    winB: '太极肚皮稳如泰山，鹅哈哈哈！',
+  },
+  {
+    a: 'waigua_puppy',
+    b: 'wanzi_puppy',
+    lineA: '丸子，猜猜我这把外挂抽什么？',
+    lineB: '管你抽什么，先吃我一个大雪球！',
+    winA: '天命欧皇，瞬身背后拿下！',
+    winB: '兄弟切磋，丸子大获全胜！',
+  },
+];
+
+const DEFAULT_INTRO: Record<string, string> = {
+  shiqi_young: '短刃出鞘，请指教！',
+  goudie_puppy: '兄弟们，准备看狗爹开红眼！',
+  waigua_puppy: '先声明啊，我这可不是外挂！',
+  wanzi_puppy: '滚个大雪球请你吃～',
+  haha_puppy: '哈哈哈！看我转晕你！',
+  gouye_puppy: '团成毛球，全速冲撞！',
+  goujun_bear: '帽子已就位，狗家军待命！',
+  naiwa_frog: '太极起手，准备听蛙笑吧～',
+  xiaoheizi_kun: '练习两年半，唱跳Rap篮球！',
+  bohe_cat: '哼！别惹生气的薄荷猫猫！',
+  sikong_thunder: '以雷霆，击碎黑暗！',
+};
+
+const DEFAULT_WIN: Record<string, string> = {
+  shiqi_young: '拾刃归鞘，胜负已分。',
+  goudie_puppy: '汪！狗爹的红眼无人能挡！',
+  waigua_puppy: '纯手法，绝对没开科技！',
+  wanzi_puppy: '三兄弟齐心，轻松拿捏！',
+  haha_puppy: '哈哈哈哈太好玩啦！',
+  gouye_puppy: '地面都裂开了，服不服？',
+  goujun_bear: '帽子防反，狗家军大胜！',
+  naiwa_frog: '鹅哈哈哈哈哈哈哈！！',
+  xiaoheizi_kun: '只因你太美～收工！',
+  bohe_cat: '哼哼，龙卷风横扫全场 :3',
+  sikong_thunder: '雷霆之王，敬肘不吃吃罚肘！',
+};
+
+function findPair(id1: string, id2: string): { pair: BanterPair; swapped: boolean } | null {
+  for (const pair of SPECIAL_PAIRS) {
+    if (pair.a === id1 && pair.b === id2) return { pair, swapped: false };
+    if (pair.a === id2 && pair.b === id1) return { pair, swapped: true };
+  }
+  return null;
+}
+
+export function getIntroBanter(p1Id: string, p2Id: string): [string, string] {
+  const hit = findPair(p1Id, p2Id);
+  if (hit) {
+    return hit.swapped
+      ? [hit.pair.lineB, hit.pair.lineA]
+      : [hit.pair.lineA, hit.pair.lineB];
+  }
+  return [
+    DEFAULT_INTRO[p1Id] ?? '决斗开始！',
+    DEFAULT_INTRO[p2Id] ?? '放马过来！',
+  ];
+}
+
+export function getVictoryBanter(winnerId: string, loserId: string): string {
+  const hit = findPair(winnerId, loserId);
+  if (hit) {
+    return hit.swapped ? hit.pair.winB : hit.pair.winA;
+  }
+  return DEFAULT_WIN[winnerId] ?? '承让了！';
+}

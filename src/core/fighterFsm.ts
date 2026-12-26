@@ -6,6 +6,8 @@ import {
   BERSERK_SPEED_PCT,
   CHEAT_INVULN_FRAMES,
   CHEAT_SPEED_FRAMES,
+  FIXED_FPS,
+  MAX_CHAKRA,
   SLOW_SPEED_PCT,
   SPEED_BOOST_PCT,
   SUB_COOLDOWN_FRAMES,
@@ -17,6 +19,8 @@ import {
   WAKEUP_INVULN_FRAMES,
   toFp,
 } from './constants';
+import { applyScrollHit } from './combat';
+import { getScrollDef } from './scrolls';
 import { getDepthAxis, getHorizontalAxis, isJustPressed } from './input';
 import { clampInt } from './physics';
 import type {
@@ -357,6 +361,160 @@ function resetComboTracking(fighter: FighterEntity): void {
   fighter.protectionActive = false;
 }
 
+function tryTriggerScroll(
+  world: WorldState,
+  fighter: FighterEntity,
+  opponent: FighterEntity,
+  opponentConfig: NinjaConfig,
+  bits: number
+): boolean {
+  if (fighter.scrollCooldownFrames > 0) return false;
+  if (!isJustPressed(bits, fighter.prevInputBits, InputBit.SCROLL)) return false;
+  if (
+    fighter.state !== 'IDLE' &&
+    fighter.state !== 'MOVE' &&
+    fighter.state !== 'ATTACK'
+  ) {
+    return false;
+  }
+
+  const def = getScrollDef(fighter.scrollId);
+  fighter.scrollCooldownFrames = def.cooldownFrames;
+
+  let targetX = clampInt(fighter.x + fighter.facing * toFp(150), ARENA_MIN_X, ARENA_MAX_X);
+  let targetZ = fighter.z;
+
+  switch (fighter.scrollId) {
+    case 'SUPER_ARMOR': {
+      fighter.scrollArmorFrames = Math.max(fighter.scrollArmorFrames, Math.round(3.5 * FIXED_FPS));
+      targetX = fighter.x;
+      targetZ = fighter.z;
+      break;
+    }
+
+    case 'LIGHTNING_STRIKE': {
+      const dx = opponent.x - fighter.x;
+      if (dx !== 0) fighter.facing = dx > 0 ? 1 : -1;
+      const clampedOffset = Math.min(toFp(340), Math.max(toFp(65), Math.abs(dx)));
+      targetX = clampInt(fighter.x + fighter.facing * clampedOffset, ARENA_MIN_X, ARENA_MAX_X);
+      targetZ = clampInt(
+        fighter.z + Math.max(-toFp(64), Math.min(toFp(64), opponent.z - fighter.z)),
+        ARENA_MIN_Z,
+        ARENA_MAX_Z
+      );
+      if (
+        Math.abs(opponent.x - targetX) <= toFp(68) &&
+        Math.abs(opponent.z - targetZ) <= toFp(42)
+      ) {
+        applyScrollHit(world, fighter, opponent, opponentConfig, {
+          damage: 680,
+          hitstunFrames: 32,
+          hitstopFrames: 5,
+          knockbackX: 3.4,
+          launchY: 5.5,
+          hitsGrounded: true,
+        });
+      }
+      break;
+    }
+
+    case 'FROST_SNOW': {
+      targetX = clampInt(fighter.x + fighter.facing * toFp(145), ARENA_MIN_X, ARENA_MAX_X);
+      targetZ = fighter.z;
+      if (
+        Math.abs(opponent.x - targetX) <= toFp(110) &&
+        Math.abs(opponent.z - targetZ) <= toFp(56)
+      ) {
+        applyScrollHit(world, fighter, opponent, opponentConfig, {
+          damage: 620,
+          hitstunFrames: 28,
+          hitstopFrames: 5,
+          knockbackX: 4.5,
+          launchY: 8.6,
+          hitsGrounded: true,
+          applySlowFrames: 4 * FIXED_FPS,
+        });
+      }
+      break;
+    }
+
+    case 'WIND_VORTEX': {
+      targetX = clampInt(fighter.x + fighter.facing * toFp(165), ARENA_MIN_X, ARENA_MAX_X);
+      targetZ = fighter.z;
+      world.hazardZones.push({
+        id: world.nextEntityId++,
+        ownerSlot: fighter.slot,
+        kind: 'WIND_VORTEX',
+        x: targetX,
+        z: targetZ,
+        width: toFp(180),
+        zHalfWidth: toFp(68),
+        remainingFrames: Math.round(3.5 * FIXED_FPS),
+        tickCooldownFrames: 0,
+        tickIntervalFrames: 14,
+        damagePerTick: 135,
+        pullStrength: toFp(3.4),
+      });
+      break;
+    }
+
+    case 'CYCLONE': {
+      targetX = fighter.x;
+      targetZ = fighter.z;
+      fighter.speedBoostFrames = Math.max(fighter.speedBoostFrames, 3 * FIXED_FPS);
+      if (
+        Math.abs(opponent.x - fighter.x) <= toFp(138) &&
+        Math.abs(opponent.z - fighter.z) <= toFp(64)
+      ) {
+        const pushDir: 1 | -1 = opponent.x >= fighter.x ? 1 : -1;
+        applyScrollHit(world, fighter, opponent, opponentConfig, {
+          damage: 540,
+          hitstunFrames: 28,
+          hitstopFrames: 5,
+          knockbackX: 10.6,
+          launchY: 9.8,
+          hitsGrounded: true,
+          attackerFacing: pushDir,
+        });
+      }
+      break;
+    }
+
+    case 'CHAKRA_SURGE': {
+      targetX = fighter.x;
+      targetZ = fighter.z;
+      fighter.chakra = Math.min(MAX_CHAKRA, fighter.chakra + 2);
+      if (
+        Math.abs(opponent.x - fighter.x) <= toFp(115) &&
+        Math.abs(opponent.z - fighter.z) <= toFp(52)
+      ) {
+        const pushDir: 1 | -1 = opponent.x >= fighter.x ? 1 : -1;
+        applyScrollHit(world, fighter, opponent, opponentConfig, {
+          damage: 240,
+          hitstunFrames: 20,
+          hitstopFrames: 3,
+          knockbackX: 8.8,
+          launchY: 4.5,
+          hitsGrounded: true,
+          attackerFacing: pushDir,
+        });
+      }
+      break;
+    }
+  }
+
+  world.events.push({
+    type: 'SCROLL_CAST',
+    slot: fighter.slot,
+    scrollId: fighter.scrollId,
+    x: fighter.x,
+    z: fighter.z,
+    targetX,
+    targetZ,
+  });
+  return true;
+}
+
 /**
  * 忍者有限状态机单帧更新
  */
@@ -365,7 +523,8 @@ export function stepFighterFSM(
   fighter: FighterEntity,
   opponent: FighterEntity,
   config: NinjaConfig,
-  bits: number
+  bits: number,
+  opponentConfig: NinjaConfig = config
 ): void {
   // 倒计时递减（红眼狂暴期间技能 CD 翻倍加快冷却）
   if (fighter.invulnFrames > 0) fighter.invulnFrames -= 1;
@@ -377,6 +536,10 @@ export function stepFighterFSM(
   if (fighter.skill2CooldownFrames > 0) {
     fighter.skill2CooldownFrames = Math.max(0, fighter.skill2CooldownFrames - cdTick);
   }
+  if (fighter.scrollCooldownFrames > 0) {
+    fighter.scrollCooldownFrames = Math.max(0, fighter.scrollCooldownFrames - cdTick);
+  }
+  if (fighter.scrollArmorFrames > 0) fighter.scrollArmorFrames -= 1;
   if (fighter.skill2Stage2Frames > 0) fighter.skill2Stage2Frames -= 1;
   if (fighter.empoweredBasicFrames > 0) fighter.empoweredBasicFrames -= 1;
   if (fighter.berserkFrames > 0) fighter.berserkFrames -= 1;
@@ -395,6 +558,9 @@ export function stepFighterFSM(
     fighter.prevInputBits = bits;
     return;
   }
+
+  // 检查通用秘卷释放（自由态或攻击态均可瞬发，不打断动作连贯性）
+  tryTriggerScroll(world, fighter, opponent, opponentConfig, bits);
 
   fighter.stateFrame += 1;
 

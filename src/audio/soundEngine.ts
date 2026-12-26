@@ -1,5 +1,6 @@
 import type { GameEvent, NinjaConfig, ProjectileKind, WorldState } from '../core/types';
 import { playNaiwaBellyLaugh, playNaiwaManiacalLaugh } from '../render/fighters/naiwaSound';
+import { BgmEngine } from './bgmEngine';
 
 const STORAGE_KEY = 'naruto_fighter_muted';
 
@@ -17,8 +18,13 @@ export class SoundEngine {
   private lastPlayedFrame = -1;
   private lastHitSoundTime = -1;
   private lastWorld?: WorldState;
+  private readonly bgm: BgmEngine;
 
   constructor() {
+    this.bgm = new BgmEngine(
+      () => (this.muted ? null : this.getContext()),
+      (ctx) => this.getNoiseBuffer(ctx)
+    );
     if (typeof window !== 'undefined') {
       try {
         this.muted = window.localStorage.getItem(STORAGE_KEY) === '1';
@@ -34,11 +40,17 @@ export class SoundEngine {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    if (muted) {
+      this.bgm.stop();
+    }
     if(muted && this.ctx){
       void this.ctx.close().catch(()=>undefined);
       this.ctx=null;
       this.noiseBuffer=null;
       this.lastHitSoundTime=-1;
+    }
+    if (!muted && this.bgm.isEnabled()) {
+      this.bgm.ensureStarted();
     }
     if (typeof window !== 'undefined') {
       try {
@@ -61,11 +73,27 @@ export class SoundEngine {
     this.hapticsEnabled = enabled;
   }
 
+  public isBgmEnabled(): boolean {
+    return this.bgm.isEnabled();
+  }
+
+  public toggleBgm(): boolean {
+    const next = this.bgm.toggle();
+    if (next && !this.muted) {
+      this.unlock();
+      this.bgm.ensureStarted();
+    }
+    return next;
+  }
+
   /**
-   * 在首次用户交互（点击/按键）时解锁浏览器音频上下文
+   * 在首次用户交互（点击/按键）时解锁浏览器音频上下文并启动和风战斗 BGM
    */
   public unlock(): void {
-    this.getContext();
+    const ctx = this.getContext();
+    if (ctx && !this.muted && this.bgm.isEnabled()) {
+      this.bgm.ensureStarted();
+    }
   }
 
   private getContext(): AudioContext | null {
@@ -119,6 +147,15 @@ export class SoundEngine {
     this.lastWorld=world;
     this.lastPlayedFrame = world.frame;
     if (this.muted) return;
+
+    // 残血自动提速和风电子 BGM（任一方血量低于 35% 切入 148 BPM 狂燃态！）
+    const lowHp = world.fighters.some(
+      (f) => f.hp > 0 && f.hp * 100 <= f.maxHp * 35
+    );
+    this.bgm.setUrgent(lowHp);
+    if (this.bgm.isEnabled() && this.ctx?.state === 'running') {
+      this.bgm.ensureStarted();
+    }
 
     // 1. 消费领域战斗事件
     for (const ev of world.events) {
@@ -187,6 +224,20 @@ export class SoundEngine {
         break;
       case 'CHEAT_TRIGGERED':
         this.playCheatGlitch();
+        break;
+      case 'SCROLL_CAST':
+        if (ev.scrollId === 'LIGHTNING_STRIKE') {
+          this.playThunderZap();
+        } else if (ev.scrollId === 'FROST_SNOW') {
+          this.playFrostWhoosh();
+        } else if (ev.scrollId === 'WIND_VORTEX' || ev.scrollId === 'CYCLONE') {
+          this.playWindDash();
+        } else if (ev.scrollId === 'CHAKRA_SURGE') {
+          this.playChime([523, 659, 784, 1046], 0.04, 0.14);
+        } else {
+          this.playChime([392, 587, 784], 0.04, 0.15);
+        }
+        this.vibrate(20);
         break;
       case 'HEAL':
         this.playChime([523, 659, 784, 1046], 0.045, 0.12);

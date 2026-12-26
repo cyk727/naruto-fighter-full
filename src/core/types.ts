@@ -1,3 +1,5 @@
+import type { ScrollId } from './scrolls';
+
 /**
  * 核心类型定义（纯数据结构，无任何平台/DOM依赖，支持 JSON 序列化与快照回滚）
  */
@@ -14,6 +16,7 @@ export const enum InputBit {
   ULTIMATE = 1 << 7,
   SUBSTITUTE = 1 << 8,
   HOLD_ATTACK = 1 << 9, // Level input, never latched during hitstop.
+  SCROLL = 1 << 10, // 通用秘卷按键
 }
 
 export type PlayerSlot = 0 | 1;
@@ -335,6 +338,10 @@ export interface FighterEntity {
   subCooldownFrames: number;
   skill1CooldownFrames: number;
   skill2CooldownFrames: number;
+  /** 通用秘卷 ID 与冷却/霸体持续帧 */
+  scrollId: ScrollId;
+  scrollCooldownFrames: number;
+  scrollArmorFrames: number;
   /** 二技能二段（SKILL2_B）可用剩余窗口帧数（如哈哈 2 技能扑空后解锁甩尾横扫） */
   skill2Stage2Frames: number;
   /** 当前是否处于丢刀/无武器状态（如拾柒 1 技能飞刀未回收） */
@@ -402,7 +409,7 @@ export interface GroundItemEntity {
 export interface HazardZoneEntity {
   id: number;
   ownerSlot: PlayerSlot;
-  kind: 'GROUND_CRACK';
+  kind: 'GROUND_CRACK' | 'WIND_VORTEX';
   x: number;
   z: number;
   width: number;
@@ -411,6 +418,8 @@ export interface HazardZoneEntity {
   tickCooldownFrames: number;
   tickIntervalFrames: number;
   damagePerTick: number;
+  /** 吸附力度（定点像素/帧，如风杀阵持续把敌人吸进风眼） */
+  pullStrength?: number;
 }
 
 export type MinionAiState = 'CHASE' | 'WINDUP' | 'POUNCE' | 'COOLDOWN';
@@ -528,6 +537,15 @@ export type GameEvent =
       z: number;
     }
   | {
+      type: 'SCROLL_CAST';
+      slot: PlayerSlot;
+      scrollId: ScrollId;
+      x: number;
+      z: number;
+      targetX: number;
+      targetZ: number;
+    }
+  | {
       type: 'GUARD_SUCCESS';
       slot: PlayerSlot;
       x: number;
@@ -553,6 +571,8 @@ export interface TeamRosterState {
   activeIndex: number;
   /** 已被淘汰的人数 */
   defeatedCount: number;
+  /** 本队携带的通用秘卷 */
+  scrollId: ScrollId;
 }
 
 export interface WorldState {

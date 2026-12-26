@@ -99,6 +99,7 @@ export function isFighterInvulnerable(fighter: FighterEntity, config: NinjaConfi
 }
 
 export function hasSuperArmor(fighter: FighterEntity, config: NinjaConfig): boolean {
+  if (fighter.scrollArmorFrames > 0) return true;
   if (fighter.state === 'ATTACK' && fighter.currentMove) {
     // 红眼狂暴期间攻击附带霸体
     if (fighter.berserkFrames > 0) return true;
@@ -175,6 +176,48 @@ export function handleRoundElimination(
     nextP1NinjaId: nextP1Id,
     nextP2NinjaId: nextP2Id,
   });
+}
+
+export function applyScrollHit(
+  world: WorldState,
+  attacker: FighterEntity,
+  defender: FighterEntity,
+  defenderConfig: NinjaConfig,
+  opts: {
+    damage: number;
+    hitstunFrames: number;
+    hitstopFrames: number;
+    knockbackX: number;
+    launchY: number;
+    hitsGrounded: boolean;
+    applySlowFrames?: number;
+    attackerFacing?: 1 | -1;
+  }
+): boolean {
+  if (isFighterInvulnerable(defender, defenderConfig)) return false;
+  if (defender.state === 'KNOCKDOWN' && !opts.hitsGrounded) return false;
+  applyHitToDefender(
+    world,
+    attacker,
+    defender,
+    defenderConfig,
+    {
+      damage: opts.damage,
+      hitstunFrames: opts.hitstunFrames,
+      hitstopFrames: opts.hitstopFrames,
+      knockbackX: opts.knockbackX,
+      launchY: opts.launchY,
+      hitsGrounded: opts.hitsGrounded,
+      forceKnockdown: false,
+      isGrab: false,
+      applySlowFrames: opts.applySlowFrames ?? 0,
+      chakraGain: 0,
+      attackerFacing: opts.attackerFacing ?? attacker.facing,
+      isUltimate: false,
+    },
+    false
+  );
+  return true;
 }
 
 function applyHitToDefender(

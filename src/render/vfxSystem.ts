@@ -1,4 +1,6 @@
 import { fromFp } from '../core/constants';
+import { getScrollDef } from '../core/scrolls';
+import type { ScrollId } from '../core/scrolls';
 import type { GameEvent } from '../core/types';
 
 interface Particle {
@@ -24,12 +26,22 @@ interface FloatingText {
   scale: number;
 }
 
+interface ScrollBurst {
+  scrollId: ScrollId;
+  x: number;
+  z: number;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
 /**
  * 纯表现层视觉特效系统（只消费 core 发射的 GameEvent，绝不反向影响逻辑）
  */
 export class VfxSystem {
   private particles: Particle[] = [];
   private texts: FloatingText[] = [];
+  private scrollBursts: ScrollBurst[] = [];
 
   public ingestEvents(events: GameEvent[]): void {
     for (const ev of events) {
@@ -236,6 +248,46 @@ export class VfxSystem {
           break;
         }
 
+        case 'SCROLL_CAST': {
+          const def = getScrollDef(ev.scrollId);
+          const tx = fromFp(ev.targetX);
+          const tz = fromFp(ev.targetZ);
+          this.scrollBursts.push({
+            scrollId: ev.scrollId,
+            x: tx,
+            z: tz,
+            life: 26,
+            maxLife: 26,
+            color: def.color,
+          });
+          for (let i = 0; i < 18; i++) {
+            const angle = (Math.PI * 2 * i) / 18;
+            const spd = 2.6 + (i % 4) * 1.1;
+            this.particles.push({
+              x: tx,
+              z: tz,
+              y: 34,
+              vx: Math.cos(angle) * spd,
+              vy: Math.sin(angle) * spd + 1.2,
+              size: 5.5,
+              color: def.color,
+              life: 22,
+              maxLife: 22,
+            });
+          }
+          this.texts.push({
+            x: tx,
+            z: tz,
+            y: 112,
+            text: `秘卷·${def.name}!`,
+            color: def.color,
+            life: 44,
+            maxLife: 44,
+            scale: 1.22,
+          });
+          break;
+        }
+
         default:
           break;
       }
@@ -275,6 +327,11 @@ export class VfxSystem {
       t.life -= 1;
     }
     this.texts = this.texts.filter((t) => t.life > 0);
+
+    for (const b of this.scrollBursts) {
+      b.life -= 1;
+    }
+    this.scrollBursts = this.scrollBursts.filter((b) => b.life > 0);
   }
 
   public render(
@@ -282,6 +339,50 @@ export class VfxSystem {
     cameraX: number,
     groundBaseY: number
   ): void {
+    for (const b of this.scrollBursts) {
+      const progress = 1 - b.life / b.maxLife;
+      const alpha = Math.max(0, b.life / b.maxLife);
+      const sx = b.x - cameraX;
+      const sy = groundBaseY + b.z;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (b.scrollId === 'LIGHTNING_STRIKE') {
+        // 雷电击：从天劈下的耀眼蓝白雷柱
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 10 * alpha + 2;
+        ctx.beginPath();
+        ctx.moveTo(sx - 8, sy - 270);
+        ctx.lineTo(sx + 10, sy - 180);
+        ctx.lineTo(sx - 9, sy - 95);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.5 * alpha + 1;
+        ctx.stroke();
+      } else if (b.scrollId === 'FROST_SNOW') {
+        // 冻雪：冰晶雪花爆裂扩散
+        const r = 35 + progress * 95;
+        ctx.fillStyle = 'rgba(103, 232, 249, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, r, r * 0.36, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      } else if (b.scrollId === 'CYCLONE' || b.scrollId === 'CHAKRA_SURGE' || b.scrollId === 'SUPER_ARMOR') {
+        const r = 28 + progress * 105;
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 5 * alpha + 1.5;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - 18, r, r * 0.34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (b.scrollId === 'CHAKRA_SURGE') {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+          ctx.fillRect(sx - 24 * alpha, sy - 220, 48 * alpha, 220);
+        }
+      }
+      ctx.restore();
+    }
     for (const p of this.particles) {
       const alpha = p.life / p.maxLife;
       ctx.save();

@@ -1,4 +1,5 @@
 import { FIXED_FPS, MAX_CHAKRA } from '../core/constants';
+import { getScrollDef } from '../core/scrolls';
 import type { FighterEntity } from '../core/types';
 import { InputBit } from '../core/types';
 
@@ -25,6 +26,7 @@ export class TouchControls {
   private readonly btnSkill2: ActionButtonBinding;
   private readonly btnUltimate: ActionButtonBinding;
   private readonly btnSubstitute: ActionButtonBinding;
+  private readonly btnScroll: ActionButtonBinding | null;
   private readonly allButtons: ActionButtonBinding[];
 
   private stickPointerId: number | null = null;
@@ -54,6 +56,10 @@ export class TouchControls {
     this.btnSkill2 = this.bindButton('#touch-btn-skill2', InputBit.SKILL2);
     this.btnUltimate = this.bindButton('#touch-btn-ultimate', InputBit.ULTIMATE);
     this.btnSubstitute = this.bindButton('#touch-btn-sub', InputBit.SUBSTITUTE);
+    const scrollEl = rootEl.querySelector('#touch-btn-scroll') as HTMLButtonElement | null;
+    this.btnScroll = scrollEl
+      ? { el: scrollEl, bit: InputBit.SCROLL, cdEl: scrollEl.querySelector('.btn-cd') as HTMLElement | null }
+      : null;
 
     this.allButtons = [
       this.btnAttack,
@@ -61,6 +67,7 @@ export class TouchControls {
       this.btnSkill2,
       this.btnUltimate,
       this.btnSubstitute,
+      ...(this.btnScroll ? [this.btnScroll] : []),
     ];
 
     this.attachJoystickEvents();
@@ -313,6 +320,15 @@ export class TouchControls {
     const label = this.btnSkill2.el.querySelector('.btn-label');
     if(label && label.textContent!==(second?'扫尾':'2技'))label.textContent=second?'扫尾':'2技';
     this.updateCooldownBadge(this.btnSubstitute, fighter.subCooldownFrames);
+    if (this.btnScroll) {
+      this.updateCooldownBadge(this.btnScroll, fighter.scrollCooldownFrames);
+      const def = getScrollDef(fighter.scrollId);
+      const scrollLabel = this.btnScroll.el.querySelector('.btn-label');
+      if (scrollLabel && scrollLabel.textContent !== def.shortName) {
+        scrollLabel.textContent = def.shortName;
+      }
+      this.btnScroll.el.style.borderColor = fighter.scrollCooldownFrames === 0 ? def.color : '';
+    }
 
     // 普攻键同步：无刀禁平A / 强化平A 就绪
     const atkLabel = this.btnAttack.el.querySelector('.btn-label');

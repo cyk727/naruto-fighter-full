@@ -1,4 +1,5 @@
 import { FIXED_FPS, MAX_CHAKRA } from '../core/constants';
+import { getScrollDef } from '../core/scrolls';
 import type { FighterEntity, NinjaConfig, WorldState } from '../core/types';
 import type { SessionStatusInfo } from '../net/types';
 
@@ -175,7 +176,8 @@ function drawPlayerBar(
     }
   }
 
-  // 技能与替身术 CD 徽章
+  // 技能、替身与秘卷 CD 徽章
+  const scrollDef = getScrollDef(fighter.scrollId);
   const badges = [
     {
       label: fighter.weaponDropped ? '无刀' : '1技',
@@ -184,15 +186,17 @@ function drawPlayerBar(
     },
     fighter.skill2Stage2Frames>0 ? {label:'扫尾'+(fighter.skill2Stage2Frames/60).toFixed(1),cd:0,color:'#ffda64'} : { label: '2技', cd: fighter.skill2CooldownFrames, color: '#a855f7' },
     { label: '替身', cd: fighter.subCooldownFrames, color: '#f97316' },
+    { label: scrollDef.shortName, cd: fighter.scrollCooldownFrames, color: scrollDef.color },
   ];
 
   badges.forEach((b, idx) => {
-    const bw = 48;
+    const bw = 46;
     const bh = 20;
+    const gap = 4;
     const bx =
       side === 'left'
-        ? barX + 106 + idx * (bw + 6)
-        : barX + barW - 106 - (idx + 1) * bw - idx * 6;
+        ? barX + 102 + idx * (bw + gap)
+        : barX + barW - 102 - (idx + 1) * bw - idx * gap;
     const by = y + barH + 4;
 
     ctx.fillStyle = '#051427be';
@@ -200,7 +204,7 @@ function drawPlayerBar(
     ctx.strokeStyle = b.cd>0?'#657288':b.color;
     ctx.strokeRect(bx, by, bw, bh);
 
-    ctx.font = 'bold 11px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.font = 'bold 10.5px "Segoe UI", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = b.cd > 0 ? '#f4b79c' : '#ecf9ff';
     const text = b.cd > 0 ? `${Math.ceil(b.cd / FIXED_FPS)}s` : b.label;
@@ -230,6 +234,40 @@ export function renderHud(
     canvasWidth,
     status.mode === 'online' && status.localSlot === 1
   );
+
+  // 练功房实时连招与单套伤害统计浮板
+  if (status.mode === 'practice' && status.comboStats) {
+    const cs = status.comboStats;
+    const px = 18;
+    const py = 118;
+    const pw = 186;
+    const ph = 78;
+    ctx.save();
+    ctx.fillStyle = 'rgba(6, 17, 34, 0.82)';
+    ctx.strokeStyle = 'rgba(237, 198, 138, 0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pw, ph, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = 'bold 11px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('练功房 · 实时连招统计', px + 10, py + 17);
+
+    const activeHits = cs.currentHits > 0 ? cs.currentHits : cs.lastComboHits;
+    const activeDmg = cs.currentHits > 0 ? cs.currentDamage : cs.lastComboDamage;
+    ctx.font = 'bold 12px monospace';
+    ctx.fillStyle = cs.currentHits > 0 ? '#38bdf8' : '#cbd5e1';
+    ctx.fillText(`本套: ${activeHits} 连 / ${activeDmg} 伤`, px + 10, py + 39);
+    ctx.fillStyle = '#86efac';
+    ctx.fillText(`最高: ${cs.maxHits} 连 / ${cs.maxComboDamage} 伤`, px + 10, py + 58);
+    ctx.font = '10px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('按 O 放秘卷 · 顶部可切木桩/无CD', px + 10, py + 72);
+    ctx.restore();
+  }
 
   // 中央回合倒计时
   const seconds = Math.ceil(world.roundTimerFrames / FIXED_FPS);

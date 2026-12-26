@@ -1,4 +1,5 @@
 import { getNinjaConfig } from '../content/registry';
+import type { ScrollId } from '../core/scrolls';
 import type { NinjaConfig, PlayerSlot, WorldState } from '../core/types';
 import { LockstepDriver } from './lockstepDriver';
 import type { ClientMessage, ServerMessage } from './protocol';
@@ -33,15 +34,15 @@ export class OnlineRoomSession implements ISession {
   private readonly maxRetries = 4;
   private readonly serverUrl: string;
   private readonly initialAction:
-    | { kind: 'create'; ninjaId: string; team?: string[] }
-    | { kind: 'join'; roomCode: string; ninjaId: string; team?: string[] };
+    | { kind: 'create'; ninjaId: string; team?: string[]; scrollId?: ScrollId }
+    | { kind: 'join'; roomCode: string; ninjaId: string; team?: string[]; scrollId?: ScrollId };
   private readonly callbacks: OnlineSessionCallbacks;
 
   constructor(
     serverUrl: string,
     initialAction:
-      | { kind: 'create'; ninjaId: string; team?: string[] }
-      | { kind: 'join'; roomCode: string; ninjaId: string; team?: string[] },
+      | { kind: 'create'; ninjaId: string; team?: string[]; scrollId?: ScrollId }
+      | { kind: 'join'; roomCode: string; ninjaId: string; team?: string[]; scrollId?: ScrollId },
     callbacks: OnlineSessionCallbacks
   ) {
     this.serverUrl = serverUrl;
@@ -78,6 +79,7 @@ export class OnlineRoomSession implements ISession {
           type: 'CREATE_ROOM',
           ninjaId: this.initialAction.ninjaId,
           team: this.initialAction.team,
+          scrollId: this.initialAction.scrollId,
         });
       } else {
         this.send({
@@ -85,6 +87,7 @@ export class OnlineRoomSession implements ISession {
           roomCode: this.initialAction.roomCode.toUpperCase(),
           ninjaId: this.initialAction.ninjaId,
           team: this.initialAction.team,
+          scrollId: this.initialAction.scrollId,
         });
       }
       if (this.pingTimer !== null) clearInterval(this.pingTimer);
@@ -157,7 +160,7 @@ export class OnlineRoomSession implements ISession {
         this.localSlot = msg.slot;
         const p1Team = (msg.teams?.[0] ?? [msg.ninjas[0]]).map(getNinjaConfig);
         const p2Team = (msg.teams?.[1] ?? [msg.ninjas[1]]).map(getNinjaConfig);
-        this.driver = new LockstepDriver([p1Team, p2Team], msg.inputDelay);
+        this.driver = new LockstepDriver([p1Team, p2Team], msg.inputDelay, msg.scrolls);
         this.desyncCount = 0;
         this.callbacks.onStatusText(
           `匹配成功！房间 [${msg.roomCode}] · 你是 ${msg.slot === 0 ? '1P' : '2P'}`

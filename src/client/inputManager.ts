@@ -10,6 +10,7 @@ const P1_KEY_MAP: Record<string, InputBit> = {
   KeyK: InputBit.SKILL1,
   KeyL: InputBit.SKILL2,
   KeyI: InputBit.ULTIMATE,
+  KeyO: InputBit.SCROLL,
   KeyU: InputBit.SUBSTITUTE,
   Space: InputBit.SUBSTITUTE,
 };
@@ -24,6 +25,7 @@ const P2_KEY_MAP: Record<string, InputBit> = {
   Numpad3: InputBit.SKILL2,
   Numpad5: InputBit.ULTIMATE,
   Numpad4: InputBit.SUBSTITUTE,
+  Numpad6: InputBit.SCROLL,
 };
 
 /**

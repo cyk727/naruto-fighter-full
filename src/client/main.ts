@@ -1,13 +1,18 @@
 import { prepareActors } from '../render/actors';
 import {soundEngine} from '../audio/soundEngine';
 const soundButton = document.getElementById('sound-toggle')!;
+const bgmButton = document.getElementById('bgm-toggle')!;
 function syncSound(){
   const muted=soundEngine.isMuted();
   soundButton.textContent=muted?'音效关':'音效开';
   soundButton.setAttribute('aria-pressed',String(!muted));
+  const bgmOn=soundEngine.isBgmEnabled() && !muted;
+  bgmButton.textContent=bgmOn?'BGM开':'BGM关';
+  bgmButton.setAttribute('aria-pressed',String(bgmOn));
 }
 syncSound();
 soundButton.onclick=()=>{soundEngine.toggleMuted();syncSound()};
+bgmButton.onclick=()=>{soundEngine.toggleBgm();syncSound()};
 for(const event of ['pointerdown','keydown']){
   window.addEventListener(event,()=>soundEngine.unlock(),{once:true,capture:true});
 }
@@ -31,9 +36,17 @@ import {
 } from '../core/aiController';
 import type { AiDifficulty } from '../core/aiController';
 import { FIXED_DT_MS, ROUND_TIME_FRAMES } from '../core/constants';
-import { LocalSession } from '../net/localSession';
+import {
+  DEFAULT_P1_SCROLL,
+  DEFAULT_P2_SCROLL,
+  getNextScrollId,
+  getScrollDef,
+  isScrollId,
+} from '../core/scrolls';
+import type { ScrollId } from '../core/scrolls';
+import { DEFAULT_PRACTICE_OPTIONS, LocalSession } from '../net/localSession';
 import { OnlineRoomSession } from '../net/onlineSession';
-import type { ISession } from '../net/types';
+import type { ISession, PracticeDummyMode, PracticeOptions } from '../net/types';
 import { CanvasRenderer } from '../render/canvasRenderer';
 import { InputManager } from './inputManager';
 import { TouchControls } from './touchControls';
@@ -55,6 +68,14 @@ const resultSubtitle = document.getElementById('result-subtitle') as HTMLElement
 const modePill = document.getElementById('mode-pill') as HTMLElement;
 const btnAiTier = document.getElementById('btn-ai-tier') as HTMLButtonElement;
 const btnRosterAiTier = document.getElementById('btn-roster-ai-tier') as HTMLButtonElement;
+const btnP1Scroll = document.getElementById('btn-p1-scroll') as HTMLButtonElement;
+const btnP2Scroll = document.getElementById('btn-p2-scroll') as HTMLButtonElement;
+const practicePanel = document.getElementById('practice-panel') as HTMLElement;
+const btnPracHp = document.getElementById('prac-hp') as HTMLButtonElement;
+const btnPracChakra = document.getElementById('prac-chakra') as HTMLButtonElement;
+const btnPracCd = document.getElementById('prac-cd') as HTMLButtonElement;
+const btnPracDummy = document.getElementById('prac-dummy') as HTMLButtonElement;
+const btnPracResetPos = document.getElementById('prac-reset-pos') as HTMLButtonElement;
 const btnSwitchMode = document.getElementById('btn-switch-mode') as HTMLButtonElement;
 const btnQuickReset = document.getElementById('btn-quick-reset') as HTMLButtonElement;
 const btnOpenOnline = document.getElementById('btn-open-online') as HTMLButtonElement;
@@ -76,10 +97,18 @@ const touchControls = new TouchControls(touchLayer);
 const inputManager = new InputManager(touchControls);
 
 const AI_TIER_STORAGE_KEY = 'naruto_fighter_ai_tier';
+const P1_SCROLL_KEY = 'naruto_fighter_p1_scroll';
+const P2_SCROLL_KEY = 'naruto_fighter_p2_scroll';
 let aiDifficulty: AiDifficulty = DEFAULT_AI_DIFFICULTY;
+let selectedScrolls: [ScrollId, ScrollId] = [DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL];
+let practiceOptions: PracticeOptions = { ...DEFAULT_PRACTICE_OPTIONS };
 try {
   const saved = window.localStorage.getItem(AI_TIER_STORAGE_KEY);
   if (isAiDifficulty(saved)) aiDifficulty = saved;
+  const s1 = window.localStorage.getItem(P1_SCROLL_KEY);
+  if (isScrollId(s1)) selectedScrolls[0] = s1;
+  const s2 = window.localStorage.getItem(P2_SCROLL_KEY);
+  if (isScrollId(s2)) selectedScrolls[1] = s2;
 } catch {
   // 忽略隐私模式存储限制
 }
@@ -126,6 +155,25 @@ function setOnlineStatus(text: string, isError = false): void {
   onlineStatusEl.classList.toggle('error', isError);
 }
 
+const DUMMY_LABELS: Record<PracticeDummyMode, string> = {
+  STAND: '木桩:站立',
+  AUTO_SUB: '木桩:自动替身',
+  GUARD_TEST: '木桩:防反测试',
+  AI_LIVE: '木桩:AI实战',
+};
+const DUMMY_ORDER: PracticeDummyMode[] = ['AUTO_SUB', 'STAND', 'GUARD_TEST', 'AI_LIVE'];
+
+function syncPracticePanel(): void {
+  const inPractice = activeSession.mode === 'practice';
+  practicePanel.classList.toggle('hidden', !inPractice);
+  if (!inPractice) return;
+  btnPracHp.classList.toggle('active', practiceOptions.infiniteHp);
+  btnPracChakra.classList.toggle('active', practiceOptions.infiniteChakra);
+  btnPracCd.classList.toggle('active', practiceOptions.noCooldown);
+  btnPracDummy.textContent = DUMMY_LABELS[practiceOptions.dummyMode];
+  btnPracDummy.classList.toggle('active', practiceOptions.dummyMode !== 'STAND');
+}
+
 function syncToolbarState(): void {
   const status = activeSession.getStatus();
   const aiMeta = getAiDifficultyMeta(aiDifficulty);
@@ -135,8 +183,14 @@ function syncToolbarState(): void {
     btnAiTier.classList.add('hidden');
   } else if (status.mode === 'local2p') {
     modePill.textContent = '本地 2P';
-    btnSwitchMode.textContent = '切单人';
+    btnSwitchMode.textContent = '练功房';
     btnAiTier.classList.add('hidden');
+  } else if (status.mode === 'practice') {
+    modePill.textContent = '练功房';
+    btnSwitchMode.textContent = '切单人';
+    btnAiTier.classList.toggle('hidden', practiceOptions.dummyMode !== 'AI_LIVE');
+    btnAiTier.textContent = `AI:${aiMeta.shortName}`;
+    btnAiTier.style.setProperty('--ai-color', aiMeta.color);
   } else {
     modePill.textContent = '单人实战';
     btnSwitchMode.textContent = '切2P';
@@ -147,6 +201,7 @@ function syncToolbarState(): void {
   }
   btnToggleTouch.classList.toggle('active', touchControls.isEnabled());
   btnToggleBoxes.classList.toggle('active', renderer.showDebugBoxes);
+  syncPracticePanel();
 }
 
 function cycleAiDifficulty(announce: boolean): void {
@@ -182,19 +237,20 @@ function activateSession(session: ISession): void {
   syncToolbarState();
 }
 
-function startLocal(mode: 'training' | 'local2p'): void {
+function startLocal(mode: 'training' | 'local2p' | 'practice'): void {
   if (pendingOnline) {
     pendingOnline.dispose();
     pendingOnline = null;
   }
   activateSession(
-    new LocalSession(mode,[lineup(0),lineup(1)],aiDifficulty)
+    new LocalSession(mode,[lineup(0),lineup(1)],aiDifficulty,selectedScrolls,practiceOptions)
   );
 }
 
-type Mode = 'training' | 'local2p';
+type Mode = 'training' | 'local2p' | 'practice';
 let mode: Mode = 'training';
 let draft=teams.map(ids=>ids.slice());
+let draftScrolls:[ScrollId,ScrollId]=[selectedScrolls[0],selectedScrolls[1]];
 let size=teamSize;
 const positions=[0,0];
 const skillCard=document.getElementById('roster-skill-card')!;
@@ -240,12 +296,20 @@ function refreshRosterModal(){
   }
   const aiMeta = getAiDifficultyMeta(aiDifficulty);
   const aiWrap = btnRosterAiTier.parentElement as HTMLElement;
-  aiWrap.hidden = live || mode !== 'training';
+  aiWrap.hidden = live || mode === 'local2p';
   aiWrap.style.setProperty('--ai-color', aiMeta.color);
   btnRosterAiTier.textContent = `AI · ${aiMeta.name}`;
   btnRosterAiTier.title = `${aiMeta.tagline}（点击切换下一档）`;
+  const s1Def = getScrollDef(draftScrolls[0]);
+  const s2Def = getScrollDef(draftScrolls[1]);
+  btnP1Scroll.textContent = `秘卷·${s1Def.name}`;
+  btnP1Scroll.style.setProperty('--scroll-color', s1Def.color);
+  btnP1Scroll.title = `${s1Def.name}（${s1Def.tag}）：${s1Def.desc}`;
+  btnP2Scroll.textContent = `秘卷·${s2Def.name}`;
+  btnP2Scroll.style.setProperty('--scroll-color', s2Def.color);
+  btnP2Scroll.title = `${s2Def.name}（${s2Def.tag}）：${s2Def.desc}`;
   byId('tag1').textContent = '1P  /  '+(live?'下局角色':'我方')+'　 A · D';
-  byId('tag2').textContent = live?'本地对手':mode==='training'?`AI(${aiMeta.shortName})  /  陪练　 ← · →`:'2P  /  对手　 ← · →';
+  byId('tag2').textContent = live?'本地对手':mode==='practice'?'木桩  /  练功靶　 ← · →':mode==='training'?`AI(${aiMeta.shortName})  /  陪练　 ← · →`:'2P  /  对手　 ← · →';
   btnApplyRoster.textContent = live?'保存选择':'开始对战';
   byId('room-entry').hidden = live || location.protocol === 'file:';
   [p1RosterList,p2RosterList].forEach((list,side)=>{
@@ -288,8 +352,8 @@ function refreshRosterModal(){
 }
 function openRoster(){
   touchControls.resetAllInputs();
-  mode=activeSession.mode==='local2p'?'local2p':'training';
-  draft=teams.map(ids=>ids.slice());size=teamSize;positions.fill(0);
+  mode=activeSession.mode==='local2p'?'local2p':activeSession.mode==='practice'?'practice':'training';
+  draft=teams.map(ids=>ids.slice());draftScrolls=[selectedScrolls[0],selectedScrolls[1]];size=teamSize;positions.fill(0);
   btnCloseRoster.style.visibility=started?'visible':'hidden';
   rosterModal.classList.remove('hidden');
   document.querySelectorAll<HTMLElement>('.floating-toolbar,main').forEach(el=>el.inert=true);
@@ -330,8 +394,9 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
 
   const picking=!rosterModal.classList.contains('hidden');
   const team=picking?draft[0].slice(0,size):teams[0].slice(0,teamSize);
+  const scrollId=picking?draftScrolls[0]:selectedScrolls[0];
   const ninjaId=team[0];
-  const action=kind==='create'?{kind,ninjaId,team} as const:{kind,ninjaId,team,roomCode} as const;
+  const action=kind==='create'?{kind,ninjaId,team,scrollId} as const:{kind,ninjaId,team,scrollId,roomCode} as const;
 
   pendingOnline = new OnlineRoomSession(serverUrl, action, {
     onStatusText: (text) => setOnlineStatus(text, false),
@@ -374,7 +439,7 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
 }
 
 // 初始阵容与选角页保持一致。
-activeSession = new LocalSession('training',[lineup(0),lineup(1)],aiDifficulty);
+activeSession = new LocalSession('training',[lineup(0),lineup(1)],aiDifficulty,selectedScrolls,practiceOptions);
 syncToolbarState();
 refreshRosterModal();
 if(location.protocol==='file:')btnOpenOnline.hidden=true;
@@ -392,6 +457,36 @@ if (location.protocol!=="file:" && urlRoom && urlRoom.trim().length >= 4) {
 btnAiTier.addEventListener('click', () => cycleAiDifficulty(true));
 btnRosterAiTier.addEventListener('click', () => cycleAiDifficulty(true));
 
+const cycleDraftScroll = (side: 0 | 1) => {
+  draftScrolls[side] = getNextScrollId(draftScrolls[side]);
+  const def = getScrollDef(draftScrolls[side]);
+  refreshRosterModal();
+  showToast(`${side === 0 ? '1P' : '2P'} 秘卷：${def.name}（${def.desc}）`, 2400);
+};
+btnP1Scroll.addEventListener('click', () => cycleDraftScroll(0));
+btnP2Scroll.addEventListener('click', () => cycleDraftScroll(1));
+
+const updatePracticeOpt = (patch: Partial<PracticeOptions>) => {
+  practiceOptions = { ...practiceOptions, ...patch };
+  if (activeSession instanceof LocalSession) {
+    activeSession.setPracticeOptions(practiceOptions);
+  }
+  syncToolbarState();
+};
+btnPracHp.addEventListener('click', () => updatePracticeOpt({ infiniteHp: !practiceOptions.infiniteHp }));
+btnPracChakra.addEventListener('click', () => updatePracticeOpt({ infiniteChakra: !practiceOptions.infiniteChakra }));
+btnPracCd.addEventListener('click', () => updatePracticeOpt({ noCooldown: !practiceOptions.noCooldown }));
+btnPracDummy.addEventListener('click', () => {
+  const next = DUMMY_ORDER[(DUMMY_ORDER.indexOf(practiceOptions.dummyMode) + 1) % DUMMY_ORDER.length];
+  updatePracticeOpt({ dummyMode: next });
+});
+btnPracResetPos.addEventListener('click', () => {
+  if (activeSession instanceof LocalSession) {
+    activeSession.resetPositions();
+    showToast('已复位双方站位与血量', 1200);
+  }
+});
+
 btnSwitchMode.addEventListener('click', () => {
   const mode = activeSession.getStatus().mode;
   if (mode === 'online') {
@@ -400,9 +495,12 @@ btnSwitchMode.addEventListener('click', () => {
   } else if (mode === 'training') {
     startLocal('local2p');
     showToast('已切换本地双人 2P 同屏模式', 2000);
+  } else if (mode === 'local2p') {
+    startLocal('practice');
+    showToast('已进入练功房模式（无限血/4豆/无CD + 实时连招统计）', 2400);
   } else {
     startLocal('training');
-    showToast('已切换单人陪练模式', 2000);
+    showToast('已切换单人实战模式', 2000);
   }
 });
 
@@ -432,8 +530,13 @@ async function enterLandscape(){
 btnApplyRoster.onclick=()=>{
   void enterLandscape();
   teams=draft.map(ids=>ids.slice());teamSize=size;
+  selectedScrolls=[draftScrolls[0],draftScrolls[1]];
+  try {
+    window.localStorage.setItem(P1_SCROLL_KEY, selectedScrolls[0]);
+    window.localStorage.setItem(P2_SCROLL_KEY, selectedScrolls[1]);
+  } catch { /* ignore */ }
   closeRoster();
-  if(activeSession.mode==='online') showToast('下次建房或加入时使用新角色');
+  if(activeSession.mode==='online') showToast('下次建房或加入时使用新角色与秘卷');
   else startLocal(mode);
 };
 byId('room-entry').onclick=()=>{

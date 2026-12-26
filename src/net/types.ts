@@ -1,6 +1,24 @@
 import type { GameEvent, NinjaConfig, PlayerSlot, WorldState } from '../core/types';
 
-export type SessionMode = 'training' | 'local2p' | 'online';
+export type SessionMode = 'training' | 'local2p' | 'practice' | 'online';
+
+export type PracticeDummyMode = 'STAND' | 'AUTO_SUB' | 'GUARD_TEST' | 'AI_LIVE';
+
+export interface PracticeOptions {
+  infiniteHp: boolean;
+  infiniteChakra: boolean;
+  noCooldown: boolean;
+  dummyMode: PracticeDummyMode;
+}
+
+export interface ComboStats {
+  currentHits: number;
+  currentDamage: number;
+  maxHits: number;
+  maxComboDamage: number;
+  lastComboHits: number;
+  lastComboDamage: number;
+}
 
 export interface SessionStatusInfo {
   mode: SessionMode;
@@ -11,6 +29,7 @@ export interface SessionStatusInfo {
   localSlot: PlayerSlot;
   desyncCount: number;
   lastHash: number;
+  comboStats?: ComboStats;
 }
 
 export interface SessionTickResult {
@@ -20,7 +39,7 @@ export interface SessionTickResult {
 
 /**
  * 统一对局会话接口：
- * 渲染层与主循环只依赖 ISession，完全无感底层是本地双人、AI训练还是好友联机。
+ * 渲染层与主循环只依赖 ISession，完全无感底层是本地双人、AI陪练、练功房还是好友联机。
  */
 export interface ISession {
   readonly mode: SessionMode;

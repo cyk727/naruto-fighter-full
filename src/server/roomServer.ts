@@ -4,6 +4,8 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { ClientMessage, ServerMessage } from '../net/protocol';
+import { DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL, isScrollId } from '../core/scrolls';
+import type { ScrollId } from '../core/scrolls';
 import type { PlayerSlot } from '../core/types';
 
 import { listNinjas } from '../content/registry';
@@ -18,6 +20,7 @@ interface RoomPlayer {
   slot: PlayerSlot;
   ninjaId: string;
   team: string[];
+  scrollId: ScrollId;
   rematchReady: boolean;
 }
 
@@ -79,12 +82,14 @@ function startMatch(room: RoomState): void {
 
   const ninjas: [string, string] = [p0.ninjaId, p1.ninjaId];
   const teams: [string[], string[]] = [p0.team, p1.team];
+  const scrolls: [ScrollId, ScrollId] = [p0.scrollId, p1.scrollId];
   sendJson(p0.ws, {
     type: 'MATCH_START',
     roomCode: room.code,
     slot: 0,
     ninjas,
     teams,
+    scrolls,
     inputDelay: room.inputDelay,
   });
   sendJson(p1.ws, {
@@ -93,6 +98,7 @@ function startMatch(room: RoomState): void {
     slot: 1,
     ninjas,
     teams,
+    scrolls,
     inputDelay: room.inputDelay,
   });
 }
@@ -201,6 +207,7 @@ wss.on('connection', (ws) => {
           slot: 0,
           ninjaId: team[0],
           team,
+          scrollId: isScrollId(msg.scrollId) ? msg.scrollId : DEFAULT_P1_SCROLL,
           rematchReady: false,
         };
         const room: RoomState = {
@@ -239,6 +246,7 @@ wss.on('connection', (ws) => {
           slot: 1,
           ninjaId: guestTeam[0],
           team: guestTeam,
+          scrollId: isScrollId(msg.scrollId) ? msg.scrollId : DEFAULT_P2_SCROLL,
           rematchReady: false,
         };
         room.players[1] = guest;

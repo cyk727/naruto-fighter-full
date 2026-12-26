@@ -10,8 +10,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0f172a" />
     <title>忍界决斗场 · 月下枫庭</title>
-    <script type="module" crossorigin src="/assets/index-CP5Pxrao.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DqBV4FRs.css">
+    <script type="module" crossorigin src="/assets/index-Be7KTeuo.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-C9138fzX.css">
   </head>
   <body>
     <div id="app" class="app-shell">
@@ -38,6 +38,7 @@
             好友联机
           </button>
           <button id="sound-toggle" class="pill-btn" aria-pressed="true">音效开</button>
+          <button id="bgm-toggle" class="pill-btn" aria-pressed="true" title="开启/关闭和风战斗 BGM（残血自动加速）">BGM开</button>
           <button id="btn-toggle-boxes"  class="pill-btn" title="显示/隐藏 3D 判定框">
             判定
           </button>
@@ -57,6 +58,15 @@
 
           <!-- 联机状态浮条（等待好友加入 / 自动进房提示） -->
           <div id="toast-banner" class="toast-banner hidden"></div>
+
+          <!-- 练功房快捷控制台（仅练功房模式显示，不遮挡操作） -->
+          <div id="practice-panel" class="practice-panel hidden">
+            <button id="prac-hp" class="prac-btn active" type="button">无限血</button>
+            <button id="prac-chakra" class="prac-btn active" type="button">无限4豆</button>
+            <button id="prac-cd" class="prac-btn active" type="button">无CD</button>
+            <button id="prac-dummy" class="prac-btn active" type="button">木桩:自动替身</button>
+            <button id="prac-reset-pos" class="prac-btn" type="button">复位</button>
+          </div>
 
           <!-- 对局结束浮层 -->
           <section id="result-overlay" class="modal-overlay hidden">
@@ -84,6 +94,10 @@
               <span class="btn-label">替身</span>
               <span class="btn-cd"></span>
             </button>
+            <button id="touch-btn-scroll" class="action-btn btn-scroll" type="button">
+              <span class="btn-label">秘卷</span>
+              <span class="btn-cd"></span>
+            </button>
             <button id="touch-btn-skill1" class="action-btn btn-s1" type="button">
               <span class="btn-label">1技</span>
               <span class="btn-cd"></span>
@@ -105,8 +119,8 @@
 
       <!-- 桌面端底部按键提示条（手机端自动隐藏） -->
       <footer class="desktop-footer">
-        <span><strong>1P:</strong> <code>WASD</code> 移动 · <code>J</code> 普攻 · <code>K</code> 1技能 · <code>L</code> 2技能 · <code>I</code> 奥义(4豆) · <code>U/Space</code> 替身</span>
-        <span><strong>2P:</strong> <code>↑←↓→</code> 移动 · <code>Num1~5</code> 攻击/技能/替身/3技能</span>
+        <span><strong>1P:</strong> <code>WASD</code> 移动 · <code>J</code> 普攻 · <code>K</code> 1技能 · <code>L</code> 2技能 · <code>I</code> 奥义(4豆) · <code>O</code> 秘卷 · <code>U/Space</code> 替身</span>
+        <span><strong>2P:</strong> <code>↑←↓→</code> 移动 · <code>Num1~6</code> 攻击/技能/替身/奥义/秘卷</span>
       </footer>
 
       <section id="roster-modal" class="hidden" role="dialog" aria-modal="true" aria-label="选择角色">
@@ -114,7 +128,7 @@
           <h1><i>战</i> 选择角色</h1>
           <div class="match-options">
             <div class="modes"><button id="btn-format-3v3">3v3 车轮战</button><button id="btn-format-1v1">1v1 单挑</button></div>
-            <div class="modes"><button data-mode="training">单人陪练</button><button data-mode="local2p">本地双人</button></div>
+            <div class="modes"><button data-mode="training">单人陪练</button><button data-mode="local2p">本地双人</button><button data-mode="practice">练功房</button></div>
             <div class="modes ai-mode-wrap"><button id="btn-roster-ai-tier" title="点击切换 6 档 AI 强度">AI · Lv.3 高手</button></div></div>
           <button id="btn-close-roster">返回对战　×</button>
         </header>
@@ -125,9 +139,9 @@
           <article id="two"></article>
         </div>
         <div class="deck">
-          <div class="choices"><label id="tag1"></label><div id="p1-roster-list"></div></div>
+          <div class="choices"><div class="choices-head"><label id="tag1"></label><button id="btn-p1-scroll" class="scroll-pick-btn" type="button" title="点击切换 1P 秘卷">秘卷·霸体</button></div><div id="p1-roster-list"></div></div>
           <div class="launch"><button id="btn-apply-roster">开始对战</button><button id="room-entry">好友联机　↗</button></div>
-          <div class="choices"><label id="tag2"></label><div id="p2-roster-list"></div></div>
+          <div class="choices"><div class="choices-head"><label id="tag2"></label><button id="btn-p2-scroll" class="scroll-pick-btn" type="button" title="点击切换 2P 秘卷">秘卷·雷电击</button></div><div id="p2-roster-list"></div></div>
         </div>
       </section>
 

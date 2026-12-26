@@ -19,7 +19,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
   primaryColor: '#facc15',
   accentColor: '#4ade80',
   headbandColor: '#ef4444',
-  maxHp: 16800, // 偏肉太极续航定位（相对 16000 基准多 800 血）
+  maxHp: 16200, // 偏肉太极定位（从 16800 下调至 16200，避免配合回血过肉）
   moveSpeedX: 5.3,
   moveSpeedZ: 3.6,
   hurtbox: {
@@ -208,12 +208,12 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
       ],
     },
 
-    // 2技能：长舌吸奶（超远距粉红长舌拉回敌人 + 自回 520 血！）
+    // 2技能：长舌吸奶（超远距粉红长舌拉回敌人 + 自回 280 血）
     SKILL2: {
       id: 'SKILL2',
       name: '二技能·长舌吸奶',
       totalFrames: 32,
-      cooldownFrames: 8 * FIXED_FPS,
+      cooldownFrames: 9 * FIXED_FPS,
       chakraCost: 0,
       visualStyle: 'TONGUE_PULL',
       cancelWindow: {
@@ -232,7 +232,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           width: 196,
           height: 60,
           zHalfWidth: 36,
-          damage: 560,
+          damage: 540,
           hitstunFrames: 34,
           hitstopFrames: 5,
           knockbackX: 0,
@@ -240,13 +240,13 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           hitsGrounded: true,
           breaksArmor: true,
           pullToOffsetX: 54,
-          healOnHit: 520,
+          healOnHit: 280,
           chakraGain: 1,
         },
       ],
     },
 
-    // 3技能（奥义）：招牌捂肚魔性大笑（3 段范围音波精神轰炸 + 笑晕减速 + 自回 750 血 + 笑倒倒放彩蛋！）
+    // 3技能（奥义）：招牌捂肚魔性大笑（3 段范围音波精神轰炸 + 笑晕减速 + 自回 420 血 + 笑倒倒放彩蛋！）
     ULTIMATE: {
       id: 'ULTIMATE',
       name: '三技能·奶蛙魔性大笑',
@@ -273,7 +273,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           launchY: 6.5,
           hitsGrounded: true,
           applySlowFrames: 4 * FIXED_FPS,
-          healOnHit: 750,
+          healOnHit: 420,
           chakraGain: 0,
         },
         {
@@ -303,7 +303,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           width: 360,
           height: 200,
           zHalfWidth: 145,
-          damage: 1450,
+          damage: 1200,
           hitstunFrames: 42,
           hitstopFrames: 9,
           knockbackX: 11.5,

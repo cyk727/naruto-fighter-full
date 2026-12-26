@@ -743,6 +743,48 @@ export function computeAiInput(
       return faceBits | tapAction(ai, InputBit.ATTACK);
     }
 
+    // 9.45 通用秘卷智能释放（高手 Lv.3+ 按秘卷类型在最佳时机施放）
+    if (ai.scrollCooldownFrames === 0 && profile.rank >= 3) {
+      const sRoll = detRoll(world, slot, 67);
+      if (ai.scrollId === 'CHAKRA_SURGE' && ai.chakra <= 2 && sRoll < profile.skillAggression) {
+        return tapAction(ai, InputBit.SCROLL);
+      }
+      if (
+        ai.scrollId === 'SUPER_ARMOR' &&
+        absDx <= toFp(190) &&
+        absDz <= toFp(48) &&
+        sRoll < profile.skillAggression
+      ) {
+        return faceBits | tapAction(ai, InputBit.SCROLL);
+      }
+      if (
+        ai.scrollId === 'CYCLONE' &&
+        absDx <= toFp(125) &&
+        absDz <= toFp(50) &&
+        sRoll < profile.skillAggression
+      ) {
+        return tapAction(ai, InputBit.SCROLL);
+      }
+      if (
+        ai.scrollId === 'LIGHTNING_STRIKE' &&
+        absDx >= toFp(75) &&
+        absDx <= toFp(320) &&
+        absDz <= toFp(52) &&
+        sRoll < profile.skillAggression
+      ) {
+        return faceBits | tapAction(ai, InputBit.SCROLL);
+      }
+      if (
+        (ai.scrollId === 'FROST_SNOW' || ai.scrollId === 'WIND_VORTEX') &&
+        absDx >= toFp(70) &&
+        absDx <= toFp(235) &&
+        absDz <= toFp(48) &&
+        sRoll < profile.skillAggression
+      ) {
+        return faceBits | tapAction(ai, InputBit.SCROLL);
+      }
+    }
+
     // 9.5 主动 1/2 技能起手与中距离摸奖（按角色技能射程自动适配！）
     const s1 = aiCfg.moves.SKILL1;
     const s2 = aiCfg.moves.SKILL2;

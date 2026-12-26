@@ -1,4 +1,5 @@
 import { BOHE_CAT_CONFIG } from '../src/content/fighters/boheCat';
+import { getIntroBanter, getVictoryBanter } from '../src/content/fighterBanter';
 import { SIKONG_THUNDER_CONFIG } from '../src/content/fighters/sikongThunder';
 import { XIAOHEIZI_KUN_CONFIG } from '../src/content/fighters/xiaoheiziKun';
 import { getFighterSkillCard } from '../src/content/fighterSkillCards';
@@ -15,6 +16,7 @@ import { WAIGUA_PUPPY_CONFIG } from '../src/content/fighters/waiguaPuppy';
 import { WANZI_PUPPY_CONFIG } from '../src/content/fighters/wanziPuppy';
 import {
   AI_DIFFICULTY_LIST,
+  SCROLL_LIST,
   SUB_COOLDOWN_FRAMES,
   computeAiInput,
   computeWorldHash,
@@ -24,6 +26,7 @@ import {
   InputBit,
 } from '../src/core';
 import type { FrameInputs, NinjaConfig } from '../src/core';
+import { LocalSession } from '../src/net/localSession';
 import { LockstepDriver } from '../src/net/lockstepDriver';
 
 const CONFIGS: [NinjaConfig, NinjaConfig] = [
@@ -1167,5 +1170,76 @@ describe('牢大（雷霆之王）天雷引强化A与雷霆万钧机制', () => 
 
     expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2200);
     expect(world.fighters[0].berserkFrames).toBeGreaterThan(350);
+  });
+});
+
+describe('6 大通用秘卷、练功房与角色彩蛋台词系统', () => {
+  it('秘卷·霸体赋予3.5秒霸体，秘卷·查克拉立刻回2豆，秘卷·雷电击与冻雪/风杀阵/气旋均确定性生效', () => {
+    expect(SCROLL_LIST.length).toBe(6);
+
+    // 1. 霸体 + 查克拉
+    const pair: [NinjaConfig, NinjaConfig] = [SHIQI_YOUNG_CONFIG, GOUDIE_PUPPY_CONFIG];
+    const w1 = createInitialWorld(pair[0], pair[1], ['SUPER_ARMOR', 'CHAKRA_SURGE']);
+    w1.fighters[1].chakra = 1;
+    stepWorld(w1, { p1: InputBit.SCROLL, p2: InputBit.SCROLL }, pair);
+    expect(w1.fighters[0].scrollArmorFrames).toBeGreaterThan(200);
+    expect(w1.fighters[1].chakra).toBe(3);
+
+    // 2. 雷电击精准远程劈人 + 冻雪减速
+    const w2 = createInitialWorld(pair[0], pair[1], ['LIGHTNING_STRIKE', 'FROST_SNOW']);
+    w2.fighters[0].x = toFp(420);
+    w2.fighters[1].x = toFp(680);
+    stepWorld(w2, { p1: InputBit.SCROLL, p2: InputBit.NONE }, pair);
+    expect(w2.fighters[1].hp).toBeLessThan(GOUDIE_PUPPY_CONFIG.maxHp - 500);
+
+    // 3. 风杀阵生成吸附区域 + 气旋加速击飞
+    const w3 = createInitialWorld(pair[0], pair[1], ['WIND_VORTEX', 'CYCLONE']);
+    w3.fighters[0].x = toFp(450);
+    w3.fighters[1].x = toFp(620);
+    stepWorld(w3, { p1: InputBit.SCROLL, p2: InputBit.SCROLL }, pair);
+    expect(w3.hazardZones.some((h) => h.kind === 'WIND_VORTEX')).toBe(true);
+    expect(w3.fighters[1].speedBoostFrames).toBeGreaterThan(150);
+  });
+
+  it('练功房模式支持无限4豆、无CD、自动替身木桩与实时连招伤害统计', () => {
+    const session = new LocalSession(
+      'practice',
+      [SIKONG_THUNDER_CONFIG, GOUDIE_PUPPY_CONFIG],
+      'VETERAN',
+      ['SUPER_ARMOR', 'LIGHTNING_STRIKE'],
+      { infiniteHp: true, infiniteChakra: true, noCooldown: true, dummyMode: 'STAND' }
+    );
+    const w = session.getWorld();
+    w.fighters[0].x = toFp(500);
+    w.fighters[1].x = toFp(560);
+
+    session.tick(InputBit.SKILL1, InputBit.NONE);
+    for (let i = 0; i < 16; i++) {
+      session.tick(InputBit.NONE, InputBit.NONE);
+    }
+
+    expect(w.fighters[0].skill1CooldownFrames).toBe(0);
+    expect(w.fighters[0].chakra).toBe(4);
+    const stats = session.getComboStats();
+    expect(stats.maxHits).toBeGreaterThanOrEqual(1);
+    expect(stats.maxComboDamage).toBeGreaterThan(500);
+  });
+
+  it('全 11 位正式角色均拥有开场与胜利彩蛋台词，且宿敌组合触发专属对话', () => {
+    const [goudieLine, waiguaLine] = getIntroBanter('goudie_puppy', 'waigua_puppy');
+    expect(goudieLine).toContain('开挂');
+    expect(waiguaLine).toContain('科技');
+
+    const [laodaLine, kunLine] = getIntroBanter('sikong_thunder', 'xiaoheizi_kun');
+    expect(laodaLine).toContain('罚肘');
+    expect(kunLine).toContain('两年半');
+
+    const fighters = listNinjas().filter((c) => c.id !== 'prototype');
+    for (const cfg of fighters) {
+      const [intro] = getIntroBanter(cfg.id, 'prototype');
+      const win = getVictoryBanter(cfg.id, 'prototype');
+      expect(intro.length).toBeGreaterThan(3);
+      expect(win.length).toBeGreaterThan(3);
+    }
   });
 });

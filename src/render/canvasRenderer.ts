@@ -1,3 +1,4 @@
+import { getIntroBanter, getVictoryBanter } from '../content/fighterBanter';
 import {drawBoheMoveVisual} from './fighters/bohe';
 import {drawSikongMoveVisual,drawThunderOrbProjectile} from './fighters/sikong';
 import {drawBasketballProjectile,drawXiaoheiziMoveVisual} from './fighters/xiaoheizi';
@@ -93,7 +94,13 @@ export class CanvasRenderer {
     const age=44-this.camera.ultimateFlashFrames;
     if(age<44)finisher(ctx,world,slot,configs[slot],this.camera.x,age);
 
-    for(const zone of world.hazardZones)drawGroundCrackHazard(ctx,zone,this.camera.x,GROUND_BASE_Y,world.frame);
+    for(const zone of world.hazardZones){
+      if(zone.kind==='WIND_VORTEX'){
+        this.drawWindVortexHazard(ctx,zone,this.camera.x,GROUND_BASE_Y,world.frame);
+      }else{
+        drawGroundCrackHazard(ctx,zone,this.camera.x,GROUND_BASE_Y,world.frame);
+      }
+    }
     // 2. Z 轴深度排序绘制（角色 + 掉落短刀 + 木桩 + 飞行道具）
     type RenderItem =
       | { kind: 'fighter'; z: number; entity: FighterEntity; cfg: NinjaConfig }
@@ -138,9 +145,10 @@ export class CanvasRenderer {
       }
     }
 
-    // 3. 粒子与飘字特效
+    // 3. 粒子与飘字特效 + 角色彩蛋互动台词气泡
     paintImpact(ctx,this.camera.x);
     this.vfx.render(ctx, this.camera.x, GROUND_BASE_Y);
+    this.drawBanterBubbles(ctx, world, configs, this.camera.x);
 
     ctx.restore();
     if(age<31)cutIn(ctx,configs[slot],age,slot);
@@ -570,6 +578,110 @@ export class CanvasRenderer {
     ctx.textAlign = 'center';
     ctx.fillText(`P${item.ownerSlot + 1} 捡刀`, 0, -56);
     ctx.restore();
+  }
+
+  private drawWindVortexHazard(
+    ctx: CanvasRenderingContext2D,
+    hz: { x: number; z: number; width: number; zHalfWidth: number; remainingFrames: number },
+    camX: number,
+    groundBaseY: number,
+    worldFrame: number
+  ): void {
+    const sx = fromFp(hz.x) - camX;
+    const sy = groundBaseY + fromFp(hz.z);
+    const rx = fromFp(hz.width) * 0.5;
+    const ry = fromFp(hz.zHalfWidth) * 0.55;
+    const fade = Math.min(1, hz.remainingFrames / 24);
+    ctx.save();
+    ctx.globalAlpha = 0.86 * fade;
+    const grad = ctx.createRadialGradient(sx, sy, 8, sx, sy, rx);
+    grad.addColorStop(0, 'rgba(52, 211, 153, 0.55)');
+    grad.addColorStop(0.6, 'rgba(16, 185, 129, 0.25)');
+    grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4 层高速旋转吸附青风环
+    for (let i = 0; i < 4; i++) {
+      const yy = sy - i * 24 - 6;
+      const r = rx * (0.45 + i * 0.16);
+      const start = worldFrame * 0.35 + i * 1.4;
+      ctx.strokeStyle = i % 2 === 0 ? '#6ee7b7' : '#d1fae5';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(sx, yy, r, Math.max(8, ry * 0.38), 0, start, start + Math.PI * 1.35);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawBanterBubbles(
+    ctx: CanvasRenderingContext2D,
+    world: WorldState,
+    configs: [NinjaConfig, NinjaConfig],
+    camX: number
+  ): void {
+    const isIntro =
+      world.roundNumber === 1 &&
+      world.winnerSlot === null &&
+      world.frame >= 6 &&
+      world.frame <= 185;
+    const isWin = world.winnerSlot === 0 || world.winnerSlot === 1;
+    if (!isIntro && !isWin) return;
+
+    const drawBubble = (slot: 0 | 1, text: string, alpha: number) => {
+      const f = world.fighters[slot];
+      const sx = Math.max(92, Math.min(868, fromFp(f.x) - camX));
+      const sy = GROUND_BASE_Y + fromFp(f.z) - fromFp(f.y) - 138;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = 'bold 12px "Segoe UI", "Microsoft YaHei", sans-serif';
+      const padX = 11;
+      const w = Math.min(240, ctx.measureText(text).width + padX * 2);
+      const h = 28;
+      const bx = Math.max(12, Math.min(948 - w, sx - w / 2));
+      const by = Math.max(66, sy - h);
+
+      ctx.fillStyle = slot === 0 ? 'rgba(15, 23, 42, 0.92)' : 'rgba(12, 24, 44, 0.92)';
+      ctx.strokeStyle = slot === 0 ? '#fb923c' : '#38bdf8';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, w, h, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      // 气泡小尖角
+      ctx.beginPath();
+      ctx.moveTo(sx - 5, by + h);
+      ctx.lineTo(sx, by + h + 7);
+      ctx.lineTo(sx + 5, by + h);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fef9c3';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, bx + w / 2, by + 18, w - 12);
+      ctx.restore();
+    };
+
+    if (isIntro) {
+      const [line1, line2] = getIntroBanter(configs[0].id, configs[1].id);
+      const fade = world.frame > 160 ? Math.max(0, (185 - world.frame) / 25) : Math.min(1, (world.frame - 6) / 14);
+      if (world.frame <= 110) {
+        drawBubble(0, line1, fade);
+      }
+      if (world.frame >= 48) {
+        const fade2 = world.frame > 160 ? fade : Math.min(1, (world.frame - 48) / 14);
+        drawBubble(1, line2, fade2);
+      }
+    } else if (world.winnerSlot === 0 || world.winnerSlot === 1) {
+      const winSlot = world.winnerSlot;
+      const loseSlot = winSlot === 0 ? 1 : 0;
+      const winLine = getVictoryBanter(configs[winSlot].id, configs[loseSlot].id);
+      drawBubble(winSlot, winLine, 0.96);
+    }
   }
 
   private drawDecoy(ctx: CanvasRenderingContext2D, d: DecoyEntity, camX: number): void {
