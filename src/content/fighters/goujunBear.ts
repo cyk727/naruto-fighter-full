@@ -30,7 +30,7 @@ function createDogArmyWave(): ProjectileSpawnDef[] {
     hitIntervalFrames: 7,
     damage: s.dmg,
     hitstunFrames: 26,
-    hitstopFrames: 3,
+    hitstopFrames: s.frame === 28 ? 6 : s.frame >= 20 ? 4 : 3,
     knockbackX: 6.2,
     launchY: 9.2,
     hitsGrounded: true,

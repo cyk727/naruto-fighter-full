@@ -5,6 +5,7 @@ import {transitions} from './transitions'
 import {frames} from './frames'
 
 const urls:Record<string,string>={
+  plusGOUJUN_BEAR:'/assets/plus-GOUJUN_BEAR.png',
   GOUJUN_BEAR:'/assets/GOUJUN_BEAR.png',
   flowSHIQI_YOUNG:'/assets/flow-SHIQI_YOUNG.png',
   flowGOUDIE_PUPPY:'/assets/flow-GOUDIE_PUPPY.png',
@@ -77,7 +78,8 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   if(!urls[kind])return
   if(kind==='GOUJUN_BEAR' && f){
     const {image,ratio}=load(kind)
-    if(image.width)drawGoujun(ctx,image,ratio,f,m)
+    const extra=load('plusGOUJUN_BEAR')
+    if(image.width)drawGoujun(ctx,image,ratio,extra,f,m)
     return
   }
   const boy=kind==='SHIQI_YOUNG', t=f?.stateFrame??time, state=f?.state??'MOVE'

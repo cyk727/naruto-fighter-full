@@ -129,6 +129,7 @@ interface HitPayload {
   chakraGain: number;
   attackerFacing: 1 | -1;
   isUltimate: boolean;
+  chargeFacing?: ProjectileEntity['facing'];
 }
 
 function applyHitToDefender(
@@ -197,6 +198,7 @@ function applyHitToDefender(
     comboCount: armored ? 0 : nextCombo,
     isAir: defender.y > 0 || payload.launchY > 0,
     isUltimate: payload.isUltimate,
+    chargeFacing: payload.chargeFacing,
     blockedByArmor: armored,
   });
 
@@ -452,6 +454,7 @@ export function resolveCombatCollisions(
             chakraGain: proj.chakraGain,
             attackerFacing: proj.facing,
             isUltimate: proj.isUltimate,
+            chargeFacing: proj.kind === 'DOG_ARMY_PUPPY' ? proj.facing : undefined,
           },
           shouldGrant
         );

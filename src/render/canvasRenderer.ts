@@ -601,9 +601,24 @@ export class CanvasRenderer {
 
     if(p.kind==='DOG_ARMY_PUPPY'){
       ctx.translate(sx,groundY);ctx.scale(.61*p.facing,.61);
-      ctx.fillStyle='#85ddff88';
-      for(let i=0;i<3;i++)ctx.fillRect(-115+i*17,-20-i*13,77,3);
-      drawActor(ctx,['GOUDIE_PUPPY','WANZI_PUPPY','WAIGUA_PUPPY'][p.id%3],worldFrame+p.id);
+      const stride=p.id*7-p.remainingFrames;
+      const trail=ctx.createLinearGradient(-148,0,0,0);
+      trail.addColorStop(0,'#49aaff00');
+      trail.addColorStop(.7,p.hitstopFrames===6?'#ffb13bbc':'#64d8ff99');
+      trail.addColorStop(1,'#fffbdc');
+      ctx.fillStyle=trail;
+      for(let i=0;i<4;i++){
+        const y=-12-i*12;
+        ctx.beginPath();
+        ctx.moveTo(-145+19*Math.sin(stride*.36+i),y+6);
+        ctx.lineTo(-10,y-3);ctx.lineTo(-10,y+3);ctx.fill();
+      }
+      ctx.fillStyle='#ffe2aa99';
+      for(let i=0;i<5;i++){
+        const u=((stride+i*3)%16+16)%16/16;
+        ctx.beginPath();ctx.arc(-30-87*u,1-19*u*u,4*(1-u),0,Math.PI*2);ctx.fill();
+      }
+      drawActor(ctx,['GOUDIE_PUPPY','WANZI_PUPPY','WAIGUA_PUPPY'][p.id%3],stride+80);
     }else if(p.kind==='DROOL_SHOT'){
       drawDroolProjectile(ctx,p,sx,groundY,sy,worldFrame);
     }else if (p.kind === 'SNOWBALL') {

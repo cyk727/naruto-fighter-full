@@ -83,6 +83,21 @@ describe('Goujun',()=>{
     run(1)
     expect(w.minions).toHaveLength(0)
   })
+  it('keeps charge impacts aligned with the runner after the caster turns',()=>{
+    const {a,b,w,cfg,run}=duel()
+    a.chakra=4
+    run(1,B.ULTIMATE);run(30)
+    expect(w.projectiles.map(p=>p.hitstopFrames)).toEqual([3,3,3,3,4,4,4,6])
+    const last=w.projectiles.at(-1)!
+    w.projectiles=[last]
+    a.facing=-1
+    last.x=b.x;last.z=b.z
+    w.events=[]
+    resolveCombatCollisions(w,cfg)
+    expect(w.events.find(e=>e.type==='HIT')).toMatchObject({chargeFacing:1,damage:640})
+    expect(w.hitstopFrames).toBe(6)
+    expect(b.hp).toBe(b.maxHp-640)
+  })
   it('can defeat an ally while its owner is invulnerable',()=>{
     const {a,b,w,cfg,run}=duel()
     a.chakra=4;run(1,B.ULTIMATE);run(35)

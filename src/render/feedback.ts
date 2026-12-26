@@ -2,7 +2,7 @@ import {fromFp} from '../core/constants'
 import type {WorldState,MoveDef} from '../core/types'
 
 type Brush=CanvasRenderingContext2D
-type Impact={x:number,y:number,age:number,dir:number,power:number,color:string}
+type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean}
 let impacts:Impact[]=[]
 let audio:AudioContext|undefined
 let noise:AudioBuffer|undefined
@@ -19,7 +19,7 @@ function unlock(){
 window.addEventListener('pointerdown',unlock)
 window.addEventListener('keydown',unlock)
 
-function sound(power:number,whoosh=false){
+function sound(power:number,whoosh=false,charge=false){
   const a=audio
   if(!a||a.state!=='running'||muted)return
   const t=a.currentTime
@@ -40,8 +40,8 @@ function sound(power:number,whoosh=false){
   src.start(t);src.stop(t+.28)
   if(whoosh)return
   const thump=a.createOscillator(),gain=a.createGain()
-  thump.frequency.setValueAtTime(195,t)
-  thump.frequency.exponentialRampToValueAtTime(42,t+.085)
+  thump.frequency.setValueAtTime(charge?128:195,t)
+  thump.frequency.exponentialRampToValueAtTime(charge?34:42,t+(charge?.175:.085))
   gain.gain.setValueAtTime(.16*power,t)
   gain.gain.exponentialRampToValueAtTime(.001,t+.13*power)
   thump.connect(gain).connect(a.destination)
@@ -50,16 +50,21 @@ function sound(power:number,whoosh=false){
 export function advanceFeedback(world:WorldState){
   if(world.frame<=1)impacts=[]
   impacts=impacts.filter(i=>++i.age<15)
+  let chargePower=0
   for(const ev of world.events){
     if(ev.type==='ULTIMATE_CAST')sound(1.6,true)
     if(ev.type!=='HIT')continue
     const owner=world.fighters[ev.attackerSlot]
     const finisher=owner.currentMove==='A5'||owner.currentMove==='A_EMPOWERED'||ev.isAir
-    const power=ev.blockedByArmor?.7:ev.isUltimate?1.9:finisher?1.48:1.05
-    impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:owner.facing,age:0,power,
+    const charge=ev.chargeFacing!==undefined
+    const power=ev.blockedByArmor?.7:charge?2.12:ev.isUltimate?1.9:finisher?1.48:1.05
+    impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.chargeFacing??owner.facing,age:0,power,charge,
       color:ev.blockedByArmor?'#a6cfff':ev.isUltimate?'#77eeff':'#ffae46'})
-    sound(power)
+    if(charge)chargePower=Math.max(chargePower,power)
+    else sound(power)
   }
+  // Simultaneous runners share a single bass transient.
+  if(chargePower)sound(chargePower,false,true)
   if(!world.hitstopFrames&&world.fighters.some(f=>f.state==='ATTACK'&&f.stateFrame===1))sound(1,true)
 }
 export function zoomImpact(ctx:Brush,cam:number){
@@ -86,6 +91,22 @@ export function paintImpact(ctx:Brush,cam:number){
     ctx.fillStyle=flash;ctx.fillRect(-52,-52,104,104)
     ctx.lineWidth=2*(1-t);ctx.strokeStyle=i.color
     ctx.beginPath();ctx.arc(0,0,10+61*Math.sqrt(t),0,Math.PI*2);ctx.stroke()
+    if(i.charge){
+      // Direction comes from the runner even if the summoner has since turned around.
+      ctx.save()
+      ctx.strokeStyle='#ffc354'
+      ctx.lineWidth=3*(1-t)
+      const radius=14+45*Math.sqrt(t)
+      ctx.beginPath();ctx.ellipse(6+27*t,0,radius*.34,radius,-.18,0,Math.PI*2);ctx.stroke()
+      for(let j=-3;j<=3;j++){
+        ctx.save()
+        ctx.rotate(j*.24-.18)
+        ctx.fillStyle=j%2?'#ff9941':'#fff3ae'
+        shard(ctx,5+70*t,0,(j%2?45:69)*(1-t),2.8)
+        ctx.restore()
+      }
+      ctx.restore()
+    }
     for(let n=0;n<15;n++){
       ctx.save();ctx.rotate(n*2.399+i.x)
       ctx.fillStyle=n%3?i.color:'#fffde3'

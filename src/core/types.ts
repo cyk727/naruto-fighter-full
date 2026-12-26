@@ -430,6 +430,7 @@ export type GameEvent =
       isAir: boolean;
       isUltimate: boolean;
       blockedByArmor: boolean;
+      chargeFacing?: Facing;
     }
   | {
       type: 'SUBSTITUTION';
