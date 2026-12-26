@@ -638,3 +638,54 @@ describe('response timing',()=>{
     expect(driver.stepIfReady().stepped).toBe(false);
   });
 });
+
+describe('movement and attack handoff', () => {
+  const roster = [SHIQI_YOUNG_CONFIG, GOUDIE_PUPPY_CONFIG, WAIGUA_PUPPY_CONFIG,
+    WANZI_PUPPY_CONFIG, HAHA_PUPPY_CONFIG, GOUYE_PUPPY_CONFIG];
+  function scenario(cfg:NinjaConfig) {
+    const pair:[NinjaConfig,NinjaConfig] = [cfg, SHIQI_YOUNG_CONFIG];
+    const w=createInitialWorld(...pair);
+    const f=w.fighters[0];
+    const tick=(p1:number)=>stepWorld(w,{p1,p2:0},pair);
+    return {w,f,tick};
+  }
+  for(const cfg of roster) {
+    it(cfg.id+' carries diagonal movement into A1 without losing the commanded skill',()=>{
+      const {f,tick}=scenario(cfg);
+      const dir=InputBit.RIGHT|InputBit.DOWN;
+      tick(dir);
+      const {x,z}=f;
+      tick(dir|InputBit.ATTACK);
+      expect(f.x).toBeGreaterThan(x);
+      expect(f.z).toBeGreaterThan(z);
+      tick(dir|InputBit.SKILL1);
+      tick(dir|InputBit.ATTACK);
+      expect(f.bufferedMove).toBe('SKILL1');
+      const cancel=cfg.moves.A1.cancelWindow!.startFrame;
+      for(let i=2;i<cancel;i++)tick(InputBit.LEFT);
+      expect(f.currentMove).toBe('SKILL1');
+      expect(f.facing).toBe(-1);
+    });
+  }
+  it('remembers a flick during hitstop when the stick is released before cancel',()=>{
+    const {w,f,tick}=scenario(SHIQI_YOUNG_CONFIG);
+    tick(InputBit.ATTACK);
+    w.hitstopFrames=2;
+    tick(InputBit.LEFT|InputBit.SKILL2);
+    tick(0);
+    for(let i=0;i<7;i++)tick(0);
+    expect(f.currentMove).toBe('SKILL2');
+    expect(f.facing).toBe(-1);
+  });
+  it('keeps dash impulse and restores held movement on the first free frame',()=>{
+    const {f,tick}=scenario(SHIQI_YOUNG_CONFIG);
+    tick(InputBit.SKILL2);
+    for(let i=0;i<3;i++)tick(InputBit.LEFT);
+    expect(f.vx).toBeGreaterThan(0);
+    for(let i=3;i<SHIQI_YOUNG_CONFIG.moves.SKILL2.totalFrames;i++)tick(InputBit.LEFT);
+    expect(f.state).toBe('MOVE');
+    expect(f.vx).toBe(-toFp(SHIQI_YOUNG_CONFIG.moveSpeedX));
+    tick(0);
+    expect(f.vx).toBe(0);
+  });
+});

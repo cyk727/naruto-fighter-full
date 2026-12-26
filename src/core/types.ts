@@ -266,6 +266,8 @@ export interface FighterEntity {
   moveHitIds: string[];
   moveGrantedChakra: boolean;
   bufferedMove: MoveSlot | null;
+  bufferedFacing: Facing | 0;
+  stopFacing: Facing | 0;
   hitstunFrames: number;
   knockdownFrames: number;
   invulnFrames: number;

@@ -63,6 +63,54 @@ function nextWorldRandomInt(world: WorldState, maxExclusive: number): number {
   return (x >>> 0) % maxExclusive;
 }
 
+function walkSpeed(f: FighterEntity, cfg: NinjaConfig, bits: number) {
+  const dx=getHorizontalAxis(bits), dz=getDepthAxis(bits);
+  let pct=100;
+  if(f.berserkFrames>0)pct=Math.trunc(pct*BERSERK_SPEED_PCT/100);
+  if(f.speedBoostFrames>0)pct=Math.trunc(pct*SPEED_BOOST_PCT/100);
+  if(f.slowFrames>0)pct=Math.trunc(pct*SLOW_SPEED_PCT/100);
+  const factor=pct*(dx && dz ? 71 : 100);
+  return {
+    x:Math.trunc(dx*toFp(cfg.moveSpeedX)*factor/10000),
+    z:Math.trunc(dz*toFp(cfg.moveSpeedZ)*factor/10000)
+  };
+}
+
+function walk(f:FighterEntity,cfg:NinjaConfig,bits:number){
+  const v=walkSpeed(f,cfg,bits);
+  f.state=v.x||v.z?'MOVE':'IDLE';
+  if(v.x)f.facing=v.x<0?-1:1;
+  f.vx=v.x;
+  f.vz=v.z;
+}
+
+// Only add footwork where it cannot replace a move's authored impulse.
+function attackFootwork(f:FighterEntity,cfg:NinjaConfig,bits:number){
+  if(f.state!=='ATTACK'||!f.currentMove||f.y!==0||f.vy!==0)return;
+  const m=cfg.moves[f.currentMove];
+  if(!m||m.steerable||m.id==='ULTIMATE')return;
+  const t=f.stateFrame;
+  const light=m.id==='A1'||m.id==='A2'||m.id==='A3';
+  const v=walkSpeed(f,cfg,bits);
+  const first=m.motions[0]?.frame??m.hitboxes[0]?.startFrame??0;
+  const last=Math.max(m.hitboxes.at(-1)?.endFrame??0,m.motions.at(-1)?.frame??0,
+    m.projectiles?.at(-1)?.frame??0);
+  if(t>last && t>=m.totalFrames-5 && (v.x||v.z||light)){
+    const pct=100-(m.totalFrames-t)*14;
+    f.vx=Math.trunc(v.x*pct/100);
+    f.vz=Math.trunc(v.z*pct/100);
+  }else if(light){
+    if(t<first)f.vx=Math.trunc(v.x*35/100);
+    f.vz=Math.trunc(v.z*(t<first ? 45 : 20)/100);
+  }
+}
+
+function queueMove(f:FighterEntity,slot:MoveSlot,bits:number){
+  if(f.bufferedMove && !isNormalMoveSlot(f.bufferedMove) && isNormalMoveSlot(slot))return;
+  f.bufferedMove=slot;
+  f.bufferedFacing=getHorizontalAxis(bits)||f.stopFacing;
+}
+
 function startMove(
   world: WorldState,
   fighter: FighterEntity,
@@ -79,6 +127,7 @@ function startMove(
   fighter.moveHitIds = [];
   fighter.moveGrantedChakra = false;
   fighter.bufferedMove = null;
+  fighter.bufferedFacing = 0;
   fighter.vx = 0;
   fighter.vz = 0;
 
@@ -342,30 +391,12 @@ export function stepFighterFSM(
       // 允许在自由态发起普攻/技能/奥义
       const requested = pickRequestedAttack(fighter, config, bits);
       if (requested) {
-        const dx = getHorizontalAxis(bits);
-        if (dx !== 0) fighter.facing = dx;
+        fighter.facing=getHorizontalAxis(bits)||fighter.stopFacing||fighter.facing;
         startMove(world, fighter, opponent, config, requested);
         break;
       }
 
-      const dx = getHorizontalAxis(bits);
-      const dz = getDepthAxis(bits);
-      if (dx !== 0 || dz !== 0) {
-        fighter.state = 'MOVE';
-        if (dx !== 0) fighter.facing = dx;
-        // 对角线移动速度归一（整数近似 71/100）+ 狂暴/外挂加速/寒气减速叠加
-        const diagPct = dx !== 0 && dz !== 0 ? 71 : 100;
-        let speedPct = 100;
-        if (fighter.berserkFrames > 0) speedPct = Math.trunc((speedPct * BERSERK_SPEED_PCT) / 100);
-        if (fighter.speedBoostFrames > 0) speedPct = Math.trunc((speedPct * SPEED_BOOST_PCT) / 100);
-        if (fighter.slowFrames > 0) speedPct = Math.trunc((speedPct * SLOW_SPEED_PCT) / 100);
-        fighter.vx = Math.trunc((dx * toFp(config.moveSpeedX) * diagPct * speedPct) / 10000);
-        fighter.vz = Math.trunc((dz * toFp(config.moveSpeedZ) * diagPct * speedPct) / 10000);
-      } else {
-        fighter.state = 'IDLE';
-        fighter.vx = 0;
-        fighter.vz = 0;
-      }
+      walk(fighter,config,bits);
       break;
     }
 
@@ -499,7 +530,7 @@ export function stepFighterFSM(
           move.cancelWindow.nextMoves
         );
         if (queued) {
-          fighter.bufferedMove = queued;
+          queueMove(fighter,queued,bits);
         }
 
         if (
@@ -508,8 +539,7 @@ export function stepFighterFSM(
           fighter.stateFrame <= move.cancelWindow.endFrame &&
           canUseMove(fighter, config, fighter.bufferedMove)
         ) {
-          const dx = getHorizontalAxis(bits);
-          if (dx !== 0) fighter.facing = dx;
+          fighter.facing=getHorizontalAxis(bits)||fighter.bufferedFacing||fighter.facing;
           startMove(world, fighter, opponent, config, fighter.bufferedMove);
           break;
         }
@@ -518,7 +548,7 @@ export function stepFighterFSM(
       // Buffer a new opener during the final five recovery frames.
       if (fighter.stateFrame > move.totalFrames - 5 && !fighter.bufferedMove) {
         const next = pickRequestedAttack(fighter, config, bits);
-        if (next) fighter.bufferedMove = next;
+        if (next) queueMove(fighter,next,bits);
       }
 
       // 4. 招式结束回到待机（若配置了未命中解锁二段，且本次招式未命中任何敌人，则解锁 SKILL2_B）
@@ -532,15 +562,15 @@ export function stepFighterFSM(
         }
         const next = fighter.bufferedMove;
         if(next && canUseMove(fighter,config,next)){
-          const dx=getHorizontalAxis(bits);
-          if(dx!==0)fighter.facing=dx;
+          fighter.facing=getHorizontalAxis(bits)||fighter.bufferedFacing||fighter.facing;
           startMove(world,fighter,opponent,config,next);
           break;
         }
-        fighter.state = 'IDLE';
+        walk(fighter,config,bits);
         fighter.stateFrame = 0;
         fighter.currentMove = null;
         fighter.bufferedMove = null;
+        fighter.bufferedFacing = 0;
       }
       break;
     }
@@ -594,5 +624,6 @@ export function stepFighterFSM(
     }
   }
 
+  attackFootwork(fighter,config,bits);
   fighter.prevInputBits = bits;
 }

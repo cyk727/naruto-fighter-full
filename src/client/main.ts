@@ -115,6 +115,7 @@ function activateSession(session: ISession): void {
   if (activeSession && activeSession !== session) {
     activeSession.dispose();
   }
+  touchControls.resetAllInputs();
   activeSession = session;
   started=true; closeRoster();
   pendingOnline = null;
@@ -297,6 +298,7 @@ btnSwitchMode.addEventListener('click', () => {
 });
 
 btnQuickReset.addEventListener('click', () => {
+  touchControls.resetAllInputs();
   activeSession.requestRematch();
   if (activeSession.mode !== 'online') {
     resultOverlay.classList.add('hidden');
@@ -405,6 +407,7 @@ btnFullscreen.addEventListener('click', async () => {
 });
 
 document.getElementById('btn-rematch')?.addEventListener('click', () => {
+  touchControls.resetAllInputs();
   activeSession.requestRematch();
   if (activeSession.mode !== 'online') {
     resultOverlay.classList.add('hidden');

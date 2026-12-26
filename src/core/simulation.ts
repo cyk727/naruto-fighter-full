@@ -11,6 +11,7 @@ import {
   toFp,
 } from './constants';
 import { isFighterInvulnerable, resolveCombatCollisions } from './combat';
+import { getHorizontalAxis } from './input';
 import { stepFighterFSM } from './fighterFsm';
 import { clampInt, stepFighterPhysics } from './physics';
 import type {
@@ -47,6 +48,8 @@ function createFighter(
     moveHitIds: [],
     moveGrantedChakra: false,
     bufferedMove: null,
+    bufferedFacing: 0,
+    stopFacing: 0,
     hitstunFrames: 0,
     knockdownFrames: 0,
     invulnFrames: 0,
@@ -116,7 +119,9 @@ export function stepWorld(
     // Preserve button edges during hitstop without buffering movement or auto-repeating held buttons.
     for (const f of world.fighters) {
       const bits = f.slot === 0 ? inputs.p1 : inputs.p2;
-      f.stopPresses |= bits & ~f.prevInputBits & ~15;
+      const presses = bits & ~f.prevInputBits & ~15;
+      if (presses) f.stopFacing = getHorizontalAxis(bits);
+      f.stopPresses |= presses;
       f.prevInputBits = bits;
     }
     world.hitstopFrames -= 1;
@@ -144,6 +149,7 @@ export function stepWorld(
     f.prevInputBits &= ~f.stopPresses;
     stepFighterFSM(world, f, f.slot === 0 ? f1 : f0, configs[f.slot], bits | f.stopPresses);
     f.stopPresses = 0;
+    f.stopFacing = 0;
     f.prevInputBits = bits;
   }
 
@@ -343,6 +349,8 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.stateFrame);
     mix(f.prevInputBits);
     mix(f.stopPresses);
+    mix(f.stopFacing);
+    mix(f.bufferedFacing);
     mix(f.comboCount);
     mix(f.comboDamage);
     mix(f.invulnFrames);

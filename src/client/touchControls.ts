@@ -35,7 +35,8 @@ export class TouchControls {
   /** pointerId -> InputBit（允许右手同时按住多个键或快速切换） */
   private readonly activeButtonPointers = new Map<number, InputBit>();
   /** 至少保留 1 逻辑帧的瞬间点击锁存 */
-  private readonly pending = new Map<InputBit,number>();
+  private readonly pending: {bit: InputBit; direction: number; pointer: number}[] = [];
+  private readonly visited = new Map<number,Set<InputBit>>();
   private lastPulse = 0;
   private rotated = false;
   private tapDirection = 0;
@@ -115,7 +116,7 @@ export class TouchControls {
     this.stickPointerId = null;
     this.stickBits = InputBit.NONE;
     this.activeButtonPointers.clear();
-    this.pending.clear();this.lastPulse=0;this.tapDirection=0;
+    this.pending.length=0;this.visited.clear();this.lastPulse=0;this.tapDirection=0;
     this.resetJoystickVisual();
     for (const b of this.allButtons) {
       b.el.classList.remove('pressed');
@@ -139,12 +140,13 @@ export class TouchControls {
 
       this.stickKnob.style.transform = `translate(${knobX.toFixed(1)}px, ${knobY.toFixed(1)}px)`;
 
+      // A smaller exit threshold keeps a near-horizontal thumb from flickering into a diagonal.
       let bits = InputBit.NONE;
-      if (dist >= deadzone) {
-        if (dx < -dist * .38) bits |= InputBit.LEFT;
-        if (dx > dist * .38) bits |= InputBit.RIGHT;
-        if (dy < -dist * .38) bits |= InputBit.UP;
-        if (dy > dist * .38) bits |= InputBit.DOWN;
+      if (dist >= (this.stickBits ? 3 : deadzone)) {
+        const horizontal = this.stickBits & (InputBit.LEFT | InputBit.RIGHT);
+        const vertical = this.stickBits & (InputBit.UP | InputBit.DOWN);
+        if (Math.abs(dx) >= dist * (horizontal ? .31 : .43)) bits |= dx < 0 ? InputBit.LEFT : InputBit.RIGHT;
+        if (Math.abs(dy) >= dist * (vertical ? .31 : .43)) bits |= dy < 0 ? InputBit.UP : InputBit.DOWN;
       }
       this.stickBits = bits;
       this.tapDirection = bits;
@@ -174,11 +176,16 @@ export class TouchControls {
       const [px,py]=point(e);updateStickFromPoint(px,py);
     });
 
-    this.stickZone.addEventListener('pointermove', (e) => {
+    const trackStick = (e:PointerEvent) => {
       if (e.pointerId !== this.stickPointerId) return;
-      e.preventDefault();
       const [px,py]=point(e);updateStickFromPoint(px,py);
-    });
+    };
+    // Receive direction changes before the next paint where raw events are available.
+    if ('onpointerrawupdate' in window) {
+      this.stickZone.addEventListener('pointerrawupdate',trackStick as EventListener,{passive:true});
+    } else {
+      this.stickZone.addEventListener('pointermove',trackStick,{passive:true});
+    }
 
     const releaseStick = (e: PointerEvent): void => {
       if (e.pointerId !== this.stickPointerId) return;
@@ -202,47 +209,82 @@ export class TouchControls {
     this.stickKnob.style.transform = 'translate(0px, 0px)';
   }
 
-  private attachButtonEvents(): void {
-    for (const binding of this.allButtons) {
-      const { el, bit } = binding;
+  private press(pointer: number, binding: ActionButtonBinding): void {
+    const {bit,el}=binding;
+    const seen=this.visited.get(pointer)!;
+    if(seen.has(bit)) return;
+    seen.add(bit);
+    this.activeButtonPointers.set(pointer,bit);
+    for(const button of this.allButtons){
+      button.el.classList.toggle('pressed',Array.from(this.activeButtonPointers.values()).includes(button.bit));
+    }
+    const command={bit,direction:this.stickBits || this.tapDirection,pointer};
+    // Keep one attack before a skill, but drop redundant taps. Substitution is urgent.
+    if(bit===InputBit.SUBSTITUTE){
+      this.pending.length=0;
+    }else if(bit!==InputBit.ATTACK){
+      while(this.pending.length>1 && this.pending.at(-1)?.bit===InputBit.ATTACK)this.pending.pop();
+    }
+    if(this.pending.length<3)this.pending.push(command);
+    else if(bit!==InputBit.ATTACK)this.pending[2]=command;
+    el.classList.add('pressed');
+  }
 
-      el.addEventListener('pointerdown', (e) => {
+  private attachButtonEvents(): void {
+    for(const binding of this.allButtons){
+      const el=binding.el;
+      el.addEventListener('pointerdown',e=>{
+        if(!this.enabled)return;
         e.preventDefault();
         el.setPointerCapture(e.pointerId);
-        this.activeButtonPointers.set(e.pointerId, bit);
-        // Separate successive taps with a released sample for the edge-triggered FSM.
-        this.pending.set(bit,Math.min(3,(this.pending.get(bit)??0)+1));
-        el.classList.add('pressed');
+        this.visited.set(e.pointerId,new Set());
+        this.press(e.pointerId,binding);
       });
-
-      const release = (e: PointerEvent): void => {
-        if (this.activeButtonPointers.get(e.pointerId) === bit) {
-          this.activeButtonPointers.delete(e.pointerId);
-        }
-        const stillHeld = Array.from(this.activeButtonPointers.values()).includes(bit);
-        if (!stillHeld) {
-          el.classList.remove('pressed');
+      // Allow a right-thumb slide from attack to skill without releasing the joystick.
+      const slide=(e:PointerEvent)=>{
+        if(binding===this.btnUltimate||binding===this.btnSubstitute)return;
+        if(!this.activeButtonPointers.has(e.pointerId))return;
+        for(const target of [this.btnAttack,this.btnSkill1,this.btnSkill2]){
+          if(this.visited.get(e.pointerId)?.has(target.bit))continue;
+          const r=target.el.getBoundingClientRect();
+          const d=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+          if(d<Math.min(r.width,r.height)*.39){
+            this.press(e.pointerId,target);
+            break;
+          }
         }
       };
-
-      el.addEventListener('pointerup', release);
-      el.addEventListener('pointercancel', release);
-      el.addEventListener('lostpointercapture', release);
+      el.addEventListener('pointermove',slide);
+      el.addEventListener('pointerup',slide);
+      const release=(e:PointerEvent)=>{
+        const bit=this.activeButtonPointers.get(e.pointerId);
+        if(!bit)return;
+        this.activeButtonPointers.delete(e.pointerId);
+        this.visited.delete(e.pointerId);
+        if(e.type==='pointercancel'){
+          for(let i=this.pending.length-1;i>=0;i--){
+            if(this.pending[i].pointer===e.pointerId)this.pending.splice(i,1);
+          }
+        }
+        if(!Array.from(this.activeButtonPointers.values()).includes(bit)){
+          this.allButtons.find(b=>b.bit===bit)?.el.classList.remove('pressed');
+        }
+      };
+      el.addEventListener('pointerup',release);
+      el.addEventListener('pointercancel',release);
+      el.addEventListener('lostpointercapture',release);
     }
   }
 
-  /**
-   * 采样并消费当前逻辑帧的触控位掩码
-   */
   public sampleBits(): number {
-    if (!this.enabled) return InputBit.NONE;
-    let bits = this.stickBits || this.tapDirection;
+    if(!this.enabled)return InputBit.NONE;
+    let bits=this.stickBits || this.tapDirection;
     this.tapDirection=0;
-    for(const [bit,count] of this.pending){
-      if(this.lastPulse & bit)continue;
-      bits |= bit;
-      if(count===1)this.pending.delete(bit);
-      else this.pending.set(bit,count-1);
+    const next=this.pending[0];
+    // Serialize distinct taps; the FSM needs a release between consecutive equal buttons.
+    if(next && !(this.lastPulse & next.bit)){
+      this.pending.shift();
+      bits=(bits || next.direction) | next.bit;
     }
     this.lastPulse=bits;
     return bits;
