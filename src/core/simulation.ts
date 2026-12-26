@@ -11,6 +11,7 @@ import {
   toFp,
 } from './constants';
 import { isFighterInvulnerable, resolveCombatCollisions } from './combat';
+import { InputBit } from './types';
 import { getHorizontalAxis } from './input';
 import { stepFighterFSM } from './fighterFsm';
 import { clampInt, stepFighterPhysics } from './physics';
@@ -119,7 +120,9 @@ export function stepWorld(
     // Preserve button edges during hitstop without buffering movement or auto-repeating held buttons.
     for (const f of world.fighters) {
       const bits = f.slot === 0 ? inputs.p1 : inputs.p2;
-      const presses = bits & ~f.prevInputBits & ~15;
+      const buttons = InputBit.ATTACK | InputBit.SKILL1 | InputBit.SKILL2 |
+        InputBit.ULTIMATE | InputBit.SUBSTITUTE;
+      const presses = bits & ~f.prevInputBits & buttons;
       if (presses) f.stopFacing = getHorizontalAxis(bits);
       f.stopPresses |= presses;
       f.prevInputBits = bits;

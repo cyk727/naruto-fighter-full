@@ -3,8 +3,7 @@ import type {FighterEntity,MoveDef} from '../core/types'
 import {transitions} from './transitions'
 import {frames} from './frames'
 
-const sheets:Record<string,HTMLImageElement>={}
-for (const [kind,url] of Object.entries({
+const urls:Record<string,string>={
   flowSHIQI_YOUNG:'/assets/flow-SHIQI_YOUNG.png',
   flowGOUDIE_PUPPY:'/assets/flow-GOUDIE_PUPPY.png',
   flowWAIGUA_PUPPY:'/assets/flow-WAIGUA_PUPPY.png',
@@ -23,17 +22,57 @@ for (const [kind,url] of Object.entries({
   GOUDIE_PUPPY:'/assets/GOUDIE_PUPPY.png',
   WAIGUA_PUPPY:'/assets/WAIGUA_PUPPY.png',
   WANZI_PUPPY:'/assets/WANZI_PUPPY.png'
-})){
-  const img=new Image()
-  img.src=url
-  sheets[kind]=img
 }
+type Atlas = {image:HTMLImageElement|HTMLCanvasElement; ratio:number}
+const sheets=new Map<string,Atlas>()
+const mobile=navigator.maxTouchPoints>0 && Math.min(screen.width,screen.height)<=960
+
+// Only decode the active roster. On phones one prefiltered atlas replaces repeated
+// high quality resampling of the original 1254px source for every draw and afterimage.
+function load(key:string){
+  const cached=sheets.get(key)
+  if(cached)return cached
+  const img=new Image()
+  const sheet:Atlas={image:img,ratio:1}
+  sheets.set(key,sheet)
+  img.decoding='async'
+  img.onload=()=>{
+    if(!mobile||sheets.get(key)!==sheet)return
+    const small=document.createElement('canvas')
+    small.width=img.naturalWidth/2
+    small.height=img.naturalHeight/2
+    const c=small.getContext('2d')
+    if(!c)return
+    c.imageSmoothingQuality='high'
+    c.drawImage(img,0,0,small.width,small.height)
+    sheet.image=small
+    sheet.ratio=.5
+  }
+  img.src=urls[key]
+  return sheet
+}
+
+export function prepareActors(kinds:string[]){
+  const wanted=new Set<string>()
+  for(const kind of kinds){
+    if(!urls[kind])continue
+    for(const prefix of ['', 'flow', 'plus'])wanted.add(prefix+kind)
+  }
+  if(kinds.includes('GOUDIE_PUPPY')||kinds.includes('WANZI_PUPPY')){
+    for(const dog of ['GOUDIE_PUPPY','WAIGUA_PUPPY','WANZI_PUPPY']){
+      wanted.add(dog);wanted.add('flow'+dog)
+    }
+  }
+  for(const key of sheets.keys())if(!wanted.has(key))sheets.delete(key)
+  for(const key of wanted)load(key)
+}
+
+const origins=new WeakMap<FighterEntity,{frame:number,x:number,y:number,face:number}>()
 
 // Frame numbers follow the painted sheet, left to right in each row.
 // The active pose is anchored to the first hit or projectile release.
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef){
-  let sheet=sheets[kind]
-  if(!sheet?.naturalWidth)return
+  if(!urls[kind])return
   const boy=kind==='SHIQI_YOUNG', t=f?.stateFrame??time, state=f?.state??'MOVE'
   const style=m?.visualStyle
   const start=Math.max(1,m?.hitboxes[0]?.startFrame??m?.projectiles?.[0]?.frame??6)
@@ -48,7 +87,8 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     x=-6*Math.exp(-t/5)
   }else if(state==='MOVE'||style==='DASH'){
     id=boy?step:[32,0,33,3,34,1,35,2][Math.floor(t/2)%8]
-    lift=3-3*Math.cos((t-3)*Math.PI/6)
+    // Match the vertical bounce to the actual stride, keeping contact poses grounded.
+    lift=boy ? 3-3*Math.cos((t-3)*Math.PI/6) : 4+4*Math.sin(t*Math.PI/8)
     if(style==='DASH')id=!active?25:recovering?27:[42,26,43,3][step]
     else if(boy&&f?.weaponDropped)id=[42,26,43,27][step]
   }else if(m){
@@ -93,22 +133,38 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
       default:id=sequence([17,44,28,45,29],[30,46,31,47,11],[31,46,29,21,16])
     }
     const ease=(u:number)=>u*u*(3-2*u)
-    x=!active?-5*Math.sin(a*Math.PI)+10*a**5:!recovering?10+4*Math.sin(Math.PI*b):10*(1-ease(c))
+    x=!active?-3*Math.sin(a*Math.PI)+9*ease((a-.38)/.62):!recovering?9+3*Math.sin(Math.PI*b):9*(1-ease(c))
   }else if(!boy&&(time+37*(f?.slot??0))%153<6)id=12
   const isFlow=id>=32
   const extra=id>=16
-  if(extra){
-    sheet=sheets[(isFlow?'flow':'plus')+kind]
-    if(!sheet.naturalWidth)return
-    id%=16
+  const prefix=isFlow?'flow':extra?'plus':''
+  let atlas=load(prefix+kind)
+  if(!atlas.image.width && extra){
+    atlas=load(kind)
+    id=idle
   }
-  const [sx,sy,w,h]=(isFlow?flow:extra?transitions:frames)[kind][id]
+  if(!atlas.image.width)return
+  const {image:sheet,ratio}=atlas
+  const source=id>=32?flow:id>=16?transitions:frames
+  id%=16
+  const [sx,sy,w,h]=source[kind][id]
   const scale=boy?.495:isFlow?(kind==='WAIGUA_PUPPY'||kind==='GOUYE_PUPPY'?.37:.345):kind==='HAHA_PUPPY'?(extra?.325:.35):kind==='GOUYE_PUPPY'?.37:kind==='GOUDIE_PUPPY'?.374:kind==='WANZI_PUPPY'?(extra?.36:.343):.335
-  const pad=Math.min(4,sx,sy,sheet.naturalWidth-sx-w,sheet.naturalHeight-sy-h)
+  const pad=Math.min(4,sx,sy,sheet.width/ratio-sx-w,sheet.height/ratio-sy-h)
   const width=(w+2*pad)*scale,height=(h+2*pad)*scale
   const rolling=style==='ROLL_BALL'&&t>=5&&t<=44
   if(rolling)x=0
   if(style==='DIZZY_ARMOR')x=5*Math.sin(t*.47)
+  if(f){
+    const prev=origins.get(f)
+    // Settle the painted offset across cancel cuts. Root position and hitboxes stay exact.
+    if(prev && prev.face===f.facing && time>=prev.frame && time-prev.frame<4 &&
+        state==='ATTACK' && !rolling){
+      const weight=1-Math.pow(.44,time-prev.frame)
+      x=prev.x+(x-prev.x)*weight
+      lift=prev.y+(lift-prev.y)*weight
+    }
+    origins.set(f,{frame:time,x,y:lift,face:f.facing})
+  }
   const left=x-width*(boy&&!extra&&id===4?.43:.5)
   const top=-height+pad*scale-lift
   ctx.save()
@@ -118,8 +174,8 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     ctx.translate(0,height/2)
   }
   ctx.imageSmoothingEnabled=true
-  ctx.imageSmoothingQuality='high'
-  const paint=(dx:number)=>ctx.drawImage(sheet,sx-pad,sy-pad,w+pad*2,h+pad*2,left+dx,top,width,height)
+  ctx.imageSmoothingQuality=mobile?'low':'high'
+  const paint=(dx:number)=>ctx.drawImage(sheet,(sx-pad)*ratio,(sy-pad)*ratio,(w+pad*2)*ratio,(h+pad*2)*ratio,left+dx,top,width,height)
   if(style==='DASH'||(m&&active&&!recovering&&(extra?[3,5,7]:[6,7]).includes(id))){
     ctx.save()
     ctx.globalAlpha*=.12
@@ -130,7 +186,7 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   }
   ctx.shadowColor='rgba(6,12,30,.75)'
   ctx.shadowOffsetY=2
-  ctx.shadowBlur=6
+  ctx.shadowBlur=mobile?0:6
   paint(0)
   ctx.restore()
 }

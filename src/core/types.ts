@@ -13,6 +13,7 @@ export const enum InputBit {
   SKILL2 = 1 << 6,
   ULTIMATE = 1 << 7,
   SUBSTITUTE = 1 << 8,
+  HOLD_ATTACK = 1 << 9, // Level input, never latched during hitstop.
 }
 
 export type PlayerSlot = 0 | 1;

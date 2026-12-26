@@ -689,3 +689,81 @@ describe('movement and attack handoff', () => {
     expect(f.vx).toBe(0);
   });
 });
+
+describe('mobile held attack',()=>{
+  const held=InputBit.HOLD_ATTACK;
+  const roster=[SHIQI_YOUNG_CONFIG,GOUDIE_PUPPY_CONFIG,WAIGUA_PUPPY_CONFIG,
+    WANZI_PUPPY_CONFIG,HAHA_PUPPY_CONFIG,GOUYE_PUPPY_CONFIG];
+  function fight(cfg:NinjaConfig){
+    const pair:[NinjaConfig,NinjaConfig]=[cfg,SHIQI_YOUNG_CONFIG];
+    const w=createInitialWorld(...pair);
+    w.fighters[0].x=toFp(140);
+    w.fighters[1].x=toFp(1300);
+    const f=w.fighters[0];
+    const step=(p1:number)=>stepWorld(w,{p1,p2:0},pair);
+    return {w,f,step};
+  }
+  for(const cfg of roster){
+    it(cfg.id+' repeats the entire chain without a queued follow-up after release',()=>{
+      const {f,step}=fight(cfg);
+      const chain:string[]=[];
+      const expected=cfg===SHIQI_YOUNG_CONFIG?['A1','A2','A3']:['A1','A2','A3','A4','A5'];
+      for(let t=0;t<150 && chain.length<=expected.length;t++){
+        step(held);
+        if(f.currentMove && !f.stateFrame)chain.push(f.currentMove);
+      }
+      expect(chain).toEqual([...expected,'A1']);
+      for(let i=0;i<24;i++){
+        step(InputBit.DOWN);
+        expect([null,'A1']).toContain(f.currentMove);
+      }
+      expect(f.state).toBe('MOVE');
+    });
+    it(cfg.id+' keeps steering and gives a skill priority over an automatic normal',()=>{
+      const {f,step}=fight(cfg);
+      const steer=held|InputBit.DOWN;
+      step(steer);
+      const initial=f.z;
+      step(steer|InputBit.SKILL2);
+      for(let i=1;i<cfg.moves.A1.cancelWindow!.startFrame;i++)step(steer);
+      expect(f.currentMove).toBe('SKILL2');
+      expect(f.z).toBeGreaterThan(initial);
+      for(let i=0;i<60;i++)step(held);
+      expect(f.currentMove).toMatch(/^A/);
+    });
+  }
+  it('release during hitstop suppresses auto-repeat, but keeps an explicit skill',()=>{
+    for(const skill of [0,InputBit.SKILL1]){
+      const {f,step,w}=fight(GOUDIE_PUPPY_CONFIG);
+      step(held);
+      w.hitstopFrames=3;
+      step(held|skill);step(0);step(0);
+      for(let i=0;i<7;i++)step(0);
+      expect(f.currentMove).toBe(skill?'SKILL1':'A1');
+    }
+  });
+  it('respects weapon restrictions and keeps manual keyboard taps edge-triggered',()=>{
+    const {f,step}=fight(SHIQI_YOUNG_CONFIG);
+    f.weaponDropped=true;step(held);
+    expect(f.currentMove).toBeNull();
+    f.weaponDropped=false;
+    for(let i=0;i<40;i++)step(InputBit.ATTACK);
+    expect(f.currentMove).toBeNull();
+  });
+  it('finishes skills before resuming automatic attacks and preserves miss follow-ups',()=>{
+    for(const [cfg,key,slot] of [
+      [HAHA_PUPPY_CONFIG,InputBit.SKILL2,'SKILL2'],
+      [GOUYE_PUPPY_CONFIG,InputBit.SKILL1,'SKILL1']
+    ] as const){
+      const {f,step}=fight(cfg);
+      step(held|key);
+      for(let i=1;i<cfg.moves[slot].totalFrames;i++){
+        step(held);
+        expect(f.currentMove).toBe(slot);
+      }
+      step(held);
+      expect(f.currentMove).toBe('A1');
+      if(slot==='SKILL2')expect(f.skill2Stage2Frames).toBeGreaterThan(0);
+    }
+  });
+});

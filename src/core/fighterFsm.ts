@@ -90,7 +90,7 @@ function attackFootwork(f:FighterEntity,cfg:NinjaConfig,bits:number){
   const m=cfg.moves[f.currentMove];
   if(!m||m.steerable||m.id==='ULTIMATE')return;
   const t=f.stateFrame;
-  const light=m.id==='A1'||m.id==='A2'||m.id==='A3';
+  const light=isNormalMoveSlot(m.id);
   const v=walkSpeed(f,cfg,bits);
   const first=m.motions[0]?.frame??m.hitboxes[0]?.startFrame??0;
   const last=Math.max(m.hitboxes.at(-1)?.endFrame??0,m.motions.at(-1)?.frame??0,
@@ -100,8 +100,13 @@ function attackFootwork(f:FighterEntity,cfg:NinjaConfig,bits:number){
     f.vx=Math.trunc(v.x*pct/100);
     f.vz=Math.trunc(v.z*pct/100);
   }else if(light){
-    if(t<first)f.vx=Math.trunc(v.x*35/100);
-    f.vz=Math.trunc(v.z*(t<first ? 45 : 20)/100);
+    // Keep the thumb in control between authored lunges without adding speed to them.
+    if(t<first)f.vx=Math.trunc(v.x*52/100);
+    else if(t>first && !m.motions.some(pulse=>pulse.frame===t) && v.x){
+      const stride=Math.trunc(v.x*38/100);
+      if(Math.abs(f.vx)<Math.abs(stride)||f.vx*v.x<0)f.vx=stride;
+    }
+    f.vz=Math.trunc(v.z*(t<first ? 62 : 44)/100);
   }
 }
 
@@ -289,7 +294,8 @@ function pickRequestedAttack(
   fighter: FighterEntity,
   config: NinjaConfig,
   bits: number,
-  allowed?: MoveSlot[]
+  allowed?: MoveSlot[],
+  allowHold = false
 ): MoveSlot | null {
   const skill2Slot: MoveSlot =
     fighter.skill2Stage2Frames > 0 && config.moves.SKILL2_B ? 'SKILL2_B' : 'SKILL2';
@@ -311,7 +317,8 @@ function pickRequestedAttack(
     }
   }
 
-  if (isJustPressed(bits, fighter.prevInputBits, InputBit.ATTACK)) {
+  if (isJustPressed(bits, fighter.prevInputBits, InputBit.ATTACK) ||
+      (allowHold && (bits & InputBit.HOLD_ATTACK))) {
     // 若持有强化平A Buff，且当前允许起手或取消接强化平A，优先释放强化平A
     if (
       fighter.empoweredBasicFrames > 0 &&
@@ -389,7 +396,7 @@ export function stepFighterFSM(
       resetComboTracking(fighter);
 
       // 允许在自由态发起普攻/技能/奥义
-      const requested = pickRequestedAttack(fighter, config, bits);
+      const requested = pickRequestedAttack(fighter, config, bits, undefined, true);
       if (requested) {
         fighter.facing=getHorizontalAxis(bits)||fighter.stopFacing||fighter.facing;
         startMove(world, fighter, opponent, config, requested);
@@ -523,11 +530,15 @@ export function stepFighterFSM(
 
       // 3. 输入缓冲与取消派生（如 1A->2A->3A->4A 或普攻取消接螺旋丸/千鸟）
       if (move.cancelWindow) {
+        // Never enqueue a future auto attack. Read the live hold only on a legal cancel frame.
+        const inWindow = fighter.stateFrame >= move.cancelWindow.startFrame &&
+          fighter.stateFrame <= move.cancelWindow.endFrame;
         const queued = pickRequestedAttack(
           fighter,
           config,
           bits,
-          move.cancelWindow.nextMoves
+          move.cancelWindow.nextMoves,
+          inWindow && isNormalMoveSlot(moveSlot)
         );
         if (queued) {
           queueMove(fighter,queued,bits);
@@ -535,8 +546,7 @@ export function stepFighterFSM(
 
         if (
           fighter.bufferedMove &&
-          fighter.stateFrame >= move.cancelWindow.startFrame &&
-          fighter.stateFrame <= move.cancelWindow.endFrame &&
+          inWindow &&
           canUseMove(fighter, config, fighter.bufferedMove)
         ) {
           fighter.facing=getHorizontalAxis(bits)||fighter.bufferedFacing||fighter.facing;
@@ -560,7 +570,8 @@ export function stepFighterFSM(
         ) {
           fighter.skill2Stage2Frames = move.unlockStage2OnMissFrames;
         }
-        const next = fighter.bufferedMove;
+        const next = fighter.bufferedMove ??
+          pickRequestedAttack(fighter,config,bits,undefined,true);
         if(next && canUseMove(fighter,config,next)){
           fighter.facing=getHorizontalAxis(bits)||fighter.bufferedFacing||fighter.facing;
           startMove(world,fighter,opponent,config,next);

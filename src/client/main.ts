@@ -1,3 +1,4 @@
+import { prepareActors } from '../render/actors';
 import { toggleSound } from '../render/feedback';
 const soundButton = document.getElementById('sound-toggle')!;
 soundButton.addEventListener('click', () => {
@@ -149,6 +150,7 @@ const styles:Record<string,string> = {haha_puppy:'水炮 · 连抓',gouye_puppy:
 const modes = document.querySelectorAll<HTMLButtonElement>('[data-mode]');
 function refreshRosterModal(){
   const live = activeSession.mode === 'online';
+  if(!live)prepareActors(draft.map(id=>getNinjaConfig(id).appearance??''));
   for(const b of modes){
     b.disabled = live;
     b.setAttribute('aria-pressed',String(b.dataset.mode===mode && !live));
@@ -190,6 +192,7 @@ function openRoster(){
   btnApplyRoster.focus();
 }
 function closeRoster(){
+  prepareActors(activeSession.configs.map(c=>c.appearance??''));
   rosterModal.classList.add('hidden');
   document.querySelectorAll<HTMLElement>('.floating-toolbar,main').forEach(el=>el.inert=false);
   (document.activeElement as HTMLElement)?.blur();
@@ -432,11 +435,14 @@ function loop(now: number): void {
     return;
   }
   accumulatorMs += deltaMs;
-  if(accumulatorMs<FIXED_DT_MS){
+  // Browser frame timestamps are rounded. Carry any fractional debt forward
+  // instead of alternating a skipped draw with a double simulation step.
+  const due = Math.floor((accumulatorMs + 0.5) / FIXED_DT_MS);
+  if(due<1){
     requestAnimationFrame(loop);
     return;
   }
-  while (accumulatorMs >= FIXED_DT_MS) {
+  for(let stepIndex=0; stepIndex<due; stepIndex++){
     const online = activeSession instanceof OnlineRoomSession ? activeSession : null;
     const step = online && !online.canSample()
       ? online.consumeFrame()

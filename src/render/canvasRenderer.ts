@@ -36,6 +36,7 @@ export const GROUND_BASE_Y = 250;
 export class CanvasRenderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly canvas: HTMLCanvasElement;
+  private pixelScale=1;
   public readonly camera = new Camera25D();
   public readonly vfx = new VfxSystem();
   public showDebugBoxes = false;
@@ -46,6 +47,13 @@ export class CanvasRenderer {
       throw new Error('Failed to get 2D canvas context');
     }
     this.canvas = canvas;
+    const updateScale=()=>{
+      const width=canvas.clientWidth;
+      this.pixelScale=navigator.maxTouchPoints>0 && width<=960 ? 1 :
+        Math.min(2,Math.max(1,Math.ceil(width*devicePixelRatio/960)));
+    };
+    updateScale();
+    new ResizeObserver(updateScale).observe(canvas);
     this.ctx = ctx;
   }
 
@@ -64,7 +72,7 @@ export class CanvasRenderer {
     const ctx = this.ctx;
     const w = 960;
     const h = 540;
-    const scale=navigator.maxTouchPoints>0 && this.canvas.clientWidth<=960 ? 1 : Math.min(2,Math.max(1,Math.ceil(this.canvas.clientWidth * devicePixelRatio / 960)));
+    const scale=this.pixelScale;
     if(this.canvas.width!==w*scale){this.canvas.width=w*scale;this.canvas.height=h*scale}
     ctx.setTransform(scale,0,0,scale,0,0);
 

@@ -128,7 +128,10 @@ function applyHitToDefender(
   );
 
   defender.hp = Math.max(0, defender.hp - finalDamage);
-  world.hitstopFrames = Math.max(world.hitstopFrames, payload.hitstopFrames);
+  // Short beats for jabs, heavier accents for launches and finishers.
+  const stop = payload.isUltimate ? Math.min(6,payload.hitstopFrames)
+    : payload.hitstopFrames <= 4 ? Math.min(2,payload.hitstopFrames) : Math.min(4,payload.hitstopFrames);
+  world.hitstopFrames = Math.max(world.hitstopFrames, stop);
 
   if (grantChakra && payload.chakraGain > 0) {
     attacker.chakra = Math.min(MAX_CHAKRA, attacker.chakra + payload.chakraGain);

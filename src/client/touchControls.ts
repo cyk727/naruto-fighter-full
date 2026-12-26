@@ -286,6 +286,16 @@ export class TouchControls {
       this.pending.shift();
       bits=(bits || next.direction) | next.bit;
     }
+    for(const bit of this.activeButtonPointers.values()){
+      if(bit===InputBit.ATTACK){
+        bits|=InputBit.HOLD_ATTACK;
+        // A held press is evaluated by the FSM. A tap released between samples
+        // still has its regular edge in pending.
+        if(next?.bit===InputBit.ATTACK && this.activeButtonPointers.has(next.pointer))
+          bits&=~InputBit.ATTACK;
+        break;
+      }
+    }
     this.lastPulse=bits;
     return bits;
   }
@@ -313,7 +323,7 @@ export class TouchControls {
         ? '无刀'
         : fighter.empoweredBasicFrames > 0
           ? '强化A'
-          : '普攻';
+          : this.btnAttack.el.classList.contains('pressed') ? '连招' : '普攻';
       if(atkLabel.textContent!==text)atkLabel.textContent=text;
     }
 
