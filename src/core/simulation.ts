@@ -1,12 +1,18 @@
 import {
   ARENA_MAX_X,
+  ARENA_MAX_Z,
   ARENA_MIN_X,
+  ARENA_MIN_Z,
+  EMPOWERED_BASIC_DURATION_FRAMES,
+  GROUND_WEAPON_LIFETIME_FRAMES,
+  GROUND_WEAPON_PICKUP_X_FP,
+  GROUND_WEAPON_PICKUP_Z_FP,
   ROUND_TIME_FRAMES,
   toFp,
 } from './constants';
 import { resolveCombatCollisions } from './combat';
 import { stepFighterFSM } from './fighterFsm';
-import { stepFighterPhysics } from './physics';
+import { clampInt, stepFighterPhysics } from './physics';
 import type {
   FighterEntity,
   FrameInputs,
@@ -48,6 +54,12 @@ function createFighter(
     subCooldownFrames: 0,
     skill1CooldownFrames: 0,
     skill2CooldownFrames: 0,
+    weaponDropped: false,
+    empoweredBasicFrames: 0,
+    berserkFrames: 0,
+    grabbedByTailFrames: 0,
+    speedBoostFrames: 0,
+    slowFrames: 0,
     comboCount: 0,
     comboDamage: 0,
     airHitsTaken: 0,
@@ -64,6 +76,7 @@ export function createInitialWorld(
     roundTimerFrames: ROUND_TIME_FRAMES,
     hitstopFrames: 0,
     nextEntityId: 1,
+    rngState: 0x5f5bdded,
     winnerSlot: null,
     fighters: [
       createFighter(0, p1Config, 470, 125, 1),
@@ -71,6 +84,7 @@ export function createInitialWorld(
     ],
     projectiles: [],
     decoys: [],
+    groundItems: [],
     events: [],
   };
 }
@@ -123,19 +137,12 @@ export function stepWorld(
   stepFighterPhysics(f0);
   stepFighterPhysics(f1);
 
-  // 3. 飞行道具推进与生命周期清理
+  // 3. 飞行道具推进与生命周期清理（投掷主武器未命中则插在地上等待拾取）
   for (const proj of world.projectiles) {
     proj.x += proj.vx;
     proj.remainingFrames -= 1;
     if (proj.hitCooldownFrames > 0) proj.hitCooldownFrames -= 1;
   }
-  world.projectiles = world.projectiles.filter(
-    (p) =>
-      p.remainingFrames > 0 &&
-      p.hitsRemaining > 0 &&
-      p.x >= ARENA_MIN_X - toFp(120) &&
-      p.x <= ARENA_MAX_X + toFp(120)
-  );
 
   // 4. 替身木桩生命周期
   for (const decoy of world.decoys) {
@@ -143,8 +150,77 @@ export function stepWorld(
   }
   world.decoys = world.decoys.filter((d) => d.remainingFrames > 0);
 
-  // 5. 3D-AABB 战斗判定
+  // 5. 3D-AABB 战斗判定（先结算碰撞，确保最后 1 帧命中也算命中）
   resolveCombatCollisions(world, configs);
+
+  // 6. 清理已结束的飞行道具，并将未命中的投掷短刀落地插在地面
+  const survivingProjectiles = [];
+  for (const p of world.projectiles) {
+    const outOfBounds = p.x < ARENA_MIN_X || p.x > ARENA_MAX_X;
+    const expired = p.remainingFrames <= 0 || p.hitsRemaining <= 0 || outOfBounds;
+    if (!expired) {
+      survivingProjectiles.push(p);
+    } else if (p.isWeaponThrow && !p.hasHitAnyTarget) {
+      const dropX = clampInt(p.x, ARENA_MIN_X, ARENA_MAX_X);
+      const dropZ = clampInt(p.z, ARENA_MIN_Z, ARENA_MAX_Z);
+      world.groundItems.push({
+        id: world.nextEntityId++,
+        ownerSlot: p.ownerSlot,
+        kind: 'DAGGER',
+        x: dropX,
+        z: dropZ,
+        y: 0,
+        remainingFrames: GROUND_WEAPON_LIFETIME_FRAMES,
+        ageFrames: 0,
+      });
+      world.events.push({
+        type: 'WEAPON_DROP',
+        slot: p.ownerSlot,
+        x: dropX,
+        z: dropZ,
+      });
+    }
+  }
+  world.projectiles = survivingProjectiles;
+
+  // 7. 地面掉落武器拾取判定（捡起恢复平A并触发强化平A；超时自动归手防死锁）
+  const remainingGroundItems = [];
+  for (const item of world.groundItems) {
+    item.ageFrames += 1;
+    item.remainingFrames -= 1;
+
+    const owner = world.fighters[item.ownerSlot];
+    const inPickupRange =
+      item.ageFrames >= 4 &&
+      owner.state !== 'KO' &&
+      owner.y <= toFp(56) &&
+      Math.abs(owner.x - item.x) <= GROUND_WEAPON_PICKUP_X_FP &&
+      Math.abs(owner.z - item.z) <= GROUND_WEAPON_PICKUP_Z_FP;
+
+    if (inPickupRange) {
+      owner.weaponDropped = false;
+      owner.empoweredBasicFrames = EMPOWERED_BASIC_DURATION_FRAMES;
+      world.events.push({
+        type: 'WEAPON_PICKUP',
+        slot: item.ownerSlot,
+        x: item.x,
+        z: item.z,
+        empowered: true,
+      });
+    } else if (item.remainingFrames <= 0) {
+      owner.weaponDropped = false;
+      world.events.push({
+        type: 'WEAPON_PICKUP',
+        slot: item.ownerSlot,
+        x: owner.x,
+        z: owner.z,
+        empowered: false,
+      });
+    } else {
+      remainingGroundItems.push(item);
+    }
+  }
+  world.groundItems = remainingGroundItems;
 }
 
 /**
@@ -156,6 +232,7 @@ export function cloneWorldState(world: WorldState): WorldState {
     roundTimerFrames: world.roundTimerFrames,
     hitstopFrames: world.hitstopFrames,
     nextEntityId: world.nextEntityId,
+    rngState: world.rngState,
     winnerSlot: world.winnerSlot,
     fighters: [
       { ...world.fighters[0], moveHitIds: [...world.fighters[0].moveHitIds] },
@@ -163,6 +240,7 @@ export function cloneWorldState(world: WorldState): WorldState {
     ],
     projectiles: world.projectiles.map((p) => ({ ...p })),
     decoys: world.decoys.map((d) => ({ ...d })),
+    groundItems: world.groundItems.map((g) => ({ ...g })),
     events: [],
   };
 }
@@ -186,6 +264,7 @@ export function computeWorldHash(world: WorldState): number {
   mix(world.frame);
   mix(world.roundTimerFrames);
   mix(world.hitstopFrames);
+  mix(world.rngState);
   mix(world.winnerSlot ?? 99);
 
   for (const f of world.fighters) {
@@ -205,6 +284,12 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.subCooldownFrames);
     mix(f.skill1CooldownFrames);
     mix(f.skill2CooldownFrames);
+    mix(f.weaponDropped ? 1 : 0);
+    mix(f.empoweredBasicFrames);
+    mix(f.berserkFrames);
+    mix(f.grabbedByTailFrames);
+    mix(f.speedBoostFrames);
+    mix(f.slowFrames);
     mix(f.protectionActive ? 1 : 0);
   }
 
@@ -215,6 +300,14 @@ export function computeWorldHash(world: WorldState): number {
     mix(p.z);
     mix(p.y);
     mix(p.hitsRemaining);
+  }
+
+  mix(world.groundItems.length);
+  for (const g of world.groundItems) {
+    mix(g.id);
+    mix(g.x);
+    mix(g.z);
+    mix(g.remainingFrames);
   }
 
   return hash >>> 0;

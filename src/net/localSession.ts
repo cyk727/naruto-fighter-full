@@ -63,7 +63,7 @@ export class LocalSession implements ISession {
 
   /**
    * 确定性陪练 AI（仅依据 WorldState 与 frame，不使用 Math.random）
-   * 会主动对准 Z 轴、被连招时尝试交替身反打，方便测试火影手游核心博弈。
+   * 若自身丢刀（如拾柒 1 技能未命中），会主动走向/冲刺去捡刀，否则对准 Z 轴进攻。
    */
   private computeTrainingAiBits(): number {
     const p1 = this.world.fighters[0];
@@ -80,6 +80,20 @@ export class LocalSession implements ISession {
     }
 
     let bits = InputBit.NONE;
+
+    // 优先寻找自己掉在地上的短刀去捡起
+    const myDagger = this.world.groundItems.find((g) => g.ownerSlot === 1);
+    if (myDagger) {
+      const ddx = myDagger.x - ai.x;
+      const ddz = myDagger.z - ai.z;
+      if (Math.abs(ddz) > 1400) bits |= ddz > 0 ? InputBit.DOWN : InputBit.UP;
+      if (Math.abs(ddx) > 1800) bits |= ddx > 0 ? InputBit.RIGHT : InputBit.LEFT;
+      if (Math.abs(ddz) <= 2600 && Math.abs(ddx) > 12000 && ai.skill2CooldownFrames === 0 && f % 20 === 0) {
+        bits |= InputBit.SKILL2;
+      }
+      return bits;
+    }
+
     const dx = p1.x - ai.x;
     const dz = p1.z - ai.z;
 

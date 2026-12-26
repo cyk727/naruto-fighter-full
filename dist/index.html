@@ -10,8 +10,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0f172a" />
     <title>忍界决斗场 · 2.5D 即开即玩格斗引擎</title>
-    <script type="module" crossorigin src="/assets/index-DRy-zuKn.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BMJqIiJR.css">
+    <script type="module" crossorigin src="/assets/index-C1UwQcGC.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DYqrA7TI.css">
   </head>
   <body>
     <div id="app" class="app-shell">
@@ -19,6 +19,9 @@
       <header class="floating-toolbar">
         <div class="toolbar-left">
           <span id="mode-pill" class="mode-pill">单人实战</span>
+          <button id="btn-open-roster" class="pill-btn" title="切换 1P / 2P 角色">
+            选角
+          </button>
           <button id="btn-switch-mode" class="pill-btn" title="切换单人陪练 / 本地2P">
             切2P
           </button>
@@ -86,7 +89,7 @@
               <span class="btn-cd"></span>
             </button>
             <button id="touch-btn-ultimate" class="action-btn btn-ult" type="button">
-              <span class="btn-label">奥义</span>
+              <span class="btn-label">3技</span>
               <span class="btn-cd"></span>
             </button>
             <button id="touch-btn-attack" class="action-btn btn-atk" type="button">
@@ -98,9 +101,33 @@
 
       <!-- 桌面端底部按键提示条（手机端自动隐藏） -->
       <footer class="desktop-footer">
-        <span><strong>1P:</strong> <code>WASD</code> 移动 · <code>J</code> 4A普攻 · <code>K/L</code> 1/2技能 · <code>I</code> 奥义 · <code>U/Space</code> 替身</span>
-        <span><strong>2P:</strong> <code>↑←↓→</code> 移动 · <code>Num1~5</code> 攻击/技能/替身/奥义</span>
+        <span><strong>1P:</strong> <code>WASD</code> 移动 · <code>J</code> 3A普攻/强化A · <code>K</code> 1技能 · <code>L</code> 2技能 · <code>I</code> 3技能(4豆) · <code>U/Space</code> 替身</span>
+        <span><strong>2P:</strong> <code>↑←↓→</code> 移动 · <code>Num1~5</code> 攻击/技能/替身/3技能</span>
       </footer>
+
+      <!-- 轻量角色选择弹窗（随时点击“选角”切换角色，不阻塞即开即玩） -->
+      <section id="roster-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2>选择出战角色</h2>
+            <button id="btn-close-roster" class="icon-close" type="button">✕</button>
+          </div>
+
+          <div class="roster-group">
+            <label>1P（你操作的角色，联机也会使用此角色）</label>
+            <div id="p1-roster-list" class="roster-grid"></div>
+          </div>
+
+          <div class="roster-group">
+            <label>2P / 陪练对手角色</label>
+            <div id="p2-roster-list" class="roster-grid"></div>
+          </div>
+
+          <button id="btn-apply-roster" class="btn primary full" type="button">
+            应用并开始实战
+          </button>
+        </div>
+      </section>
 
       <!-- 轻量好友联机弹窗（随时点击“好友联机”呼出，不影响即开即玩） -->
       <section id="online-modal" class="modal-overlay hidden">

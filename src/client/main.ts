@@ -1,5 +1,10 @@
 import './style.css';
-import { getNinjaConfig } from '../content/registry';
+import {
+  DEFAULT_P1_FIGHTER_ID,
+  DEFAULT_P2_FIGHTER_ID,
+  getNinjaConfig,
+  listNinjas,
+} from '../content/registry';
 import { FIXED_DT_MS } from '../core/constants';
 import { LocalSession } from '../net/localSession';
 import { OnlineRoomSession } from '../net/onlineSession';
@@ -12,6 +17,12 @@ const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const touchLayer = document.getElementById('touch-layer') as HTMLElement;
 const toastBanner = document.getElementById('toast-banner') as HTMLElement;
 const onlineModal = document.getElementById('online-modal') as HTMLElement;
+const rosterModal = document.getElementById('roster-modal') as HTMLElement;
+const p1RosterList = document.getElementById('p1-roster-list') as HTMLElement;
+const p2RosterList = document.getElementById('p2-roster-list') as HTMLElement;
+const btnOpenRoster = document.getElementById('btn-open-roster') as HTMLButtonElement;
+const btnCloseRoster = document.getElementById('btn-close-roster') as HTMLButtonElement;
+const btnApplyRoster = document.getElementById('btn-apply-roster') as HTMLButtonElement;
 const resultOverlay = document.getElementById('result-overlay') as HTMLElement;
 const resultTitle = document.getElementById('result-title') as HTMLElement;
 const resultSubtitle = document.getElementById('result-subtitle') as HTMLElement;
@@ -37,8 +48,8 @@ const renderer = new CanvasRenderer(canvas);
 const touchControls = new TouchControls(touchLayer);
 const inputManager = new InputManager(touchControls);
 
-const DEFAULT_FIGHTER_ID = 'prototype';
-
+let selectedP1Id = DEFAULT_P1_FIGHTER_ID;
+let selectedP2Id = DEFAULT_P2_FIGHTER_ID;
 let activeSession: ISession;
 let pendingOnline: OnlineRoomSession | null = null;
 let accumulatorMs = 0;
@@ -110,8 +121,43 @@ function startLocal(mode: 'training' | 'local2p'): void {
     pendingOnline.dispose();
     pendingOnline = null;
   }
-  const fighter = getNinjaConfig(DEFAULT_FIGHTER_ID);
-  activateSession(new LocalSession(mode, [fighter, fighter]));
+  activateSession(
+    new LocalSession(mode, [
+      getNinjaConfig(selectedP1Id),
+      getNinjaConfig(selectedP2Id),
+    ])
+  );
+}
+
+function renderRosterGrid(
+  container: HTMLElement,
+  selectedId: string,
+  onSelect: (id: string) => void
+): void {
+  container.innerHTML = '';
+  for (const cfg of listNinjas()) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `roster-card${cfg.id === selectedId ? ' selected' : ''}`;
+    const avatarHtml = cfg.portraitUrl
+      ? `<img class="roster-avatar" src="${cfg.portraitUrl}" alt="${cfg.name}" />`
+      : `<div class="roster-avatar placeholder">白盒</div>`;
+    btn.innerHTML = `${avatarHtml}<span class="roster-name">${cfg.name}</span><span class="roster-sub">${cfg.title}</span>`;
+    btn.addEventListener('click', () => {
+      onSelect(cfg.id);
+      refreshRosterModal();
+    });
+    container.appendChild(btn);
+  }
+}
+
+function refreshRosterModal(): void {
+  renderRosterGrid(p1RosterList, selectedP1Id, (id) => {
+    selectedP1Id = id;
+  });
+  renderRosterGrid(p2RosterList, selectedP2Id, (id) => {
+    selectedP2Id = id;
+  });
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -141,8 +187,8 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
 
   const action =
     kind === 'create'
-      ? ({ kind: 'create', ninjaId: DEFAULT_FIGHTER_ID } as const)
-      : ({ kind: 'join', roomCode, ninjaId: DEFAULT_FIGHTER_ID } as const);
+      ? ({ kind: 'create', ninjaId: selectedP1Id } as const)
+      : ({ kind: 'join', roomCode, ninjaId: selectedP1Id } as const);
 
   pendingOnline = new OnlineRoomSession(serverUrl, action, {
     onStatusText: (text) => setOnlineStatus(text, false),
@@ -183,10 +229,13 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
   });
 }
 
-// 1. 即开即玩：打开页面立刻进入可玩实战，零阻塞！
-const defaultFighter = getNinjaConfig(DEFAULT_FIGHTER_ID);
-activeSession = new LocalSession('training', [defaultFighter, defaultFighter]);
+// 1. 即开即玩：打开页面立刻进入「拾柒（小时候） vs 狗爹（小时候）」实战！
+activeSession = new LocalSession('training', [
+  getNinjaConfig(selectedP1Id),
+  getNinjaConfig(selectedP2Id),
+]);
 syncToolbarState();
+refreshRosterModal();
 
 // 2. 如果是从好友邀请链接 (?room=XXXXXX) 打开，后台直接自动加入房间！
 const urlRoom = new URLSearchParams(window.location.search).get('room');
@@ -220,6 +269,34 @@ btnQuickReset.addEventListener('click', () => {
     showToast('已重置对局', 1200);
   } else {
     showToast('已发送重开请求，等待好友确认', 2000);
+  }
+});
+
+btnOpenRoster.addEventListener('click', () => {
+  refreshRosterModal();
+  rosterModal.classList.remove('hidden');
+});
+
+btnCloseRoster.addEventListener('click', () => {
+  rosterModal.classList.add('hidden');
+});
+
+rosterModal.addEventListener('click', (e) => {
+  if (e.target === rosterModal) {
+    rosterModal.classList.add('hidden');
+  }
+});
+
+btnApplyRoster.addEventListener('click', () => {
+  rosterModal.classList.add('hidden');
+  const currentMode = activeSession.getStatus().mode;
+  if (currentMode === 'online') {
+    showToast('已更新出战角色，下次建房/进房时生效', 2200);
+  } else {
+    startLocal(currentMode === 'local2p' ? 'local2p' : 'training');
+    const c1 = getNinjaConfig(selectedP1Id);
+    const c2 = getNinjaConfig(selectedP2Id);
+    showToast(`${c1.name} vs ${c2.name}，开打！`, 2000);
   }
 });
 

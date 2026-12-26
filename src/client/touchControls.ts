@@ -220,7 +220,7 @@ export class TouchControls {
   }
 
   /**
-   * 同步战斗状态到手机端按钮视觉（CD 倒计时、奥义满豆发光、受击替身提示）
+   * 同步战斗状态到手机端按钮视觉（CD 倒计时、奥义满豆发光、受击替身提示、丢刀禁平A/拾刀强化A反馈）
    */
   public syncFighterUi(fighter: FighterEntity): void {
     if (!this.enabled) return;
@@ -229,7 +229,19 @@ export class TouchControls {
     this.updateCooldownBadge(this.btnSkill2, fighter.skill2CooldownFrames);
     this.updateCooldownBadge(this.btnSubstitute, fighter.subCooldownFrames);
 
-    // 4 颗奥义豆满时高亮奥义键
+    // 普攻键同步：无刀禁平A / 强化平A 就绪
+    const atkLabel = this.btnAttack.el.querySelector('.btn-label');
+    this.btnAttack.el.classList.toggle('disabled', fighter.weaponDropped);
+    this.btnAttack.el.classList.toggle('empowered', !fighter.weaponDropped && fighter.empoweredBasicFrames > 0);
+    if (atkLabel) {
+      atkLabel.textContent = fighter.weaponDropped
+        ? '无刀'
+        : fighter.empoweredBasicFrames > 0
+          ? '强化A'
+          : '普攻';
+    }
+
+    // 4 颗奥义豆满时高亮 3技能·奥义键
     const ultReady = fighter.chakra >= MAX_CHAKRA;
     this.btnUltimate.el.classList.toggle('ready', ultReady);
     this.btnUltimate.el.classList.toggle('disabled', !ultReady);

@@ -2,6 +2,19 @@ import { FIXED_FPS, MAX_CHAKRA } from '../core/constants';
 import type { FighterEntity, NinjaConfig, WorldState } from '../core/types';
 import type { SessionStatusInfo } from '../net/types';
 
+const portraitCache = new Map<string, HTMLImageElement>();
+
+export function getPortraitImage(url?: string): HTMLImageElement | null {
+  if (!url) return null;
+  let img = portraitCache.get(url);
+  if (!img) {
+    img = new Image();
+    img.src = url;
+    portraitCache.set(url, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
 function drawPlayerBar(
   ctx: CanvasRenderingContext2D,
   fighter: FighterEntity,
@@ -10,31 +23,90 @@ function drawPlayerBar(
   canvasWidth: number,
   isLocal: boolean
 ): void {
-  const barW = 350;
-  const barH = 22;
-  const margin = 24;
+  const avatarSize = 48;
+  const barW = 312;
+  const barH = 20;
+  const margin = 18;
   const y = 26;
-  const x = side === 'left' ? margin : canvasWidth - margin - barW;
+
+  const avatarX = side === 'left' ? margin : canvasWidth - margin - avatarSize;
+  const avatarY = 14;
+  const barX =
+    side === 'left'
+      ? avatarX + avatarSize + 10
+      : avatarX - 10 - barW;
   const hpRatio = Math.max(0, fighter.hp / fighter.maxHp);
 
   ctx.save();
-  // 名称与标签
-  ctx.font = 'bold 14px "Segoe UI", "Microsoft YaHei", sans-serif';
-  ctx.fillStyle = '#f8fafc';
+
+  // 角色头像框（接入立绘）
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(avatarX, avatarY, avatarSize, avatarSize, 10);
+  ctx.fillStyle = '#0f172a';
+  ctx.fill();
+  ctx.clip();
+
+  const img = getPortraitImage(config.portraitUrl);
+  if (img) {
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    if (config.portraitCrop) {
+      const sx = iw * config.portraitCrop.x;
+      const sy = ih * config.portraitCrop.y;
+      const s = Math.min(iw, ih) * config.portraitCrop.size;
+      ctx.drawImage(img, sx, sy, s, s, avatarX, avatarY, avatarSize, avatarSize);
+    } else {
+      const srcH = Math.min(ih, iw * 0.95);
+      ctx.drawImage(img, 0, 0, iw, srcH, avatarX, avatarY, avatarSize, avatarSize);
+    }
+  } else {
+    ctx.fillStyle = fighter.slot === 0 ? '#f97316' : '#38bdf8';
+    ctx.fillRect(avatarX, avatarY, avatarSize, avatarSize);
+  }
+  ctx.restore();
+
+  ctx.strokeStyle =
+    fighter.berserkFrames > 0
+      ? '#ef4444'
+      : fighter.empoweredBasicFrames > 0
+        ? '#facc15'
+        : fighter.slot === 0
+          ? '#f97316'
+          : '#38bdf8';
+  ctx.lineWidth = fighter.berserkFrames > 0 ? 3 : 2.5;
+  ctx.beginPath();
+  ctx.roundRect(avatarX, avatarY, avatarSize, avatarSize, 10);
+  ctx.stroke();
+
+  // 名称与状态提示（无刀 / 强化平A / 红眼狂暴 / 加速 / 减速）
+  ctx.font = 'bold 13px "Segoe UI", "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = fighter.berserkFrames > 0 ? '#fca5a5' : fighter.slowFrames > 0 ? '#7dd3fc' : '#f8fafc';
   ctx.textAlign = side === 'left' ? 'left' : 'right';
   const tag = isLocal ? ' [你]' : '';
+  const statusTag = fighter.berserkFrames > 0
+    ? ` · ★红眼狂暴 ${Math.ceil(fighter.berserkFrames / FIXED_FPS)}s`
+    : fighter.speedBoostFrames > 0
+      ? ` · ⚡外挂加速 ${Math.ceil(fighter.speedBoostFrames / FIXED_FPS)}s`
+      : fighter.slowFrames > 0
+        ? ` · ❄寒气减速 ${Math.ceil(fighter.slowFrames / FIXED_FPS)}s`
+        : fighter.weaponDropped
+          ? ' · 无刀(禁平A)'
+          : fighter.empoweredBasicFrames > 0
+            ? ' · ★强化平A就绪'
+            : '';
   ctx.fillText(
-    `${config.name} · ${config.title}${tag}`,
-    side === 'left' ? x : x + barW,
+    `${config.name}（${config.title}）${tag}${statusTag}`,
+    side === 'left' ? barX : barX + barW,
     y - 7
   );
 
   // 血条背景
   ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-  ctx.fillRect(x - 2, y - 2, barW + 4, barH + 4);
+  ctx.fillRect(barX - 2, y - 2, barW + 4, barH + 4);
 
   // 血条填充
-  const grad = ctx.createLinearGradient(x, y, x + barW, y);
+  const grad = ctx.createLinearGradient(barX, y, barX + barW, y);
   if (hpRatio > 0.35) {
     grad.addColorStop(0, '#22c55e');
     grad.addColorStop(1, '#84cc16');
@@ -45,27 +117,27 @@ function drawPlayerBar(
   ctx.fillStyle = grad;
   const fillW = Math.round(barW * hpRatio);
   if (side === 'left') {
-    ctx.fillRect(x, y, fillW, barH);
+    ctx.fillRect(barX, y, fillW, barH);
   } else {
-    ctx.fillRect(x + (barW - fillW), y, fillW, barH);
+    ctx.fillRect(barX + (barW - fillW), y, fillW, barH);
   }
 
   // 血量数字
-  ctx.font = 'bold 12px monospace';
+  ctx.font = 'bold 11px monospace';
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = side === 'left' ? 'right' : 'left';
   ctx.fillText(
     `${fighter.hp} / ${fighter.maxHp}`,
-    side === 'left' ? x + barW - 6 : x + 6,
-    y + 15
+    side === 'left' ? barX + barW - 6 : barX + 6,
+    y + 14
   );
 
   // 4 颗奥义豆（查克拉豆）
   const beanY = y + barH + 14;
   for (let i = 0; i < MAX_CHAKRA; i++) {
-    const bx = side === 'left' ? x + 10 + i * 24 : x + barW - 10 - i * 24;
+    const bx = side === 'left' ? barX + 10 + i * 22 : barX + barW - 10 - i * 22;
     ctx.beginPath();
-    ctx.arc(bx, beanY, 7, 0, Math.PI * 2);
+    ctx.arc(bx, beanY, 6.5, 0, Math.PI * 2);
     if (i < fighter.chakra) {
       ctx.fillStyle = fighter.chakra >= MAX_CHAKRA ? '#38bdf8' : '#facc15';
       ctx.fill();
@@ -83,19 +155,23 @@ function drawPlayerBar(
 
   // 技能与替身术 CD 徽章
   const badges = [
-    { label: '1技', cd: fighter.skill1CooldownFrames, color: '#38bdf8' },
+    {
+      label: fighter.weaponDropped ? '无刀' : '1技',
+      cd: fighter.skill1CooldownFrames,
+      color: fighter.weaponDropped ? '#64748b' : '#38bdf8',
+    },
     { label: '2技', cd: fighter.skill2CooldownFrames, color: '#a855f7' },
     { label: '替身', cd: fighter.subCooldownFrames, color: '#f97316' },
   ];
 
   badges.forEach((b, idx) => {
-    const bw = 54;
-    const bh = 22;
+    const bw = 48;
+    const bh = 20;
     const bx =
       side === 'left'
-        ? x + 115 + idx * (bw + 8)
-        : x + barW - 115 - (idx + 1) * bw - idx * 8;
-    const by = y + barH + 3;
+        ? barX + 106 + idx * (bw + 6)
+        : barX + barW - 106 - (idx + 1) * bw - idx * 6;
+    const by = y + barH + 4;
 
     ctx.fillStyle = b.cd > 0 ? 'rgba(15, 23, 42, 0.85)' : b.color;
     ctx.fillRect(bx, by, bw, bh);
@@ -106,10 +182,9 @@ function drawPlayerBar(
     ctx.textAlign = 'center';
     ctx.fillStyle = b.cd > 0 ? '#94a3b8' : '#0f172a';
     const text = b.cd > 0 ? `${Math.ceil(b.cd / FIXED_FPS)}s` : b.label;
-    ctx.fillText(text, bx + bw / 2, by + 15);
+    ctx.fillText(text, bx + bw / 2, by + 14);
   });
 
-  // 连击数展示（当对手正在被该玩家连击时）
   ctx.restore();
 }
 
@@ -135,17 +210,17 @@ export function renderHud(
   const seconds = Math.ceil(world.roundTimerFrames / FIXED_FPS);
   ctx.save();
   ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-  ctx.fillRect(canvasWidth / 2 - 34, 16, 68, 42);
+  ctx.fillRect(canvasWidth / 2 - 32, 16, 64, 40);
   ctx.strokeStyle = '#f59e0b';
   ctx.lineWidth = 2;
-  ctx.strokeRect(canvasWidth / 2 - 34, 16, 68, 42);
-  ctx.font = '900 24px monospace';
+  ctx.strokeRect(canvasWidth / 2 - 32, 16, 64, 40);
+  ctx.font = '900 23px monospace';
   ctx.fillStyle = seconds <= 10 ? '#f87171' : '#fef08a';
   ctx.textAlign = 'center';
-  ctx.fillText(String(seconds).padStart(2, '0'), canvasWidth / 2, 45);
+  ctx.fillText(String(seconds).padStart(2, '0'), canvasWidth / 2, 44);
   ctx.restore();
 
-  // 连击大字（P1 打 P2 显在左侧，P2 打 P1 显在右侧）
+  // 连击大字
   const p2Combo = world.fighters[1].comboCount;
   if (p2Combo >= 2) {
     drawComboBanner(ctx, 44, 130, p2Combo, world.fighters[1].protectionActive, 'left');
@@ -158,8 +233,8 @@ export function renderHud(
   // 底部架构与联机同步状态条
   ctx.save();
   ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-  ctx.fillRect(0, canvasHeight - 26, canvasWidth, 26);
-  ctx.font = '12px monospace';
+  ctx.fillRect(0, canvasHeight - 24, canvasWidth, 24);
+  ctx.font = '11px monospace';
   ctx.fillStyle = '#cbd5e1';
   ctx.textAlign = 'left';
   const modeLabel =
@@ -170,14 +245,14 @@ export function renderHud(
         : 'TRAINING 陪练 AI';
   ctx.fillText(
     `${modeLabel}  |  Frame:${world.frame}  |  Hash:0x${status.lastHash.toString(16).padStart(8, '0')}`,
-    14,
-    canvasHeight - 9
+    12,
+    canvasHeight - 8
   );
 
   if (status.waitingForFrame) {
     ctx.fillStyle = '#fbbf24';
     ctx.textAlign = 'right';
-    ctx.fillText('等待远端输入帧同步...', canvasWidth - 14, canvasHeight - 9);
+    ctx.fillText('等待远端输入帧同步...', canvasWidth - 12, canvasHeight - 8);
   }
   ctx.restore();
 }

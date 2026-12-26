@@ -54,3 +54,19 @@ export const WAKEUP_INVULN_FRAMES = 28;
 export const PROTECTION_DAMAGE_THRESHOLD = 3500; // 单套连击累计掉血 35% 触发红保
 export const PROTECTION_HIT_THRESHOLD = 12; // 单套连击达到 12 Hit 触发红保
 export const PROTECTION_INVULN_FRAMES = 55; // 保护落地无敌帧
+
+/** 地面掉落武器（如拾柒掷出的短刀）机制常量 */
+export const GROUND_WEAPON_LIFETIME_FRAMES = 12 * FIXED_FPS; // 12 秒未捡起自动飞回，避免死锁
+export const GROUND_WEAPON_PICKUP_X_FP = toFp(56);
+export const GROUND_WEAPON_PICKUP_Z_FP = toFp(42);
+export const EMPOWERED_BASIC_DURATION_FRAMES = 5 * FIXED_FPS; // 捡刀后强化平A持续 5 秒
+
+/** 红眼狂暴 / 觉醒变身强化参数 */
+export const BERSERK_SPEED_PCT = 130; // 狂暴移速 130%
+export const BERSERK_DAMAGE_PCT = 135; // 狂暴伤害 135%
+
+/** 外挂加速 / 寒冰哈气减速参数 */
+export const SPEED_BOOST_PCT = 145; // 加速 5s 移速 145%
+export const SLOW_SPEED_PCT = 55; // 寒气减速移速 55%
+export const CHEAT_INVULN_FRAMES = 3 * FIXED_FPS; // 外挂：无敌 3s
+export const CHEAT_SPEED_FRAMES = 5 * FIXED_FPS; // 外挂：加速 5s

@@ -98,6 +98,138 @@ export class VfxSystem {
           break;
         }
 
+        case 'WEAPON_DROP': {
+          this.spawnSmoke(fromFp(ev.x), fromFp(ev.z), 8);
+          this.texts.push({
+            x: fromFp(ev.x),
+            z: fromFp(ev.z),
+            y: 44,
+            text: '短刀落地',
+            color: '#cbd5e1',
+            life: 32,
+            maxLife: 32,
+            scale: 0.95,
+          });
+          break;
+        }
+
+        case 'WEAPON_PICKUP': {
+          const x = fromFp(ev.x);
+          const z = fromFp(ev.z);
+          for (let i = 0; i < 14; i++) {
+            const angle = (Math.PI * 2 * i) / 14;
+            this.particles.push({
+              x,
+              z,
+              y: 32,
+              vx: Math.cos(angle) * 3.8,
+              vy: Math.sin(angle) * 3.8 + 1.2,
+              size: 5,
+              color: ev.empowered ? '#facc15' : '#94a3b8',
+              life: 20,
+              maxLife: 20,
+            });
+          }
+          this.texts.push({
+            x,
+            z,
+            y: 92,
+            text: ev.empowered ? '拾刀 · 强化平A!' : '短刀归位',
+            color: ev.empowered ? '#fde047' : '#cbd5e1',
+            life: 42,
+            maxLife: 42,
+            scale: ev.empowered ? 1.2 : 0.95,
+          });
+          break;
+        }
+
+        case 'TAIL_GRAB_HIT': {
+          this.texts.push({
+            x: fromFp(ev.x),
+            z: fromFp(ev.z),
+            y: 96,
+            text: '尾巴缠住!',
+            color: '#f8fafc',
+            life: 42,
+            maxLife: 42,
+            scale: 1.15,
+          });
+          break;
+        }
+
+        case 'BERSERK_START': {
+          const x = fromFp(ev.x);
+          const z = fromFp(ev.z);
+          for (let i = 0; i < 26; i++) {
+            const angle = (Math.PI * 2 * i) / 26;
+            const speed = 3 + Math.random() * 6.5;
+            this.particles.push({
+              x,
+              z,
+              y: 36,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed + 1.5,
+              size: 6 + Math.random() * 4,
+              color: i % 2 === 0 ? '#ef4444' : '#7f1d1d',
+              life: 28,
+              maxLife: 28,
+            });
+          }
+          this.texts.push({
+            x,
+            z,
+            y: 100,
+            text: '红眼狂暴!!',
+            color: '#f87171',
+            life: 48,
+            maxLife: 48,
+            scale: 1.4,
+          });
+          break;
+        }
+
+        case 'CHEAT_TRIGGERED': {
+          const x = fromFp(ev.x);
+          const z = fromFp(ev.z);
+          const label =
+            ev.effect === 'INVULN_3S'
+              ? '外挂: 无敌 3s!'
+              : ev.effect === 'TELEPORT_BEHIND'
+                ? '外挂: 瞬身背后!'
+                : '外挂: 加速 5s!';
+          const color =
+            ev.effect === 'INVULN_3S'
+              ? '#facc15'
+              : ev.effect === 'TELEPORT_BEHIND'
+                ? '#c084fc'
+                : '#38bdf8';
+          for (let i = 0; i < 18; i++) {
+            const angle = (Math.PI * 2 * i) / 18;
+            this.particles.push({
+              x,
+              z,
+              y: 34,
+              vx: Math.cos(angle) * 4.5,
+              vy: Math.sin(angle) * 4.5 + 1,
+              size: 5,
+              color,
+              life: 22,
+              maxLife: 22,
+            });
+          }
+          this.texts.push({
+            x,
+            z,
+            y: 94,
+            text: label,
+            color,
+            life: 46,
+            maxLife: 46,
+            scale: 1.25,
+          });
+          break;
+        }
+
         default:
           break;
       }

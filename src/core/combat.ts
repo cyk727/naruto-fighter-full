@@ -1,4 +1,5 @@
 import {
+  BERSERK_DAMAGE_PCT,
   KNOCKDOWN_BASE_FRAMES,
   MAX_CHAKRA,
   PROTECTION_DAMAGE_THRESHOLD,
@@ -73,7 +74,7 @@ export function isFighterInvulnerable(fighter: FighterEntity, config: NinjaConfi
   }
   if (fighter.state === 'ATTACK' && fighter.currentMove) {
     const move = config.moves[fighter.currentMove];
-    if (isFighterInWindow(fighter, move, move.invulnWindow)) {
+    if (move && isFighterInWindow(fighter, move, move.invulnWindow)) {
       return true;
     }
   }
@@ -82,8 +83,10 @@ export function isFighterInvulnerable(fighter: FighterEntity, config: NinjaConfi
 
 export function hasSuperArmor(fighter: FighterEntity, config: NinjaConfig): boolean {
   if (fighter.state === 'ATTACK' && fighter.currentMove) {
+    // 红眼狂暴期间攻击附带霸体
+    if (fighter.berserkFrames > 0) return true;
     const move = config.moves[fighter.currentMove];
-    return isFighterInWindow(fighter, move, move.superArmorWindow);
+    return move ? isFighterInWindow(fighter, move, move.superArmorWindow) : false;
   }
   return false;
 }
@@ -96,6 +99,8 @@ interface HitPayload {
   launchY: number;
   hitsGrounded: boolean;
   forceKnockdown: boolean;
+  isGrab: boolean;
+  applySlowFrames: number;
   chakraGain: number;
   attackerFacing: 1 | -1;
   isUltimate: boolean;
@@ -109,15 +114,17 @@ function applyHitToDefender(
   payload: HitPayload,
   grantChakra: boolean
 ): void {
-  const armored = hasSuperArmor(defender, defenderConfig);
+  // 抓取技（如狗爹 2 技能尾巴缠绕）可无视普通霸体
+  const armored = payload.isGrab ? false : hasSuperArmor(defender, defenderConfig);
 
-  // 连击伤害补正（每多 1 Hit 衰减 7%，保底 45%）
+  // 连击伤害补正（每多 1 Hit 衰减 7%，保底 45%）+ 红眼狂暴增伤
   const nextCombo = armored ? defender.comboCount : defender.comboCount + 1;
   const scalePct = Math.max(45, 100 - Math.max(0, nextCombo - 1) * 7);
   const armorPct = armored ? 75 : 100;
+  const berserkPct = attacker.berserkFrames > 0 ? BERSERK_DAMAGE_PCT : 100;
   const finalDamage = Math.max(
     1,
-    Math.trunc((payload.damage * scalePct * armorPct) / 10000)
+    Math.trunc((payload.damage * scalePct * armorPct * berserkPct) / 1000000)
   );
 
   defender.hp = Math.max(0, defender.hp - finalDamage);
@@ -125,6 +132,9 @@ function applyHitToDefender(
 
   if (grantChakra && payload.chakraGain > 0) {
     attacker.chakra = Math.min(MAX_CHAKRA, attacker.chakra + payload.chakraGain);
+  }
+  if (payload.applySlowFrames > 0) {
+    defender.slowFrames = Math.max(defender.slowFrames, payload.applySlowFrames);
   }
 
   // 受击积攒奥义豆（累计受损跨过阈值时可补豆，这里简化为触发红保奖励 1 豆）
@@ -193,7 +203,26 @@ function applyHitToDefender(
     return;
   }
 
-  // 正常受击：击飞浮空 / 倒地 / 平地硬直
+  // 正常受击：尾巴抓取缠绕 / 击飞浮空 / 倒地 / 平地硬直
+  if (payload.isGrab) {
+    defender.vx = 0;
+    defender.vz = 0;
+    defender.vy = 0;
+    defender.y = 0;
+    defender.state = 'HITSTUN';
+    defender.stateFrame = 0;
+    defender.hitstunFrames = payload.hitstunFrames;
+    defender.grabbedByTailFrames = payload.hitstunFrames;
+    world.events.push({
+      type: 'TAIL_GRAB_HIT',
+      attackerSlot: attacker.slot,
+      defenderSlot: defender.slot,
+      x: defender.x,
+      z: defender.z,
+    });
+    return;
+  }
+
   defender.vx = payload.attackerFacing * toFp(payload.knockbackX);
   defender.vz = 0;
 
@@ -236,6 +265,7 @@ export function resolveCombatCollisions(
     if (isFighterInvulnerable(defender, defCfg)) continue;
 
     const move = atkCfg.moves[attacker.currentMove];
+    if (!move) continue;
     const hurtbox = getFighterHurtbox(defender, defCfg);
 
     for (const hb of move.hitboxes) {
@@ -268,6 +298,8 @@ export function resolveCombatCollisions(
             launchY: hb.launchY,
             hitsGrounded: hb.hitsGrounded,
             forceKnockdown: Boolean(hb.forceKnockdown),
+            isGrab: Boolean(hb.isGrab),
+            applySlowFrames: hb.applySlowFrames ?? 0,
             chakraGain: hb.chakraGain,
             attackerFacing: attacker.facing,
             isUltimate: attacker.currentMove === 'ULTIMATE',
@@ -298,8 +330,15 @@ export function resolveCombatCollisions(
     if (boxesOverlap3D(projBox, hurtbox)) {
       proj.hitsRemaining -= 1;
       proj.hitCooldownFrames = proj.hitIntervalFrames;
+      proj.hasHitAnyTarget = true;
       const shouldGrant = !proj.grantedChakra && proj.chakraGain > 0;
       if (shouldGrant) proj.grantedChakra = true;
+
+      // 投掷主武器命中敌人时：短刀直接收回手中，不进入无刀状态
+      if (proj.isWeaponThrow) {
+        attacker.weaponDropped = false;
+        world.groundItems = world.groundItems.filter((g) => g.ownerSlot !== attacker.slot);
+      }
 
       applyHitToDefender(
         world,
@@ -314,9 +353,11 @@ export function resolveCombatCollisions(
           launchY: proj.launchY,
           hitsGrounded: proj.hitsGrounded,
           forceKnockdown: proj.forceKnockdown,
+          isGrab: false,
+          applySlowFrames: proj.applySlowFrames,
           chakraGain: proj.chakraGain,
           attackerFacing: proj.facing,
-          isUltimate: false,
+          isUltimate: proj.isUltimate,
         },
         shouldGrant
       );

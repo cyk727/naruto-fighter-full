@@ -285,6 +285,13 @@ body.touch-mode .desktop-footer {
   font-size: 17px;
 }
 
+.btn-atk.empowered {
+  background: radial-gradient(circle at 30% 30%, #fef08a, #f59e0b 65%, #0284c7);
+  border-color: #ffffff;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.95);
+  animation: pulse-glow 0.75s infinite;
+}
+
 /* 1 技能（普攻左下方弧位） */
 .btn-s1 {
   right: 106px;
@@ -562,4 +569,69 @@ input[type='text'] {
   justify-content: center;
   gap: 10px;
   margin-top: 6px;
+}
+
+.roster-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.roster-group label {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.roster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.roster-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 6px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  color: #f8fafc;
+  cursor: pointer;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+
+.roster-card.selected {
+  border-color: #f97316;
+  background: rgba(249, 115, 22, 0.2);
+  transform: translateY(-1px);
+}
+
+.roster-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  object-fit: cover;
+  object-position: center 22%;
+  background: #0f172a;
+}
+
+.roster-avatar.placeholder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 900;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.roster-name {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.roster-sub {
+  font-size: 10px;
+  color: #94a3b8;
 }

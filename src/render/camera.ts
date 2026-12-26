@@ -9,6 +9,7 @@ export class Camera25D {
   private shakeIntensity = 0;
   public ultimateFlashFrames = 0;
   public ultimateBannerText = '';
+  public ultimateCasterSlot: 0 | 1 = 0;
 
   public update(world: WorldState, viewportWidth: number, events: GameEvent[]): void {
     for (const ev of events) {
@@ -17,6 +18,7 @@ export class Camera25D {
       } else if (ev.type === 'ULTIMATE_CAST') {
         this.ultimateFlashFrames = 44;
         this.ultimateBannerText = ev.moveName;
+        this.ultimateCasterSlot = ev.slot;
         this.triggerShake(14, 7);
       } else if (ev.type === 'KO') {
         this.triggerShake(22, 12);

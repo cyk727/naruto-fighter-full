@@ -1,6 +1,13 @@
 import {
   ARENA_MAX_X,
+  ARENA_MAX_Z,
   ARENA_MIN_X,
+  ARENA_MIN_Z,
+  BERSERK_SPEED_PCT,
+  CHEAT_INVULN_FRAMES,
+  CHEAT_SPEED_FRAMES,
+  SLOW_SPEED_PCT,
+  SPEED_BOOST_PCT,
   SUB_COOLDOWN_FRAMES,
   SUB_INVULN_FRAMES,
   SUB_LOG_LIFETIME_FRAMES,
@@ -20,21 +27,51 @@ import type {
 } from './types';
 import { InputBit } from './types';
 
+function isNormalMoveSlot(slot: MoveSlot): boolean {
+  return (
+    slot === 'A1' ||
+    slot === 'A2' ||
+    slot === 'A3' ||
+    slot === 'A4' ||
+    slot === 'A5' ||
+    slot === 'A_EMPOWERED'
+  );
+}
+
 function canUseMove(fighter: FighterEntity, config: NinjaConfig, slot: MoveSlot): boolean {
   const move = config.moves[slot];
+  if (!move) return false;
   if (fighter.chakra < move.chakraCost) return false;
   if (slot === 'SKILL1' && fighter.skill1CooldownFrames > 0) return false;
   if (slot === 'SKILL2' && fighter.skill2CooldownFrames > 0) return false;
+  if (config.disableNormalWithoutWeapon && fighter.weaponDropped) {
+    if (isNormalMoveSlot(slot) || slot === 'SKILL1') {
+      return false;
+    }
+  }
   return true;
+}
+
+function nextWorldRandomInt(world: WorldState, maxExclusive: number): number {
+  let x = world.rngState | 0;
+  if (x === 0) x = 0x5f5bdded;
+  x ^= x << 13;
+  x ^= x >>> 17;
+  x ^= x << 5;
+  world.rngState = x >>> 0;
+  return (x >>> 0) % maxExclusive;
 }
 
 function startMove(
   world: WorldState,
   fighter: FighterEntity,
+  opponent: FighterEntity,
   config: NinjaConfig,
   slot: MoveSlot
 ): void {
   const move = config.moves[slot];
+  if (!move) return;
+
   fighter.state = 'ATTACK';
   fighter.stateFrame = 0;
   fighter.currentMove = slot;
@@ -43,6 +80,10 @@ function startMove(
   fighter.bufferedMove = null;
   fighter.vx = 0;
   fighter.vz = 0;
+
+  if (slot === 'A_EMPOWERED') {
+    fighter.empoweredBasicFrames = 0;
+  }
 
   if (move.chakraCost > 0) {
     fighter.chakra = Math.max(0, fighter.chakra - move.chakraCost);
@@ -53,7 +94,67 @@ function startMove(
     fighter.skill2CooldownFrames = move.cooldownFrames;
   }
 
+  if (move.grantBerserkFrames && move.grantBerserkFrames > 0) {
+    fighter.berserkFrames = Math.max(fighter.berserkFrames, move.grantBerserkFrames);
+    world.events.push({
+      type: 'BERSERK_START',
+      slot: fighter.slot,
+      x: fighter.x,
+      z: fighter.z,
+    });
+  }
+
+  // 歪瓜 1 技能·外挂：确定性随机三选一（无敌3s / 直接瞬身至敌人身后 / 加速5s）
+  if (move.randomCheatEffect) {
+    const roll = nextWorldRandomInt(world, 3);
+    if (roll === 0) {
+      fighter.invulnFrames = Math.max(fighter.invulnFrames, CHEAT_INVULN_FRAMES);
+      world.events.push({
+        type: 'CHEAT_TRIGGERED',
+        slot: fighter.slot,
+        effect: 'INVULN_3S',
+        x: fighter.x,
+        z: fighter.z,
+      });
+    } else if (roll === 1) {
+      const behindX = clampInt(
+        opponent.x - opponent.facing * toFp(88),
+        ARENA_MIN_X,
+        ARENA_MAX_X
+      );
+      fighter.x = behindX;
+      fighter.z = opponent.z;
+      fighter.y = 0;
+      fighter.facing = fighter.x <= opponent.x ? 1 : -1;
+      fighter.invulnFrames = Math.max(fighter.invulnFrames, 14);
+      world.events.push({
+        type: 'CHEAT_TRIGGERED',
+        slot: fighter.slot,
+        effect: 'TELEPORT_BEHIND',
+        x: fighter.x,
+        z: fighter.z,
+      });
+    } else {
+      fighter.speedBoostFrames = Math.max(fighter.speedBoostFrames, CHEAT_SPEED_FRAMES);
+      world.events.push({
+        type: 'CHEAT_TRIGGERED',
+        slot: fighter.slot,
+        effect: 'SPEED_5S',
+        x: fighter.x,
+        z: fighter.z,
+      });
+    }
+  }
+
   if (slot === 'ULTIMATE') {
+    // 施放奥义（如刀分裂）时自动召回掉在地上的短刀，确保绝不卡手
+    if (fighter.weaponDropped) {
+      fighter.weaponDropped = false;
+      world.groundItems = world.groundItems.filter((g) => g.ownerSlot !== fighter.slot);
+      world.projectiles = world.projectiles.filter(
+        (p) => !(p.ownerSlot === fighter.slot && p.isWeaponThrow)
+      );
+    }
     world.events.push({
       type: 'ULTIMATE_CAST',
       slot: fighter.slot,
@@ -111,6 +212,7 @@ function tryTriggerSubstitution(
   fighter.bufferedMove = null;
   fighter.invulnFrames = SUB_INVULN_FRAMES;
   fighter.subCooldownFrames = SUB_COOLDOWN_FRAMES;
+  fighter.grabbedByTailFrames = 0;
   fighter.protectionActive = false;
   fighter.comboCount = 0;
   fighter.comboDamage = 0;
@@ -149,10 +251,21 @@ function pickRequestedAttack(
   }
 
   if (isJustPressed(bits, fighter.prevInputBits, InputBit.ATTACK)) {
-    if (!allowed) {
-      return 'A1';
+    // 若持有强化平A Buff，且当前允许起手或取消接强化平A，优先释放强化平A
+    if (
+      fighter.empoweredBasicFrames > 0 &&
+      config.moves.A_EMPOWERED &&
+      (!allowed || allowed.includes('A_EMPOWERED') || allowed.includes('A1')) &&
+      canUseMove(fighter, config, 'A_EMPOWERED')
+    ) {
+      return 'A_EMPOWERED';
     }
-    const nextNormal = allowed.find((m) => m === 'A2' || m === 'A3' || m === 'A4');
+    if (!allowed) {
+      return canUseMove(fighter, config, 'A1') ? 'A1' : null;
+    }
+    const nextNormal = allowed.find(
+      (m) => m === 'A1' || m === 'A2' || m === 'A3' || m === 'A4' || m === 'A5'
+    );
     if (nextNormal && canUseMove(fighter, config, nextNormal)) {
       return nextNormal;
     }
@@ -178,11 +291,21 @@ export function stepFighterFSM(
   config: NinjaConfig,
   bits: number
 ): void {
-  // 倒计时递减
+  // 倒计时递减（红眼狂暴期间技能 CD 翻倍加快冷却）
   if (fighter.invulnFrames > 0) fighter.invulnFrames -= 1;
   if (fighter.subCooldownFrames > 0) fighter.subCooldownFrames -= 1;
-  if (fighter.skill1CooldownFrames > 0) fighter.skill1CooldownFrames -= 1;
-  if (fighter.skill2CooldownFrames > 0) fighter.skill2CooldownFrames -= 1;
+  const cdTick = fighter.berserkFrames > 0 ? 2 : 1;
+  if (fighter.skill1CooldownFrames > 0) {
+    fighter.skill1CooldownFrames = Math.max(0, fighter.skill1CooldownFrames - cdTick);
+  }
+  if (fighter.skill2CooldownFrames > 0) {
+    fighter.skill2CooldownFrames = Math.max(0, fighter.skill2CooldownFrames - cdTick);
+  }
+  if (fighter.empoweredBasicFrames > 0) fighter.empoweredBasicFrames -= 1;
+  if (fighter.berserkFrames > 0) fighter.berserkFrames -= 1;
+  if (fighter.grabbedByTailFrames > 0) fighter.grabbedByTailFrames -= 1;
+  if (fighter.speedBoostFrames > 0) fighter.speedBoostFrames -= 1;
+  if (fighter.slowFrames > 0) fighter.slowFrames -= 1;
 
   if (fighter.state === 'KO') {
     fighter.stateFrame += 1;
@@ -208,7 +331,7 @@ export function stepFighterFSM(
       if (requested) {
         const dx = getHorizontalAxis(bits);
         if (dx !== 0) fighter.facing = dx;
-        startMove(world, fighter, config, requested);
+        startMove(world, fighter, opponent, config, requested);
         break;
       }
 
@@ -217,10 +340,14 @@ export function stepFighterFSM(
       if (dx !== 0 || dz !== 0) {
         fighter.state = 'MOVE';
         if (dx !== 0) fighter.facing = dx;
-        // 对角线移动速度归一（整数近似 71/100）
+        // 对角线移动速度归一（整数近似 71/100）+ 狂暴/外挂加速/寒气减速叠加
         const diagPct = dx !== 0 && dz !== 0 ? 71 : 100;
-        fighter.vx = Math.trunc((dx * toFp(config.moveSpeedX) * diagPct) / 100);
-        fighter.vz = Math.trunc((dz * toFp(config.moveSpeedZ) * diagPct) / 100);
+        let speedPct = 100;
+        if (fighter.berserkFrames > 0) speedPct = Math.trunc((speedPct * BERSERK_SPEED_PCT) / 100);
+        if (fighter.speedBoostFrames > 0) speedPct = Math.trunc((speedPct * SPEED_BOOST_PCT) / 100);
+        if (fighter.slowFrames > 0) speedPct = Math.trunc((speedPct * SLOW_SPEED_PCT) / 100);
+        fighter.vx = Math.trunc((dx * toFp(config.moveSpeedX) * diagPct * speedPct) / 10000);
+        fighter.vz = Math.trunc((dz * toFp(config.moveSpeedZ) * diagPct * speedPct) / 10000);
       } else {
         fighter.state = 'IDLE';
         fighter.vx = 0;
@@ -236,6 +363,10 @@ export function stepFighterFSM(
         break;
       }
       const move = config.moves[moveSlot];
+      if (!move) {
+        fighter.state = 'IDLE';
+        break;
+      }
 
       // 1. 施放招式自带的位移脉冲
       for (const m of move.motions) {
@@ -252,13 +383,21 @@ export function stepFighterFSM(
         for (const p of move.projectiles) {
           if (p.frame === fighter.stateFrame) {
             const spawnX = fighter.x + fighter.facing * toFp(p.offsetX);
+            const spawnZ = clampInt(
+              fighter.z + toFp(p.offsetZ ?? 0),
+              ARENA_MIN_Z,
+              ARENA_MAX_Z
+            );
             const spawnY = fighter.y + toFp(p.offsetY);
+            if (p.isWeaponThrow) {
+              fighter.weaponDropped = true;
+            }
             world.projectiles.push({
               id: world.nextEntityId++,
               ownerSlot: fighter.slot,
               kind: p.kind,
               x: spawnX,
-              z: fighter.z,
+              z: spawnZ,
               y: spawnY,
               vx: fighter.facing * toFp(p.speedX),
               facing: fighter.facing,
@@ -278,12 +417,16 @@ export function stepFighterFSM(
               hitsGrounded: p.hitsGrounded,
               forceKnockdown: Boolean(p.forceKnockdown),
               chakraGain: p.chakraGain,
+              isWeaponThrow: Boolean(p.isWeaponThrow),
+              isUltimate: Boolean(p.isUltimate),
+              hasHitAnyTarget: false,
+              applySlowFrames: p.applySlowFrames ?? 0,
             });
             world.events.push({
               type: 'PROJECTILE_SPAWN',
               kind: p.kind,
               x: spawnX,
-              z: fighter.z,
+              z: spawnZ,
               y: spawnY,
             });
           }
@@ -310,7 +453,7 @@ export function stepFighterFSM(
         ) {
           const dx = getHorizontalAxis(bits);
           if (dx !== 0) fighter.facing = dx;
-          startMove(world, fighter, config, fighter.bufferedMove);
+          startMove(world, fighter, opponent, config, fighter.bufferedMove);
           break;
         }
       }
@@ -362,7 +505,7 @@ export function stepFighterFSM(
       if (fighter.stateFrame >= 3) {
         const requested = pickRequestedAttack(fighter, config, bits);
         if (requested) {
-          startMove(world, fighter, config, requested);
+          startMove(world, fighter, opponent, config, requested);
           break;
         }
       }
