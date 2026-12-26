@@ -605,3 +605,36 @@ describe('狗爷（GOU YE）专属战斗机制', () => {
     expect(world.fighters[1].hp).toBeLessThan(hpBefore - 200);
   });
 });
+
+describe('response timing',()=>{
+  it('uses a late normal press after the full recovery of an ultimate',()=>{
+    const pair:[NinjaConfig,NinjaConfig]=[SHIQI_YOUNG_CONFIG,GOUDIE_PUPPY_CONFIG];
+    const w=createInitialWorld(...pair);
+    const f=w.fighters[0];
+    f.state='ATTACK';
+    f.currentMove='ULTIMATE';
+    f.stateFrame=pair[0].moves.ULTIMATE.totalFrames-4;
+    stepWorld(w,{p1:InputBit.ATTACK,p2:0},pair);
+    expect(f.currentMove).toBe('ULTIMATE');
+    for(let t=0;t<3;t++)stepWorld(w,{p1:0,p2:0},pair);
+    expect(f.currentMove).toBe('A1');
+    expect(f.stateFrame).toBe(0);
+  });
+
+  it('drains confirmed backlog in order without inventing inputs',()=>{
+    const driver=new LockstepDriver(CONFIGS,2);
+    const expected=createInitialWorld(...CONFIGS);
+    for(let i=0;i<8;i++)driver.allocateLocalInputFrame();
+    for(let i=1;i<=10;i++){
+      const input={p1:i===6?InputBit.RIGHT:0,p2:0};
+      if(i>2)driver.receiveBundle(i,input);
+      stepWorld(expected,input,CONFIGS);
+    }
+    expect(driver.canCatchUp).toBe(true);
+    while(driver.canCatchUp)expect(driver.stepIfReady().stepped).toBe(true);
+    expect(driver.inputLead).toBe(3);
+    for(let i=0;i<3;i++)driver.stepIfReady();
+    expect(computeWorldHash(driver.world)).toBe(computeWorldHash(expected));
+    expect(driver.stepIfReady().stepped).toBe(false);
+  });
+});

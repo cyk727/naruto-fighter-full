@@ -12,14 +12,15 @@ export class Camera25D {
   public ultimateCasterSlot: 0 | 1 = 0;
 
   public update(world: WorldState, viewportWidth: number, events: GameEvent[]): void {
+    if(world.frame<=1)this.ultimateFlashFrames=0;
     for (const ev of events) {
       if (ev.type === 'HIT') {
         this.triggerShake(ev.isUltimate ? 16 : 6, ev.isUltimate ? 11 : 4.5);
       } else if (ev.type === 'ULTIMATE_CAST') {
-        this.ultimateFlashFrames = 44;
+        this.ultimateFlashFrames = 45;
         this.ultimateBannerText = ev.moveName;
         this.ultimateCasterSlot = ev.slot;
-        this.triggerShake(14, 7);
+        this.triggerShake(6, 4);
       } else if (ev.type === 'KO') {
         this.triggerShake(22, 12);
       }

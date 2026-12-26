@@ -1,9 +1,16 @@
+import {flow} from './flow'
 import type {FighterEntity,MoveDef} from '../core/types'
 import {transitions} from './transitions'
 import {frames} from './frames'
 
 const sheets:Record<string,HTMLImageElement>={}
 for (const [kind,url] of Object.entries({
+  flowSHIQI_YOUNG:'/assets/flow-SHIQI_YOUNG.png',
+  flowGOUDIE_PUPPY:'/assets/flow-GOUDIE_PUPPY.png',
+  flowWAIGUA_PUPPY:'/assets/flow-WAIGUA_PUPPY.png',
+  flowWANZI_PUPPY:'/assets/flow-WANZI_PUPPY.png',
+  flowHAHA_PUPPY:'/assets/flow-HAHA_PUPPY.png',
+  flowGOUYE_PUPPY:'/assets/flow-GOUYE_PUPPY.png',
   HAHA_PUPPY:'/assets/HAHA_PUPPY.png',
   GOUYE_PUPPY:'/assets/GOUYE_PUPPY.png',
   plusHAHA_PUPPY:'/assets/plus-HAHA_PUPPY.png',
@@ -40,59 +47,64 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     id=13
     x=-6*Math.exp(-t/5)
   }else if(state==='MOVE'||style==='DASH'){
-    id=step
+    id=boy?step:[32,0,33,3,34,1,35,2][Math.floor(t/2)%8]
     lift=3-3*Math.cos((t-3)*Math.PI/6)
-    if(style==='DASH')id=!active?27:recovering?27:26
-    else if(boy&&f?.weaponDropped)id=step%2?26:27
+    if(style==='DASH')id=!active?25:recovering?27:[42,26,43,3][step]
+    else if(boy&&f?.weaponDropped)id=[42,26,43,27][step]
   }else if(m){
     // 0..15 original sheet, 16..31 handoff and recovery poses.
     const a=t/start,b=(t-start)/(end-start+1),c=(t-end-1)/Math.max(1,m.totalFrames-end-1)
     const sample=(seq:number[],q:number)=>seq[Math.max(0,Math.min(seq.length-1,Math.floor(q*seq.length)))]
     const sequence=(wind:number[],hit:number[],exit:number[])=>!active?sample(wind,a):!recovering?sample(hit,b):sample(exit,c)
     switch(style){
-      case 'DAGGER_THRUST':case 'DAGGER_EMPOWERED':id=sequence([16,17,5,18],[19,6],[18,25,16,4]);break
-      case 'DAGGER_UPSLASH':id=sequence([18,25,20,9],[21,7,7],[22,8,5,16]);break
-      case 'DAGGER_DOWNSLASH':id=sequence([7,22,8,22],[23,9,9],[24,20,25,16,4]);break
-      case 'DAGGER_THROW':id=sequence([16,5,10,28],[29,11],[29,30,12]);break
-      case 'ULTIMATE':id=sequence([12,30,30],[31,15],[15,31,30,12,idle]);break
-      case 'PUPPY_POUNCE':case 'BROTHERS_BRAWL':
-        id=sequence([16,17,5,18],m.id==='A5'?[19,7,15]:m.id==='A4'?[18,7,19]:[6,19,7],[20,27,21,16])
+      case 'DAGGER_THRUST':case 'DAGGER_EMPOWERED':id=sequence([32,17,5,18],[19,35,6],[34,18,25,32,16,4]);break
+      case 'DAGGER_UPSLASH':id=sequence([35,36,33,20,9],[37,21,7],[38,22,8,5,32]);break
+      case 'DAGGER_DOWNSLASH':id=sequence([7,38,22,8],[39,23,36,9],[24,20,33,25,32,4]);break
+      case 'DAGGER_THROW':id=sequence([32,5,10,40,28],[41,29,11],[29,46,30,12]);break
+      case 'ULTIMATE':id=sequence([12,44,30,45,46],[47,31,15],[15,47,46,45,30,12,idle]);break
+      case 'BROTHERS_BRAWL':
+        id=sequence([16,44,45,18,46],[47,39,7,23,42,43,38,7],[20,27,21,16])
+        lift=30*Math.sin(Math.PI*Math.min(1,t/start))
+        break
+      case 'PUPPY_POUNCE':
+        id=sequence([36,17,5,37],m.id==='A5'?[18,19,38,7,15]:m.id==='A4'?[18,6,38,7,19]:[6,38,19,7],[39,20,27,36,21,16])
         lift=24*Math.sin(Math.PI*Math.max(0,Math.min(1,(t-start+1)/(end-start+3))))
         break
-      case 'TAIL_SWEEP':case 'TAIL_GRAB':id=sequence([20,21,24],[25,10],[26,27,21,16]);break
-      case 'CLAW_FLURRY':id=sequence([26,17,22], [23,9,8,23,9],[22,20,21,16]);break
+      case 'TAIL_SWEEP':case 'TAIL_GRAB':id=sequence([39,21,40,24],[25,10,41],[26,27,36,21,16]);break
+      case 'CLAW_FLURRY':id=sequence([26,17,22,42],[43,9,8,42,23,43,9],[42,22,39,20,21,16]);break
       case 'SPIN_ATTACK':
-        id=sequence([17,24],[24,25,10,26,24,25,10,26],[27,21,16]);break
+        id=sequence([17,24],[40,24,25,10,41,26,40,25,10,41,26],[27,21,16]);break
       case 'DIZZY_ARMOR':
         id=sequence([26,21,28],[28,12,28],[28,21,16]);break
       case 'SPIT_DROOL':case 'DROOL_CANNON':
-        id=sequence([17,29,29],[30,15,30],[31,29,21,16]);break
+        id=sequence([36,17,44,29,45],[46,30,15,47],[31,47,29,21,16]);break
       case 'POUNCE_GRAB':
-        id=sequence([16,17,5,18],[19,7,6],[20,27,21,16]);break
+        id=sequence([16,36,17,5,37,18],[19,38,7,6],[39,20,27,21,16]);break
       case 'ROLL_BALL':
         id=t<5?17:t<=44?28:t<48?27:21;break
       case 'SKY_GRAB':
-        id=sequence([17,5,18],[29,22,23],[8,20,21]);break
+        id=sequence([36,17,5,18],[45,29,22,23],[8,46,20,21]);break
       case 'GROUND_SLAM':
-        id=sequence([29,30,30],[31,27],[21,17,16]);break
+        id=sequence([45,29,46,30],[47,31,27],[39,21,17,16]);break
       case 'RIFT_BLAST':
-        id=sequence([17,22,29,30],[31,15,31,15],[27,21,16]);break
-      case 'ICE_BREATH':id=sequence([17,28,29],[30,15],[30,29,21,16]);break
-      case 'PUSH_SNOWBALL':id=sequence([17,22,8],[23,9],[20,27,21,16]);break
-      default:id=sequence([17,28,29],[30,31,11],[31,29,21,16])
+        id=sequence([17,44,22,45,29,46,30],[47,31,15,47,31,15],[27,21,16]);break
+      case 'ICE_BREATH':id=sequence([17,44,28,45,29],[30,47,15],[30,46,29,21,16]);break
+      case 'PUSH_SNOWBALL':id=sequence([17,44,22,8],[23,43,9],[39,20,27,21,16]);break
+      default:id=sequence([17,44,28,45,29],[30,46,31,47,11],[31,46,29,21,16])
     }
     const ease=(u:number)=>u*u*(3-2*u)
     x=!active?-5*Math.sin(a*Math.PI)+10*a**5:!recovering?10+4*Math.sin(Math.PI*b):10*(1-ease(c))
   }else if(!boy&&(time+37*(f?.slot??0))%153<6)id=12
+  const isFlow=id>=32
   const extra=id>=16
   if(extra){
-    sheet=sheets['plus'+kind]
+    sheet=sheets[(isFlow?'flow':'plus')+kind]
     if(!sheet.naturalWidth)return
-    id-=16
+    id%=16
   }
-  const [sx,sy,w,h]=(extra?transitions:frames)[kind][id]
-  const scale=boy?.495:kind==='HAHA_PUPPY'?(extra?.325:.35):kind==='GOUYE_PUPPY'?.37:kind==='GOUDIE_PUPPY'?.374:kind==='WANZI_PUPPY'?(extra?.36:.343):.335
-  const pad=4
+  const [sx,sy,w,h]=(isFlow?flow:extra?transitions:frames)[kind][id]
+  const scale=boy?.495:isFlow?(kind==='WAIGUA_PUPPY'||kind==='GOUYE_PUPPY'?.37:.345):kind==='HAHA_PUPPY'?(extra?.325:.35):kind==='GOUYE_PUPPY'?.37:kind==='GOUDIE_PUPPY'?.374:kind==='WANZI_PUPPY'?(extra?.36:.343):.335
+  const pad=Math.min(4,sx,sy,sheet.naturalWidth-sx-w,sheet.naturalHeight-sy-h)
   const width=(w+2*pad)*scale,height=(h+2*pad)*scale
   const rolling=style==='ROLL_BALL'&&t>=5&&t<=44
   if(rolling)x=0

@@ -104,7 +104,7 @@ body {
 .stage-frame {
   position: relative;
   width: 100%;
-  max-width: min(100%, calc((100dvh - 82px) * 16 / 9));
+  max-width: min(100%, calc((100cqh - 82px) * 16 / 9));
   aspect-ratio: 16 / 9;
   background: #0f172a;
   border-radius: 10px;
@@ -352,47 +352,7 @@ body.touch-mode .desktop-footer {
 }
 
 /* ================= 手机竖屏掌机布局（不遮挡战场！） ================= */
-@media (orientation: portrait) and (max-width: 900px) {
-  body.touch-mode .arena-container {
-    justify-content: flex-start;
-  }
-
-  body.touch-mode .stage-frame {
-    width: 100%;
-    max-width: 100%;
-    border-radius: 0;
-    border-left: none;
-    border-right: none;
-  }
-
-  body.touch-mode .touch-layer.touch-enabled {
-    position: relative;
-    flex: 1;
-    width: 100%;
-    align-items: center;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.88), #020617);
-    padding: 8px 6px;
-  }
-
-  body.touch-mode .touch-stick-zone {
-    width: 46%;
-    height: 100%;
-  }
-
-  body.touch-mode .stick-base {
-    left: 50%;
-    bottom: 50%;
-  }
-
-  body.touch-mode .touch-buttons-zone {
-    width: 224px;
-    height: 210px;
-    margin: 0 4px 0 0;
-  }
-}
-
-/* ================= 手机横屏沉浸全屏布局 ================= */
-@media (orientation: landscape) and (max-height: 560px) {
+@container arena (orientation: landscape) and (max-height: 560px) {
   .floating-toolbar {
     position: absolute;
     top: 4px;

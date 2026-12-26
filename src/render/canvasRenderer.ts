@@ -27,7 +27,8 @@ import {
   drawSnowballProjectile,
   drawWanziMoveVisual,
 } from './fighters/wanziRenderer';
-import { drawPortrait, renderHud } from './hudRenderer';
+import { cutIn, finisher } from './finisher';
+import { renderHud } from './hudRenderer';
 import { VfxSystem } from './vfxSystem';
 
 export const GROUND_BASE_Y = 250;
@@ -63,7 +64,7 @@ export class CanvasRenderer {
     const ctx = this.ctx;
     const w = 960;
     const h = 540;
-    const scale=Math.min(2,Math.max(1,Math.ceil(this.canvas.clientWidth * devicePixelRatio / 960)));
+    const scale=navigator.maxTouchPoints>0 && this.canvas.clientWidth<=960 ? 1 : Math.min(2,Math.max(1,Math.ceil(this.canvas.clientWidth * devicePixelRatio / 960)));
     if(this.canvas.width!==w*scale){this.canvas.width=w*scale;this.canvas.height=h*scale}
     ctx.setTransform(scale,0,0,scale,0,0);
 
@@ -76,11 +77,9 @@ export class CanvasRenderer {
     // 1. 决斗场背景与 2.5D 透视地面
     paintGarden(ctx,this.camera.x,world.frame);
 
-    // 奥义全屏暗化演出层
-    if (this.camera.ultimateFlashFrames > 0) {
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
-      ctx.fillRect(0, 0, w, h);
-    }
+    const slot=this.camera.ultimateCasterSlot;
+    const age=44-this.camera.ultimateFlashFrames;
+    if(age<44)finisher(ctx,world,slot,configs[slot],this.camera.x,age);
 
     for(const zone of world.hazardZones)drawGroundCrackHazard(ctx,zone,this.camera.x,GROUND_BASE_Y,world.frame);
     // 2. Z 轴深度排序绘制（角色 + 掉落短刀 + 木桩 + 飞行道具）
@@ -115,31 +114,8 @@ export class CanvasRenderer {
     paintImpact(ctx,this.camera.x);
     this.vfx.render(ctx, this.camera.x, GROUND_BASE_Y);
 
-    // 4. 奥义横幅演出（带立绘特写）
-    if (this.camera.ultimateFlashFrames > 10) {
-      const casterCfg = configs[this.camera.ultimateCasterSlot];
-      ctx.save();
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      ctx.fillRect(0, h / 2 - 52, w, 92);
-      ctx.strokeStyle = '#d4af37';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(0, h / 2 - 52);
-      ctx.lineTo(w, h / 2 - 52);
-      ctx.moveTo(0, h / 2 + 40);
-      ctx.lineTo(w, h / 2 + 40);
-      ctx.stroke();
-
-      drawPortrait(ctx,casterCfg.id,w/2-220,h/2-49,86);
-
-      ctx.font = 'italic 900 32px "Microsoft YaHei", sans-serif';
-      ctx.fillStyle = '#fef08a';
-      ctx.textAlign = 'center';
-      ctx.fillText(this.camera.ultimateBannerText, w / 2 + 30, h / 2 + 4);
-      ctx.restore();
-    }
-
     ctx.restore();
+    if(age<31)cutIn(ctx,configs[slot],age,slot);
 
     // 5. 顶部 HUD 与底部同步信息
     renderHud(ctx, world, configs, status, w, h);

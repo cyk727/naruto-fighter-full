@@ -199,6 +199,14 @@ export class OnlineRoomSession implements ISession {
     };
   }
 
+  // Avoid sending an unbounded stream of stale commands while the peer is stalled.
+  public canSample(): boolean {
+    const budget = Math.ceil((this.pingMs ?? 90) * .06) + 3;
+    return this.driver.inputLead < Math.min(24,Math.max(6,budget));
+  }
+
+  public canCatchUp(): boolean { return this.driver.canCatchUp; }
+
   public tick(localP1Bits: number, _localP2Bits: number): SessionTickResult {
     // 联机模式下，每位玩家都用 1P 键位操作自己的角色
     const targetFrame = this.driver.allocateLocalInputFrame();
@@ -208,6 +216,10 @@ export class OnlineRoomSession implements ISession {
       bits: localP1Bits,
     });
 
+    return this.consumeFrame();
+  }
+
+  public consumeFrame(): SessionTickResult {
     const res = this.driver.stepIfReady();
     this.waitingForFrame = !res.stepped;
 

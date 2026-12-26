@@ -44,6 +44,16 @@ export class LockstepDriver {
   /**
    * 为本地输入分配目标逻辑帧号（当前帧 + inputDelay）
    */
+  public get inputLead(): number {
+    return this.nextLocalInputFrame - 1 - this.world.frame;
+  }
+
+  public get canCatchUp(): boolean {
+    return this.inputLead > this.inputDelay + 1 &&
+      this.confirmedBundles.has(this.world.frame + 1) &&
+      this.confirmedBundles.has(this.world.frame + 2);
+  }
+
   public allocateLocalInputFrame(): number {
     const target = this.nextLocalInputFrame;
     this.nextLocalInputFrame += 1;

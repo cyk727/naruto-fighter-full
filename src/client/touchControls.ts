@@ -35,7 +35,10 @@ export class TouchControls {
   /** pointerId -> InputBit（允许右手同时按住多个键或快速切换） */
   private readonly activeButtonPointers = new Map<number, InputBit>();
   /** 至少保留 1 逻辑帧的瞬间点击锁存 */
-  private latchedBits = InputBit.NONE;
+  private readonly pending = new Map<InputBit,number>();
+  private lastPulse = 0;
+  private rotated = false;
+  private tapDirection = 0;
 
   private enabled = false;
 
@@ -65,6 +68,17 @@ export class TouchControls {
     // 自动检测触屏设备，并在首次触摸时自动激活
     const isCoarsePointer =
       window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    const layout = () => {
+      this.rotated = isCoarsePointer && innerHeight > innerWidth;
+      document.body.classList.toggle('landscape-turn',this.rotated);
+      const height = this.rotated ? innerWidth : innerHeight;
+      document.body.style.setProperty('--pad-scale',String(Math.min(1,Math.max(.68,height/425))));
+      this.resetAllInputs();
+    };
+    layout();
+    window.addEventListener('resize',layout);
+    window.addEventListener('blur',()=>this.resetAllInputs());
+    document.addEventListener('visibilitychange',()=>this.resetAllInputs());
     this.setEnabled(isCoarsePointer);
 
     window.addEventListener(
@@ -97,11 +111,11 @@ export class TouchControls {
     }
   }
 
-  private resetAllInputs(): void {
+  public resetAllInputs(): void {
     this.stickPointerId = null;
     this.stickBits = InputBit.NONE;
     this.activeButtonPointers.clear();
-    this.latchedBits = InputBit.NONE;
+    this.pending.clear();this.lastPulse=0;this.tapDirection=0;
     this.resetJoystickVisual();
     for (const b of this.allButtons) {
       b.el.classList.remove('pressed');
@@ -110,7 +124,8 @@ export class TouchControls {
 
   private attachJoystickEvents(): void {
     const maxRadius = 46;
-    const deadzone = 12;
+    const deadzone = 5;
+    const point=(e:PointerEvent)=>this.rotated?[e.clientY,-e.clientX]:[e.clientX,e.clientY];
 
     const updateStickFromPoint = (clientX: number, clientY: number): void => {
       const dx = clientX - this.stickOriginX;
@@ -126,12 +141,13 @@ export class TouchControls {
 
       let bits = InputBit.NONE;
       if (dist >= deadzone) {
-        if (dx < -deadzone * 0.75) bits |= InputBit.LEFT;
-        if (dx > deadzone * 0.75) bits |= InputBit.RIGHT;
-        if (dy < -deadzone * 0.75) bits |= InputBit.UP;
-        if (dy > deadzone * 0.75) bits |= InputBit.DOWN;
+        if (dx < -dist * .38) bits |= InputBit.LEFT;
+        if (dx > dist * .38) bits |= InputBit.RIGHT;
+        if (dy < -dist * .38) bits |= InputBit.UP;
+        if (dy > dist * .38) bits |= InputBit.DOWN;
       }
       this.stickBits = bits;
+      this.tapDirection = bits;
     };
 
     this.stickZone.addEventListener('pointerdown', (e) => {
@@ -141,24 +157,27 @@ export class TouchControls {
       this.stickZone.setPointerCapture(e.pointerId);
 
       const rect = this.stickZone.getBoundingClientRect();
-      // 允许摇杆中心在左触控区内动态落点（并留出边距防止贴边裁切）
-      const pad = 54;
-      const localX = Math.max(pad, Math.min(rect.width - pad, e.clientX - rect.left));
-      const localY = Math.max(pad, Math.min(rect.height - pad, e.clientY - rect.top));
-
-      this.stickOriginX = rect.left + localX;
-      this.stickOriginY = rect.top + localY;
+      const base = this.stickBase.getBoundingClientRect();
+      const [x,y]=point(e);
+      const bx=base.left+base.width/2,by=base.top+base.height/2;
+      const fixed=Math.hypot(e.clientX-bx,e.clientY-by)<=68;
+      const left=this.rotated?rect.top:rect.left,top=this.rotated?-rect.right:rect.top;
+      const width=this.rotated?rect.height:rect.width,height=this.rotated?rect.width:rect.height;
+      const localX=fixed?(this.rotated?by:bx)-left:Math.max(50,Math.min(width-50,x-left));
+      const localY=fixed?(this.rotated?-bx:by)-top:Math.max(50,Math.min(height-50,y-top));
+      this.stickOriginX=left+localX;
+      this.stickOriginY=top+localY;
       this.stickBase.style.left = `${localX}px`;
       this.stickBase.style.top = `${localY}px`;
       this.stickBase.classList.add('active');
 
-      updateStickFromPoint(e.clientX, e.clientY);
+      const [px,py]=point(e);updateStickFromPoint(px,py);
     });
 
     this.stickZone.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.stickPointerId) return;
       e.preventDefault();
-      updateStickFromPoint(e.clientX, e.clientY);
+      const [px,py]=point(e);updateStickFromPoint(px,py);
     });
 
     const releaseStick = (e: PointerEvent): void => {
@@ -169,7 +188,11 @@ export class TouchControls {
     };
 
     this.stickZone.addEventListener('pointerup', releaseStick);
-    this.stickZone.addEventListener('pointercancel', releaseStick);
+    this.stickZone.addEventListener('pointercancel', e => {
+      if(e.pointerId === this.stickPointerId)this.tapDirection=0;
+      releaseStick(e);
+    });
+    this.stickZone.addEventListener('lostpointercapture', releaseStick);
   }
 
   private resetJoystickVisual(): void {
@@ -187,7 +210,8 @@ export class TouchControls {
         e.preventDefault();
         el.setPointerCapture(e.pointerId);
         this.activeButtonPointers.set(e.pointerId, bit);
-        this.latchedBits |= bit;
+        // Separate successive taps with a released sample for the edge-triggered FSM.
+        this.pending.set(bit,Math.min(3,(this.pending.get(bit)??0)+1));
         el.classList.add('pressed');
       });
 
@@ -203,6 +227,7 @@ export class TouchControls {
 
       el.addEventListener('pointerup', release);
       el.addEventListener('pointercancel', release);
+      el.addEventListener('lostpointercapture', release);
     }
   }
 
@@ -211,11 +236,15 @@ export class TouchControls {
    */
   public sampleBits(): number {
     if (!this.enabled) return InputBit.NONE;
-    let bits = this.stickBits | this.latchedBits;
-    for (const bit of this.activeButtonPointers.values()) {
+    let bits = this.stickBits || this.tapDirection;
+    this.tapDirection=0;
+    for(const [bit,count] of this.pending){
+      if(this.lastPulse & bit)continue;
       bits |= bit;
+      if(count===1)this.pending.delete(bit);
+      else this.pending.set(bit,count-1);
     }
-    this.latchedBits = InputBit.NONE;
+    this.lastPulse=bits;
     return bits;
   }
 
@@ -230,7 +259,7 @@ export class TouchControls {
     this.updateCooldownBadge(this.btnSkill2, second ? 0 : fighter.skill2CooldownFrames);
     this.btnSkill2.el.classList.toggle('empowered',second);
     const label = this.btnSkill2.el.querySelector('.btn-label');
-    if(label)label.textContent=second?'扫尾':'2技';
+    if(label && label.textContent!==(second?'扫尾':'2技'))label.textContent=second?'扫尾':'2技';
     this.updateCooldownBadge(this.btnSubstitute, fighter.subCooldownFrames);
 
     // 普攻键同步：无刀禁平A / 强化平A 就绪
@@ -238,11 +267,12 @@ export class TouchControls {
     this.btnAttack.el.classList.toggle('disabled', fighter.weaponDropped);
     this.btnAttack.el.classList.toggle('empowered', !fighter.weaponDropped && fighter.empoweredBasicFrames > 0);
     if (atkLabel) {
-      atkLabel.textContent = fighter.weaponDropped
+      const text = fighter.weaponDropped
         ? '无刀'
         : fighter.empoweredBasicFrames > 0
           ? '强化A'
           : '普攻';
+      if(atkLabel.textContent!==text)atkLabel.textContent=text;
     }
 
     // 4 颗奥义豆满时高亮 3技能·奥义键
@@ -250,7 +280,8 @@ export class TouchControls {
     this.btnUltimate.el.classList.toggle('ready', ultReady);
     this.btnUltimate.el.classList.toggle('disabled', !ultReady);
     if (this.btnUltimate.cdEl) {
-      this.btnUltimate.cdEl.textContent = ultReady ? '' : `${fighter.chakra}/${MAX_CHAKRA}`;
+      const value = ultReady ? '' : `${fighter.chakra}/${MAX_CHAKRA}`;
+      if(this.btnUltimate.cdEl.textContent!==value)this.btnUltimate.cdEl.textContent=value;
     }
 
     // 处于受击/浮空/倒地且替身就绪时，替身按钮闪烁提示
@@ -266,7 +297,8 @@ export class TouchControls {
     const onCd = cdFrames > 0;
     binding.el.classList.toggle('on-cd', onCd);
     if (binding.cdEl) {
-      binding.cdEl.textContent = onCd ? `${Math.ceil(cdFrames / FIXED_FPS)}` : '';
+      const value = onCd ? `${Math.ceil(cdFrames / FIXED_FPS)}` : '';
+      if(binding.cdEl.textContent!==value)binding.cdEl.textContent=value;
     }
   }
 }

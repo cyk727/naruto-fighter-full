@@ -515,6 +515,12 @@ export function stepFighterFSM(
         }
       }
 
+      // Buffer a new opener during the final five recovery frames.
+      if (fighter.stateFrame > move.totalFrames - 5 && !fighter.bufferedMove) {
+        const next = pickRequestedAttack(fighter, config, bits);
+        if (next) fighter.bufferedMove = next;
+      }
+
       // 4. 招式结束回到待机（若配置了未命中解锁二段，且本次招式未命中任何敌人，则解锁 SKILL2_B）
       if (fighter.stateFrame >= move.totalFrames) {
         if (
@@ -523,6 +529,13 @@ export function stepFighterFSM(
           fighter.moveHitIds.length === 0
         ) {
           fighter.skill2Stage2Frames = move.unlockStage2OnMissFrames;
+        }
+        const next = fighter.bufferedMove;
+        if(next && canUseMove(fighter,config,next)){
+          const dx=getHorizontalAxis(bits);
+          if(dx!==0)fighter.facing=dx;
+          startMove(world,fighter,opponent,config,next);
+          break;
         }
         fighter.state = 'IDLE';
         fighter.stateFrame = 0;

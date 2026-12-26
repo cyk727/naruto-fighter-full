@@ -179,6 +179,7 @@ function refreshRosterModal(){
   });
 }
 function openRoster(){
+  touchControls.resetAllInputs();
   mode=activeSession.mode==='local2p'?'local2p':'training';
   draft=[selectedP1Id,selectedP2Id];
   btnCloseRoster.style.visibility=started?'visible':'hidden';
@@ -309,7 +310,16 @@ btnQuickReset.addEventListener('click', () => {
 btnOpenRoster.onclick=openRoster;
 btnCloseRoster.onclick=closeRoster;
 for(const b of modes) b.onclick=()=>{mode=b.dataset.mode as Mode;refreshRosterModal()};
+async function enterLandscape(){
+  if(!navigator.maxTouchPoints || document.fullscreenElement)return;
+  try{
+    await document.documentElement.requestFullscreen({navigationUI:'hide'});
+    const o=screen.orientation as ScreenOrientation & {lock?:(mode:string)=>Promise<void>};
+    await o?.lock?.('landscape');
+  }catch{ /* Portrait-only browsers use CSS rotation. */ }
+}
 btnApplyRoster.onclick=()=>{
+  void enterLandscape();
   [selectedP1Id,selectedP2Id]=draft;
   closeRoster();
   if(activeSession.mode==='online') showToast('下次建房或加入时使用新角色');
@@ -419,11 +429,20 @@ function loop(now: number): void {
     return;
   }
   accumulatorMs += deltaMs;
+  if(accumulatorMs<FIXED_DT_MS){
+    requestAnimationFrame(loop);
+    return;
+  }
   while (accumulatorMs >= FIXED_DT_MS) {
-    const p1Bits = inputManager.sampleP1Bits();
-    const p2Bits = inputManager.sampleP2Bits();
-    const step = activeSession.tick(p1Bits, p2Bits);
+    const online = activeSession instanceof OnlineRoomSession ? activeSession : null;
+    const step = online && !online.canSample()
+      ? online.consumeFrame()
+      : activeSession.tick(inputManager.sampleP1Bits(),inputManager.sampleP2Bits());
     if (step.stepped) renderer.advance(activeSession.getWorld());
+    // Drain at most one extra confirmed frame. Preserve both frames' hit effects.
+    if (online?.canCatchUp() && online.consumeFrame().stepped) {
+      renderer.advance(online.getWorld());
+    }
     accumulatorMs -= FIXED_DT_MS;
   }
 

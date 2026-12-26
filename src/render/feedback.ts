@@ -51,10 +51,11 @@ export function advanceFeedback(world:WorldState){
   if(world.frame<=1)impacts=[]
   impacts=impacts.filter(i=>++i.age<15)
   for(const ev of world.events){
+    if(ev.type==='ULTIMATE_CAST')sound(1.6,true)
     if(ev.type!=='HIT')continue
     const owner=world.fighters[ev.attackerSlot]
     const finisher=owner.currentMove==='A5'||owner.currentMove==='A_EMPOWERED'||ev.isAir
-    const power=ev.isUltimate?1.85:finisher?1.4:ev.blockedByArmor?.7:1
+    const power=ev.blockedByArmor?.7:ev.isUltimate?1.9:finisher?1.48:1.05
     impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:owner.facing,age:0,power,
       color:ev.blockedByArmor?'#a6cfff':ev.isUltimate?'#77eeff':'#ffae46'})
     sound(power)
@@ -64,7 +65,7 @@ export function advanceFeedback(world:WorldState){
 export function zoomImpact(ctx:Brush,cam:number){
   const i=impacts.at(-1)
   if(!i)return
-  const scale=1+.023*i.power*(1-i.age/15)**3
+  const scale=1+.032*i.power*(1-i.age/15)**3
   const x=Math.max(0,Math.min(960,i.x-cam))
   ctx.translate(x*(1-scale),i.y*(1-scale))
   ctx.scale(scale,scale)
