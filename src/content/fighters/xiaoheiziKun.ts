@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
+import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
 /**
@@ -19,7 +19,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
   primaryColor: '#facc15',
   accentColor: '#f97316',
   headbandColor: '#94a3b8',
-  maxHp: DEFAULT_MAX_HP,
+  maxHp: 19600, // 灵活运球+铁山靠突进定位（20000 基准线略偏敏捷）
   moveSpeedX: 5.9,
   moveSpeedZ: 3.9,
   hurtbox: {
@@ -199,7 +199,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           width: 88,
           height: 76,
           zHalfWidth: 36,
-          damage: 840,
+          damage: 2050,
           hitstunFrames: 29,
           hitstopFrames: 6,
           knockbackX: 9.8,
@@ -238,7 +238,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           lifetimeFrames: 72,
           maxHits: 3,
           hitIntervalFrames: 8,
-          damage: 310,
+          damage: 780,
           hitstunFrames: 22,
           hitstopFrames: 3,
           knockbackX: 5.2,
@@ -273,7 +273,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           width: 240,
           height: 150,
           zHalfWidth: 96,
-          damage: 920,
+          damage: 1620,
           hitstunFrames: 30,
           hitstopFrames: 4,
           knockbackX: 2.2,
@@ -290,7 +290,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           width: 270,
           height: 165,
           zHalfWidth: 108,
-          damage: 1020,
+          damage: 1820,
           hitstunFrames: 32,
           hitstopFrames: 5,
           knockbackX: 2.8,
@@ -307,7 +307,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           width: 300,
           height: 175,
           zHalfWidth: 118,
-          damage: 1220,
+          damage: 2380,
           hitstunFrames: 36,
           hitstopFrames: 8,
           knockbackX: 13.8,

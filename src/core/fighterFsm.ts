@@ -407,7 +407,7 @@ function tryTriggerScroll(
         Math.abs(opponent.z - targetZ) <= toFp(42)
       ) {
         applyScrollHit(world, fighter, opponent, opponentConfig, {
-          damage: 680,
+          damage: 880,
           hitstunFrames: 32,
           hitstopFrames: 5,
           knockbackX: 3.4,
@@ -426,7 +426,7 @@ function tryTriggerScroll(
         Math.abs(opponent.z - targetZ) <= toFp(56)
       ) {
         applyScrollHit(world, fighter, opponent, opponentConfig, {
-          damage: 620,
+          damage: 800,
           hitstunFrames: 28,
           hitstopFrames: 5,
           knockbackX: 4.5,
@@ -452,7 +452,7 @@ function tryTriggerScroll(
         remainingFrames: Math.round(3.5 * FIXED_FPS),
         tickCooldownFrames: 0,
         tickIntervalFrames: 14,
-        damagePerTick: 135,
+        damagePerTick: 175,
         pullStrength: toFp(3.4),
       });
       break;
@@ -468,7 +468,7 @@ function tryTriggerScroll(
       ) {
         const pushDir: 1 | -1 = opponent.x >= fighter.x ? 1 : -1;
         applyScrollHit(world, fighter, opponent, opponentConfig, {
-          damage: 540,
+          damage: 700,
           hitstunFrames: 28,
           hitstopFrames: 5,
           knockbackX: 10.6,
@@ -490,7 +490,7 @@ function tryTriggerScroll(
       ) {
         const pushDir: 1 | -1 = opponent.x >= fighter.x ? 1 : -1;
         applyScrollHit(world, fighter, opponent, opponentConfig, {
-          damage: 240,
+          damage: 320,
           hitstunFrames: 20,
           hitstopFrames: 3,
           knockbackX: 8.8,

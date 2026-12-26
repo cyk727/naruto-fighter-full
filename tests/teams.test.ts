@@ -20,7 +20,7 @@ describe('Team rounds',()=>{
       }
       expect(d.world.roundNumber).toBe(2)
       expect(d.configs[0].id).toBe(red[1].id)
-      expect(d.world.fighters[1].hp).toBe(16000)
+      expect(d.world.fighters[1].hp).toBe(17030)
     }
     const d=drivers[0]
     expect(d.rollbackAndResimulate(2,99)).toBe(true)

@@ -94,9 +94,9 @@ describe('Goujun',()=>{
     last.x=b.x;last.z=b.z
     w.events=[]
     resolveCombatCollisions(w,cfg)
-    expect(w.events.find(e=>e.type==='HIT')).toMatchObject({chargeFacing:1,damage:640})
+    expect(w.events.find(e=>e.type==='HIT')).toMatchObject({chargeFacing:1,damage:1600})
     expect(w.hitstopFrames).toBe(6)
-    expect(b.hp).toBe(b.maxHp-640)
+    expect(b.hp).toBe(b.maxHp-1600)
   })
   it('can defeat an ally while its owner is invulnerable',()=>{
     const {a,b,w,cfg,run}=duel()

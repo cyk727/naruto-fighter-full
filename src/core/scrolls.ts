@@ -39,7 +39,7 @@ export const SCROLL_LIST: readonly ScrollDef[] = [
     tag: '远距先手',
     color: '#38bdf8',
     cooldownFrames: 12 * FIXED_FPS,
-    desc: '锁定前方敌人精准劈下追踪天雷，680 伤 + 超长硬直扫地，短手起手神技',
+    desc: '锁定前方敌人精准劈下追踪天雷，880 伤 + 超长硬直扫地，短手起手神技',
   },
   {
     id: 'FROST_SNOW',
@@ -48,7 +48,7 @@ export const SCROLL_LIST: readonly ScrollDef[] = [
     tag: '寒冰减速',
     color: '#67e8f9',
     cooldownFrames: 14 * FIXED_FPS,
-    desc: '前方召唤暴风雪爆发，620 伤浮空扫地并施加 4 秒强力冰冻减速',
+    desc: '前方召唤暴风雪爆发，800 伤浮空扫地并施加 4 秒强力冰冻减速',
   },
   {
     id: 'WIND_VORTEX',
@@ -66,7 +66,7 @@ export const SCROLL_LIST: readonly ScrollDef[] = [
     tag: '保命加速',
     color: '#a78bfa',
     cooldownFrames: 12 * FIXED_FPS,
-    desc: '周身 360° 气旋震飞贴脸敌人（540 伤）并赋予自身 3 秒疾风加速，脆皮保命神技',
+    desc: '周身 360° 气旋震飞贴脸敌人（700 伤）并赋予自身 3 秒疾风加速，脆皮保命神技',
   },
   {
     id: 'CHAKRA_SURGE',

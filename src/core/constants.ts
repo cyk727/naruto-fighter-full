@@ -35,8 +35,8 @@ export const AIR_COMBO_EXTRA_GRAVITY_FP = 12; // 浮空每多挨一下增加的�
 export const PROTECTION_FALL_GRAVITY_FP = 145; // 触发红保后的强制加速下坠
 export const GROUND_FRICTION_PCT = 84; // 地面滑行每帧保留速度百分比
 
-/** 火影手游核心战斗规则常量（耐打平衡版：单角色 16000 血量档位） */
-export const DEFAULT_MAX_HP = 16000;
+/** 火影手游核心战斗规则常量（20000 血量基准版：拉开技能与普攻收益差距） */
+export const DEFAULT_MAX_HP = 20000;
 export const MAX_CHAKRA = 4;
 export const ROUND_TIME_FRAMES = 60 * FIXED_FPS; // 每小局 60 秒决斗场倒计时
 export const ROUND_TRANSITION_FRAMES = 90; // 3v3 换人过渡演出 1.5 秒（90 帧）
@@ -52,8 +52,8 @@ export const KNOCKDOWN_BASE_FRAMES = 32;
 export const WAKEUP_FRAMES = 18;
 export const WAKEUP_INVULN_FRAMES = 28;
 
-/** 黄/红保（防无限连保护）阈值：适配 16000 血量，单套连击约 28% 血量触发红保 */
-export const PROTECTION_DAMAGE_THRESHOLD = 4600; // 单套连击累计掉血 4600 触发红保
+/** 黄/红保（防无限连保护）阈值：适配 20000 基准血量，单套连击约 29% 血量触发红保 */
+export const PROTECTION_DAMAGE_THRESHOLD = 5800; // 单套连击累计掉血 5800 触发红保
 export const PROTECTION_HIT_THRESHOLD = 12; // 单套连击达到 12 Hit 触发红保
 export const PROTECTION_INVULN_FRAMES = 55; // 保护落地无敌帧
 

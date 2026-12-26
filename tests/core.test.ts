@@ -104,7 +104,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     world.fighters[0].x = toFp(500);
     world.fighters[1].x = toFp(540);
     world.fighters[1].comboCount = 6;
-    world.fighters[1].comboDamage = 4400;
+    world.fighters[1].comboDamage = 5600;
     world.fighters[1].state = 'HITSTUN';
     world.fighters[1].hitstunFrames = 30;
 
@@ -812,13 +812,46 @@ describe('10 角色实战平衡调优与速查卡完整性', () => {
   });
 });
 
-describe('耐打血量档位与火影决斗场 3v3 车轮生存战', () => {
-  it('全部正式角色均处于 15500~16800 耐打血量档位', () => {
+describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 车轮生存战', () => {
+  it('全部正式角色均处于 19200~21000（基准 20000）特色血量档位', () => {
     const fighters = listNinjas().filter((c) => c.id !== 'prototype');
     expect(fighters.length).toBe(11);
     for (const cfg of fighters) {
-      expect(cfg.maxHp).toBeGreaterThanOrEqual(15500);
-      expect(cfg.maxHp).toBeLessThanOrEqual(16800);
+      expect(cfg.maxHp).toBeGreaterThanOrEqual(19200);
+      expect(cfg.maxHp).toBeLessThanOrEqual(21000);
+    }
+  });
+
+  it('全 11 位正式角色大招实战总伤害均不低于 20000 基准血量的 22%（≥4400）且保持平衡不秒杀', () => {
+    const target = GOUDIE_PUPPY_CONFIG; // 20000 基准木桩
+    const minUltDamage = Math.round(target.maxHp * 0.22); // 4400
+    const setups: Array<[NinjaConfig, number, number]> = [
+      [SHIQI_YOUNG_CONFIG, 150, 90],
+      [GOUDIE_PUPPY_CONFIG, 65, 60],
+      [WAIGUA_PUPPY_CONFIG, 115, 70],
+      [WANZI_PUPPY_CONFIG, 100, 75],
+      [HAHA_PUPPY_CONFIG, 160, 75],
+      [GOUYE_PUPPY_CONFIG, 115, 70],
+      [GOUJUN_BEAR_CONFIG, 140, 120],
+      [NAIWA_FROG_CONFIG, 75, 80],
+      [XIAOHEIZI_KUN_CONFIG, 100, 80],
+      [BOHE_CAT_CONFIG, 160, 90],
+      [SIKONG_THUNDER_CONFIG, 100, 80],
+    ];
+    expect(setups.length).toBe(11);
+    for (const [cfg, dist, frames] of setups) {
+      const pair: [NinjaConfig, NinjaConfig] = [cfg, target];
+      const w = createInitialWorld(cfg, target);
+      w.fighters[0].x = toFp(420);
+      w.fighters[1].x = toFp(420 + dist);
+      w.fighters[0].chakra = 4;
+      stepWorld(w, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, pair);
+      for (let i = 0; i < frames; i++) {
+        stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      }
+      const dealt = target.maxHp - w.fighters[1].hp;
+      expect(dealt, `${cfg.name} 大招实际伤害=${dealt}`).toBeGreaterThanOrEqual(minUltDamage);
+      expect(dealt, `${cfg.name} 大招实际伤害=${dealt}`).toBeLessThanOrEqual(6600);
     }
   });
 
@@ -903,7 +936,7 @@ describe('小黑子（练习两年半）专属战斗机制', () => {
     }
 
     expect(world.fighters[0].chakra).toBe(1);
-    expect(world.fighters[1].hp).toBe(SHIQI_YOUNG_CONFIG.maxHp - 840);
+    expect(world.fighters[1].hp).toBe(SHIQI_YOUNG_CONFIG.maxHp - 2050);
     expect(world.fighters[1].x).toBeGreaterThan(toFp(620));
   });
 

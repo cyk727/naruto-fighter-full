@@ -1,18 +1,18 @@
-import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
+import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig, ProjectileSpawnDef } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
 
 function createDogArmyWave(): ProjectileSpawnDef[] {
   // 8 只「狗家军」小狗分 3 波铺满整个 2.5D Z 轴纵深向前冲锋！
   const specs: Array<{ frame: number; offsetX: number; offsetZ: number; speedX: number; dmg: number }> = [
-    { frame: 10, offsetX: -120, offsetZ: -78, speedX: 11.2, dmg: 420 },
-    { frame: 12, offsetX: -140, offsetZ: -26, speedX: 11.8, dmg: 440 },
-    { frame: 14, offsetX: -120, offsetZ: 26, speedX: 11.5, dmg: 440 },
-    { frame: 16, offsetX: -140, offsetZ: 78, speedX: 11.2, dmg: 420 },
-    { frame: 20, offsetX: -150, offsetZ: -52, speedX: 12.2, dmg: 460 },
-    { frame: 22, offsetX: -160, offsetZ: 0, speedX: 12.6, dmg: 520 },
-    { frame: 24, offsetX: -150, offsetZ: 52, speedX: 12.2, dmg: 460 },
-    { frame: 28, offsetX: -170, offsetZ: 12, speedX: 13.0, dmg: 640 },
+    { frame: 10, offsetX: -120, offsetZ: -78, speedX: 11.2, dmg: 1120 },
+    { frame: 12, offsetX: -140, offsetZ: -26, speedX: 11.8, dmg: 1180 },
+    { frame: 14, offsetX: -120, offsetZ: 26, speedX: 11.5, dmg: 1180 },
+    { frame: 16, offsetX: -140, offsetZ: 78, speedX: 11.2, dmg: 1120 },
+    { frame: 20, offsetX: -150, offsetZ: -52, speedX: 12.2, dmg: 1220 },
+    { frame: 22, offsetX: -160, offsetZ: 0, speedX: 12.6, dmg: 1360 },
+    { frame: 24, offsetX: -150, offsetZ: 52, speedX: 12.2, dmg: 1220 },
+    { frame: 28, offsetX: -170, offsetZ: 12, speedX: 13.0, dmg: 1600 },
   ];
 
   return specs.map((s) => ({
@@ -26,7 +26,7 @@ function createDogArmyWave(): ProjectileSpawnDef[] {
     height: 48,
     zHalfWidth: 32,
     lifetimeFrames: 72,
-    maxHits: 2,
+    maxHits: 1,
     hitIntervalFrames: 7,
     damage: s.dmg,
     hitstunFrames: 26,
@@ -57,7 +57,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
   primaryColor: '#2563eb',
   accentColor: '#f97316',
   headbandColor: '#1d4ed8',
-  maxHp: DEFAULT_MAX_HP,
+  maxHp: 20800, // 厚实熊帽防反前排定位（全游最高血量档位）
   moveSpeedX: 5.7,
   moveSpeedZ: 3.8,
   hurtbox: {
@@ -155,7 +155,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           width: 180,
           height: 88,
           zHalfWidth: 46,
-          damage: 240,
+          damage: 620,
           hitstunFrames: 24,
           hitstopFrames: 2,
           knockbackX: 0,
@@ -173,7 +173,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           width: 150,
           height: 86,
           zHalfWidth: 44,
-          damage: 320,
+          damage: 760,
           hitstunFrames: 24,
           hitstopFrames: 3,
           knockbackX: 0,
@@ -191,7 +191,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           width: 100,
           height: 84,
           zHalfWidth: 40,
-          damage: 620,
+          damage: 1280,
           hitstunFrames: 28,
           hitstopFrames: 6,
           knockbackX: 6.4,
@@ -238,11 +238,11 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           kind: 'DOG_ARMY_ALLY',
           offsetX: 48,
           offsetZ: -38,
-          hp: 720,
+          hp: 950,
           lifetimeFrames: 9 * FIXED_FPS,
           moveSpeedX: 4.4,
           moveSpeedZ: 3.0,
-          damage: 205,
+          damage: 340,
           flankOffsetZ: -20,
         },
         {
@@ -250,11 +250,11 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           kind: 'DOG_ARMY_ALLY',
           offsetX: 64,
           offsetZ: 0,
-          hp: 720,
+          hp: 950,
           lifetimeFrames: 9 * FIXED_FPS,
           moveSpeedX: 4.6,
           moveSpeedZ: 3.1,
-          damage: 215,
+          damage: 360,
           flankOffsetZ: 0,
         },
         {
@@ -262,11 +262,11 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           kind: 'DOG_ARMY_ALLY',
           offsetX: 48,
           offsetZ: 38,
-          hp: 720,
+          hp: 950,
           lifetimeFrames: 9 * FIXED_FPS,
           moveSpeedX: 4.2,
           moveSpeedZ: 2.9,
-          damage: 205,
+          damage: 340,
           flankOffsetZ: 20,
         },
       ],

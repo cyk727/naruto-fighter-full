@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
+import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
 /**
@@ -20,7 +20,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
   primaryColor: '#38bdf8',
   accentColor: '#60a5fa',
   headbandColor: '#f59e0b',
-  maxHp: DEFAULT_MAX_HP,
+  maxHp: 20200, // 雷霆战神硬汉定位（略高于 20000 基准线）
   moveSpeedX: 5.7,
   moveSpeedZ: 3.8,
   hurtbox: {
@@ -234,7 +234,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           width: 96,
           height: 82,
           zHalfWidth: 36,
-          damage: 760,
+          damage: 1780,
           hitstunFrames: 26,
           hitstopFrames: 6,
           knockbackX: 5.4,
@@ -274,7 +274,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           lifetimeFrames: 56,
           maxHits: 2,
           hitIntervalFrames: 7,
-          damage: 440,
+          damage: 980,
           hitstunFrames: 26,
           hitstopFrames: 4,
           knockbackX: 9.8,
@@ -306,11 +306,11 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           startFrame: 12,
           endFrame: 22,
           offsetX: 50,
-          offsetY: 0,
+          offsetY: -110,
           width: 240,
-          height: 175,
+          height: 285,
           zHalfWidth: 96,
-          damage: 820,
+          damage: 1120,
           hitstunFrames: 30,
           hitstopFrames: 4,
           knockbackX: 2.0,
@@ -323,11 +323,11 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           startFrame: 24,
           endFrame: 34,
           offsetX: 60,
-          offsetY: 0,
+          offsetY: -110,
           width: 270,
-          height: 185,
+          height: 295,
           zHalfWidth: 108,
-          damage: 900,
+          damage: 1240,
           hitstunFrames: 32,
           hitstopFrames: 4,
           knockbackX: 2.4,
@@ -344,7 +344,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           width: 310,
           height: 195,
           zHalfWidth: 120,
-          damage: 1180,
+          damage: 1580,
           hitstunFrames: 36,
           hitstopFrames: 8,
           knockbackX: 13.5,

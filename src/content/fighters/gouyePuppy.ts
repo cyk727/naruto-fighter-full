@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
+import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
 import { HAHA_PUPPY_CONFIG } from './hahaPuppy';
@@ -21,7 +21,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
   primaryColor: '#6d6285',
   accentColor: '#38bdf8',
   headbandColor: '#e2e8f0',
-  maxHp: DEFAULT_MAX_HP,
+  maxHp: 20200, // 霸体滚球+裂地压场重战士，略高于 20000 基准线
   moveSpeedX: 5.9,
   moveSpeedZ: 3.9,
   hurtbox: {
@@ -138,7 +138,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           width: 72,
           height: 60,
           zHalfWidth: 34,
-          damage: 340,
+          damage: 680,
           hitstunFrames: 20,
           hitstopFrames: 2,
           knockbackX: 4.2,
@@ -155,7 +155,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           width: 72,
           height: 60,
           zHalfWidth: 34,
-          damage: 360,
+          damage: 740,
           hitstunFrames: 20,
           hitstopFrames: 2,
           knockbackX: 4.5,
@@ -172,7 +172,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           width: 72,
           height: 60,
           zHalfWidth: 34,
-          damage: 380,
+          damage: 800,
           hitstunFrames: 22,
           hitstopFrames: 3,
           knockbackX: 5.0,
@@ -189,7 +189,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           width: 78,
           height: 64,
           zHalfWidth: 36,
-          damage: 460,
+          damage: 980,
           hitstunFrames: 26,
           hitstopFrames: 5,
           knockbackX: 7.5,
@@ -221,7 +221,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
         zHalfWidth: 36,
         lifetimeFrames: 7 * FIXED_FPS,
         tickIntervalFrames: 15,
-        damagePerTick: 145,
+        damagePerTick: 210,
       },
       motions: [{ frame: 10, vx: 5.0 }],
       hitboxes: [
@@ -234,7 +234,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           width: 170,
           height: 150,
           zHalfWidth: 84,
-          damage: 1150,
+          damage: 1950,
           hitstunFrames: 34,
           hitstopFrames: 6,
           knockbackX: 3.0,
@@ -251,7 +251,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           width: 210,
           height: 175,
           zHalfWidth: 96,
-          damage: 1950,
+          damage: 3050,
           hitstunFrames: 40,
           hitstopFrames: 10,
           knockbackX: 10.5,
