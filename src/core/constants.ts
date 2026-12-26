@@ -1,0 +1,56 @@
+/**
+ * 确定性 2.5D 格斗内核全局常量
+ * 所有坐标与速度均采用 1/100 像素的整数定点数，保证跨浏览器/跨平台零浮点漂移。
+ */
+
+export const FIXED_FPS = 60;
+export const FIXED_DT_MS = 1000 / FIXED_FPS;
+
+/** 定点数倍率：1 逻辑像素 = 100 定点单位 */
+export const FP = 100;
+
+export function toFp(px: number): number {
+  return Math.round(px * FP);
+}
+
+export function fromFp(fpVal: number): number {
+  return fpVal / FP;
+}
+
+/** 决斗场 2.5D 逻辑空间尺寸（像素） */
+export const ARENA_WIDTH_PX = 1400;
+export const ARENA_MIN_X_PX = 70;
+export const ARENA_MAX_X_PX = 1330;
+export const ARENA_MIN_Z_PX = 0;
+export const ARENA_MAX_Z_PX = 250;
+
+export const ARENA_MIN_X = toFp(ARENA_MIN_X_PX);
+export const ARENA_MAX_X = toFp(ARENA_MAX_X_PX);
+export const ARENA_MIN_Z = toFp(ARENA_MIN_Z_PX);
+export const ARENA_MAX_Z = toFp(ARENA_MAX_Z_PX);
+
+/** 2.5D 物理参数（定点单位 / 帧） */
+export const GRAVITY_FP = 76; // 0.76 px/frame^2
+export const AIR_COMBO_EXTRA_GRAVITY_FP = 12; // 浮空每多挨一下增加的下坠重力
+export const PROTECTION_FALL_GRAVITY_FP = 145; // 触发红保后的强制加速下坠
+export const GROUND_FRICTION_PCT = 84; // 地面滑行每帧保留速度百分比
+
+/** 火影手游核心战斗规则常量 */
+export const DEFAULT_MAX_HP = 10000;
+export const MAX_CHAKRA = 4;
+export const ROUND_TIME_FRAMES = 60 * FIXED_FPS; // 60 秒决斗场倒计时
+
+export const SUB_COOLDOWN_FRAMES = 15 * FIXED_FPS; // 替身术 15 秒 CD (900 帧)
+export const SUB_STATE_FRAMES = 6; // 替身硬直极短，便于反手起手
+export const SUB_INVULN_FRAMES = 38; // 替身后无敌帧
+export const SUB_TELEPORT_OFFSET_PX = 105; // 替身瞬移到对手身后的距离
+export const SUB_LOG_LIFETIME_FRAMES = 54; // 替身木桩留场帧数
+
+export const KNOCKDOWN_BASE_FRAMES = 32;
+export const WAKEUP_FRAMES = 18;
+export const WAKEUP_INVULN_FRAMES = 28;
+
+/** 黄/红保（防无限连保护）阈值 */
+export const PROTECTION_DAMAGE_THRESHOLD = 3500; // 单套连击累计掉血 35% 触发红保
+export const PROTECTION_HIT_THRESHOLD = 12; // 单套连击达到 12 Hit 触发红保
+export const PROTECTION_INVULN_FRAMES = 55; // 保护落地无敌帧
