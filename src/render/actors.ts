@@ -82,7 +82,7 @@ export function prepareActors(kinds:string[]){
   for(const key of wanted)load(key)
 }
 
-const origins=new WeakMap<FighterEntity,{frame:number,x:number,y:number,face:number}>()
+const origins=new WeakMap<FighterEntity,{frame:number,x:number,y:number,tilt:number,height:number,face:number}>()
 
 // Frame numbers follow the painted sheet, left to right in each row.
 // The active pose is anchored to the first hit or projectile release.
@@ -114,17 +114,20 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   const end=Math.max(start+1,m?.hitboxes.at(-1)?.endFrame??start+6)
   const active=t>=start, recovering=t>end, idle=boy&&f?.weaponDropped?12:4
   const step=Math.floor(t/3)%4
-  let id=idle, x=0, lift=0
+  let id=idle, x=0, lift=0, tilt=0, stretch=1
   if(state==='KO'||state==='KNOCKDOWN')id=14
-  else if(state==='WAKEUP')id=t<4?14:boy?24:21
+  else if(state==='WAKEUP'){id=t<4?14:boy?24:21;stretch=.94+.06*Math.min(1,t/10)}
   else if(state==='HITSTUN'||state==='AIRBORNE'){
     id=13
-    x=-6*Math.exp(-t/5)
+    x=-7*Math.exp(-t/5)
+    tilt=-12*Math.exp(-t/6)
+    stretch=1+.05*Math.exp(-t/4)
   }else if(state==='MOVE'||style==='DASH'){
     id=boy?step:[32,0,33,3,34,1,35,2][Math.floor(t/2)%8]
     // Match the vertical bounce to the actual stride, keeping contact poses grounded.
     lift=boy ? 3-3*Math.cos((t-3)*Math.PI/6) : 4+4*Math.sin(t*Math.PI/8)
-    if(style==='DASH')id=!active?25:recovering?27:[42,26,43,3][step]
+    tilt=boy ? 4.5 : 3*Math.sin(t*Math.PI/8)
+    if(style==='DASH'){id=!active?25:recovering?27:[42,26,43,3][step];tilt=9;stretch=.95}
     else if(boy&&f?.weaponDropped)id=[42,26,43,27][step]
   }else if(m){
     // 0..15 original sheet, 16..31 handoff and recovery poses.
@@ -168,8 +171,13 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
       default:id=sequence([17,44,28,45,29],[30,46,31,47,11],[31,46,29,21,16])
     }
     const ease=(u:number)=>u*u*(3-2*u)
-    x=!active?-3*Math.sin(a*Math.PI)+9*ease((a-.38)/.62):!recovering?9+3*Math.sin(Math.PI*b):9*(1-ease(c))
-  }else if(!boy&&(time+37*(f?.slot??0))%153<6)id=12
+    x=!active?-4*Math.sin(a*Math.PI)+9*ease((a-.35)/.65):!recovering?10+4*Math.sin(Math.PI*b):10*(1-ease(c))
+    tilt=!active?-6*Math.sin(a*Math.PI):!recovering?7*Math.sin(Math.PI*Math.min(1,b+.25)):4*(1-ease(c))
+    stretch=!active?1-.065*Math.sin(a*Math.PI):!recovering?1+.045*Math.sin(Math.PI*b):1-.02*Math.sin(Math.PI*c)
+  }else{
+    stretch=1+.016*Math.sin(time*.095)
+    if(!boy&&(time+37*(f?.slot??0))%153<6)id=12
+  }
   const isFlow=id>=32
   const extra=id>=16
   const prefix=isFlow?'flow':extra?'plus':''
@@ -191,14 +199,16 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   if(style==='DIZZY_ARMOR')x=5*Math.sin(t*.47)
   if(f){
     const prev=origins.get(f)
-    // Settle the painted offset across cancel cuts. Root position and hitboxes stay exact.
-    if(prev && prev.face===f.facing && time>=prev.frame && time-prev.frame<4 &&
+    // Settle x / lift / tilt / squash-stretch across cancel cuts for buttery combo chaining.
+    if(prev && prev.face===f.facing && time>=prev.frame && time-prev.frame<5 &&
         state==='ATTACK' && !rolling){
-      const weight=1-Math.pow(.44,time-prev.frame)
+      const weight=1-Math.pow(.42,time-prev.frame)
       x=prev.x+(x-prev.x)*weight
       lift=prev.y+(lift-prev.y)*weight
+      tilt=prev.tilt+(tilt-prev.tilt)*weight
+      stretch=prev.height+(stretch-prev.height)*weight
     }
-    origins.set(f,{frame:time,x,y:lift,face:f.facing})
+    origins.set(f,{frame:time,x,y:lift,tilt,height:stretch,face:f.facing})
   }
   const left=x-width*(boy&&!extra&&id===4?.43:.5)
   const top=-height+pad*scale-lift
@@ -210,12 +220,24 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   }
   ctx.imageSmoothingEnabled=true
   ctx.imageSmoothingQuality=mobile?'low':'high'
-  const paint=(dx:number)=>ctx.drawImage(sheet,(sx-pad)*ratio,(sy-pad)*ratio,(w+pad*2)*ratio,(h+pad*2)*ratio,left+dx,top,width,height)
-  if(style==='DASH'||(m&&active&&!recovering&&(extra?[3,5,7]:[6,7]).includes(id))){
+  const paint=(dx:number)=>{
     ctx.save()
-    ctx.globalAlpha*=.12
-    paint(-37)
-    ctx.globalAlpha*=1.8
+    if(!rolling){
+      ctx.translate(dx,0)
+      ctx.scale(1/Math.sqrt(stretch),stretch)
+      ctx.translate(0,-height/2)
+      ctx.rotate(tilt*Math.PI/180)
+      ctx.translate(0,height/2)
+    }
+    ctx.drawImage(sheet,(sx-pad)*ratio,(sy-pad)*ratio,(w+pad*2)*ratio,(h+pad*2)*ratio,rolling?left+dx:left,top,width,height)
+    ctx.restore()
+  }
+  const fastMove=style==='DASH'||style==='DAGGER_EMPOWERED'||m?.id==='A4'||m?.id==='A5'||m?.id==='SKILL1'||m?.id==='ULTIMATE'
+  if(fastMove||(m&&active&&!recovering&&(extra?[3,5,7]:[6,7]).includes(id))){
+    ctx.save()
+    ctx.globalAlpha*=.13
+    paint(-38)
+    ctx.globalAlpha*=1.85
     paint(-18)
     ctx.restore()
   }

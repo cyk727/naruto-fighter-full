@@ -2,22 +2,30 @@ import {fromFp} from '../core/constants'
 import type {WorldState,MoveDef} from '../core/types'
 
 type Brush=CanvasRenderingContext2D
-type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean,accent:boolean}
+type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean,accent:boolean,guard?:boolean}
 let impacts:Impact[]=[]
 export function advanceFeedback(world:WorldState){
   if(world.frame<=1)impacts=[]
-  impacts=impacts.filter(i=>++i.age<15)
+  impacts=impacts.filter(i=>++i.age<16)
   for(const ev of world.events){
+    if(ev.type==='GUARD_SUCCESS'){
+      impacts.push({
+        x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),
+        dir:world.fighters[ev.slot].facing,age:0,power:1.55,
+        charge:false,accent:false,guard:true,color:'#7dd3fc'
+      })
+      continue
+    }
     if(ev.type!=='HIT')continue
     const owner=world.fighters[ev.attackerSlot]
-    const finisher=owner.currentMove==='A5'||owner.currentMove==='A_EMPOWERED'||ev.isAir
+    const finisher=owner.currentMove==='A4'||owner.currentMove==='A5'||owner.currentMove==='A_EMPOWERED'||ev.isAir
     const charge=ev.chargeFacing!==undefined
     const mint=owner.ninjaId==='bohe_cat'
     const kun=owner.ninjaId==='xiaoheizi_kun'
     const thunder=owner.ninjaId==='sikong_thunder'
-    const accent=(mint||kun||thunder)&&!ev.blockedByArmor
+    const accent=(mint||kun||thunder||finisher)&&!ev.blockedByArmor
     const heavy=ev.heavyContact
-    const power=heavy?2.18:ev.blockedByArmor?.7:charge?2.12:ev.isUltimate?1.9:finisher?1.48:1.05
+    const power=heavy?2.35:ev.blockedByArmor?.82:charge?2.18:ev.isUltimate?2.05:finisher?1.6:1.18
     impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.chargeFacing??owner.facing,age:0,power,charge,accent,
       color:ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
   }
@@ -25,7 +33,7 @@ export function advanceFeedback(world:WorldState){
 export function zoomImpact(ctx:Brush,cam:number){
   const i=impacts.at(-1)
   if(!i)return
-  const scale=1+.032*i.power*(1-i.age/15)**3
+  const scale=1+.042*i.power*(1-i.age/16)**3
   const x=Math.max(0,Math.min(960,i.x-cam))
   ctx.translate(x*(1-scale),i.y*(1-scale))
   ctx.scale(scale,scale)
@@ -36,16 +44,32 @@ function shard(ctx:Brush,x:number,y:number,len:number,width:number){
 }
 export function paintImpact(ctx:Brush,cam:number){
   for(const i of impacts){
-    const t=i.age/15, size=i.power
+    const t=i.age/16, size=i.power
     ctx.save()
     ctx.translate(i.x-cam,i.y);ctx.scale(size*i.dir,size)
     ctx.globalCompositeOperation='lighter'
-    ctx.globalAlpha=.75*(1-t)**2
-    const flash=ctx.createRadialGradient(0,0,1,0,0,51)
-    flash.addColorStop(0,'#fffbed');flash.addColorStop(.32,i.color+'99');flash.addColorStop(1,i.color+'00')
-    ctx.fillStyle=flash;ctx.fillRect(-52,-52,104,104)
-    ctx.lineWidth=2*(1-t);ctx.strokeStyle=i.color
-    ctx.beginPath();ctx.arc(0,0,10+61*Math.sqrt(t),0,Math.PI*2);ctx.stroke()
+    ctx.globalAlpha=.86*(1-t)**1.8
+    const flash=ctx.createRadialGradient(0,0,1,0,0,58)
+    flash.addColorStop(0,'#ffffff');flash.addColorStop(.28,i.color+'cc');flash.addColorStop(1,i.color+'00')
+    ctx.fillStyle=flash;ctx.fillRect(-58,-58,116,116)
+    // 双层扩散冲击波（主震环 + 滞后内环，强化打击爆发层次）
+    ctx.lineWidth=2.6*(1-t);ctx.strokeStyle=i.color
+    ctx.beginPath();ctx.arc(0,0,10+68*Math.sqrt(t),0,Math.PI*2);ctx.stroke()
+    if(t>0.12){
+      ctx.lineWidth=1.8*(1-t);ctx.strokeStyle='#fffbe8'
+      ctx.beginPath();ctx.arc(0,0,6+44*Math.sqrt(t-0.12),0,Math.PI*2);ctx.stroke()
+    }
+    // 十字斩光星芒（强化瞬间命中高亮！）
+    if(t<0.45){
+      const flare=(1-t/0.45)
+      ctx.fillStyle='#ffffff'
+      shard(ctx,-44*flare,0,88*flare,3.2*flare)
+      ctx.save();ctx.rotate(Math.PI/2);shard(ctx,-28*flare,0,56*flare,2.4*flare);ctx.restore()
+    }
+    if(i.guard){
+      ctx.strokeStyle='#fef08a';ctx.lineWidth=3.2*(1-t)
+      ctx.beginPath();ctx.ellipse(8*t,0,14+24*t,26+32*Math.sqrt(t),0,0,Math.PI*2);ctx.stroke()
+    }
     if(i.accent){
       ctx.save()
       ctx.globalAlpha=(1-t)**2

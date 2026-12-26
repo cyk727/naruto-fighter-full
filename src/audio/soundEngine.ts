@@ -315,33 +315,47 @@ export class SoundEngine {
     const ctx = this.getContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    if (now - this.lastHitSoundTime < 0.035) return;
+    if (now - this.lastHitSoundTime < 0.032) return;
     this.lastHitSoundTime = now;
 
-    // 低频拳脚冲击
+    // 1. 低频拳脚冲击主体
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = armored ? 'square' : 'triangle';
-    const baseFreq = heavy ? 151 : charge ? 128 : isUltimate ? 190 : isAir ? 240 : 165;
+    const baseFreq = heavy ? 156 : charge ? 132 : isUltimate ? 196 : isAir ? 245 : 172;
     osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(heavy ? 36 : charge ? 34 : 42, now + (heavy || isUltimate ? 0.18 : 0.09));
-    gain.gain.setValueAtTime(heavy ? 0.31 : isUltimate ? 0.24 : 0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy || isUltimate ? 0.2 : 0.1));
+    osc.frequency.exponentialRampToValueAtTime(heavy ? 34 : charge ? 32 : 40, now + (heavy || isUltimate ? 0.19 : 0.095));
+    gain.gain.setValueAtTime(heavy ? 0.34 : isUltimate ? 0.27 : 0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy || isUltimate ? 0.21 : 0.105));
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.22);
 
-    // 清脆打击噪声爆裂
+    // 2. 重拳/浮空/奥义/连段次低频胸口闷响（Sub-Bass Body Thump）
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(heavy || isUltimate ? 96 : 82, now);
+    sub.frequency.exponentialRampToValueAtTime(32, now + (heavy || isUltimate ? 0.16 : 0.075));
+    subGain.gain.setValueAtTime(heavy ? 0.32 : isUltimate ? 0.26 : isAir ? 0.16 : 0.12, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy || isUltimate ? 0.18 : 0.085));
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.19);
+
+    // 3. 清脆肉感皮鞭打击爆裂瞬态（Crispy Snap Crack）
     const noise = ctx.createBufferSource();
     noise.buffer = this.getNoiseBuffer(ctx);
     const filter = ctx.createBiquadFilter();
     filter.type = armored ? 'highpass' : 'bandpass';
-    filter.frequency.setValueAtTime(heavy ? 2200 : armored ? 1800 : 1200, now);
-    if (heavy) filter.frequency.exponentialRampToValueAtTime(480, now + .095);
+    filter.frequency.setValueAtTime(heavy ? 2750 : armored ? 1950 : isAir ? 2100 : 1550, now);
+    filter.Q.setValueAtTime(heavy ? 1.15 : 1.4, now);
+    filter.frequency.exponentialRampToValueAtTime(heavy ? 520 : 620, now + (heavy ? 0.1 : 0.055));
     const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(heavy ? 0.21 : isUltimate ? 0.18 : 0.11, now);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + (isUltimate ? 0.14 : 0.06));
+    nGain.gain.setValueAtTime(heavy ? 0.26 : isUltimate ? 0.21 : 0.14, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy || isUltimate ? 0.14 : 0.065));
     noise.connect(filter);
     filter.connect(nGain);
     nGain.connect(ctx.destination);

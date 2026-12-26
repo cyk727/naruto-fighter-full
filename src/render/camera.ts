@@ -7,22 +7,33 @@ export class Camera25D {
   public shakeY = 0;
   private shakeFrames = 0;
   private shakeIntensity = 0;
+  private kickX = 0;
   public ultimateFlashFrames = 0;
   public ultimateBannerText = '';
   public ultimateCasterSlot: 0 | 1 = 0;
 
   public update(world: WorldState, viewportWidth: number, events: GameEvent[]): void {
-    if(world.frame<=1)this.ultimateFlashFrames=0;
+    if(world.frame<=1){this.ultimateFlashFrames=0;this.kickX=0;}
     for (const ev of events) {
       if (ev.type === 'HIT') {
-        this.triggerShake(ev.isUltimate ? 16 : 6, ev.isUltimate ? 11 : 4.5);
+        const heavy = Boolean(ev.heavyContact || ev.isUltimate);
+        const dir = ev.chargeFacing ?? world.fighters[ev.attackerSlot]?.facing ?? 1;
+        this.triggerShake(
+          ev.isUltimate ? 18 : ev.heavyContact ? 11 : ev.isAir ? 8 : 6,
+          ev.isUltimate ? 13 : ev.heavyContact ? 9.5 : ev.isAir ? 6.5 : 4.8
+        );
+        this.kickX = Math.max(-14, Math.min(14, this.kickX + dir * (heavy ? 8.5 : 4.2)));
+      } else if (ev.type === 'GUARD_SUCCESS') {
+        this.triggerShake(7, 5.5);
+      } else if (ev.type === 'SCROLL_CAST') {
+        this.triggerShake(8, 5.5);
       } else if (ev.type === 'ULTIMATE_CAST') {
         this.ultimateFlashFrames = 45;
         this.ultimateBannerText = ev.moveName;
         this.ultimateCasterSlot = ev.slot;
-        this.triggerShake(6, 4);
+        this.triggerShake(8, 5.5);
       } else if (ev.type === 'KO') {
-        this.triggerShake(22, 12);
+        this.triggerShake(26, 15);
       }
     }
 
@@ -34,14 +45,17 @@ export class Camera25D {
     );
     this.x += (targetX - this.x) * 0.14;
 
+    this.kickX *= 0.72;
+    if (Math.abs(this.kickX) < 0.2) this.kickX = 0;
+
     if (this.shakeFrames > 0) {
       this.shakeFrames -= 1;
       const decay = this.shakeFrames / 16;
-      this.shakeX = (Math.random() * 2 - 1) * this.shakeIntensity * Math.min(1, decay + 0.25);
+      this.shakeX = this.kickX + (Math.random() * 2 - 1) * this.shakeIntensity * Math.min(1, decay + 0.25);
       this.shakeY = (Math.random() * 2 - 1) * this.shakeIntensity * Math.min(1, decay + 0.25);
     } else {
       this.shakeIntensity = 0;
-      this.shakeX = 0;
+      this.shakeX = this.kickX;
       this.shakeY = 0;
     }
 

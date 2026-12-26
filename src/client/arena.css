@@ -208,7 +208,7 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 #two .art.bohe_cat{transform:scaleX(-1)}
 
 .art.sikong_thunder{background-image:url('/assets/SIKONG_THUNDER.png');background-size:450% auto;background-position:2% 35%}
-.face.sikong_thunder{background-image:url('/assets/fighters/sikong_thunder.png');background-size:cover;background-position:center 22%}
+.face.sikong_thunder{background-image:url('/assets/fighters/sikong_thunder.png');background-size:126% auto;background-position:center 26%}
 #one .art.sikong_thunder{transform:none}
 #two .art.sikong_thunder{transform:scaleX(-1)}
 

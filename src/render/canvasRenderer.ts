@@ -190,13 +190,34 @@ export class CanvasRenderer {
 
     const armored = hasSuperArmor(f, cfg);
 
-    ctx.translate(sx, sy);
+    // 命中顿帧靶体高频震颤（格斗游戏核心打击感：命中瞬间受击者定帧抖动 ±5.5px！）
+    const hitFreezeJitter =
+      (f.state === 'HITSTUN' || f.state === 'AIRBORNE') && f.stateFrame <= 4
+        ? ((worldFrame % 2 === 0 ? 1 : -1) * (f.stateFrame <= 1 ? 6 : 3.5))
+        : 0;
+
+    ctx.translate(sx + hitFreezeJitter, sy);
 
     if (f.state === 'HITSTUN') {
-      ctx.translate(-f.facing * 6, 0);
+      ctx.translate(-f.facing * 7, 0);
     }
 
     ctx.scale(f.facing, 1);
+
+    // 受击前 3 帧高光受击冲击闪光
+    if ((f.state === 'HITSTUN' || f.state === 'AIRBORNE') && f.stateFrame <= 2) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const hitGlow = ctx.createRadialGradient(0, -52, 4, 0, -52, 56);
+      hitGlow.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+      hitGlow.addColorStop(0.55, 'rgba(251, 146, 60, 0.34)');
+      hitGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = hitGlow;
+      ctx.beginPath();
+      ctx.arc(0, -52, 56, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     if (armored || f.berserkFrames || f.protectionActive || f.empoweredBasicFrames) {
       ctx.save();

@@ -347,38 +347,75 @@ export class VfxSystem {
       ctx.save();
       ctx.globalAlpha = alpha;
       if (b.scrollId === 'LIGHTNING_STRIKE') {
-        // 雷电击：从天劈下的耀眼蓝白雷柱
+        // 雷电击：双叉青白主雷柱 + 地面雷电焦环冲击波
+        ctx.globalCompositeOperation = 'lighter';
         ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 10 * alpha + 2;
+        ctx.lineWidth = 11 * alpha + 2;
         ctx.beginPath();
-        ctx.moveTo(sx - 8, sy - 270);
-        ctx.lineTo(sx + 10, sy - 180);
-        ctx.lineTo(sx - 9, sy - 95);
+        ctx.moveTo(sx - 10, sy - 280);
+        ctx.lineTo(sx + 12, sy - 190);
+        ctx.lineTo(sx - 11, sy - 100);
         ctx.lineTo(sx, sy);
         ctx.stroke();
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3.5 * alpha + 1;
+        ctx.lineWidth = 4 * alpha + 1;
+        ctx.stroke();
+        // 分叉支雷
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 2.5 * alpha;
+        ctx.beginPath();
+        ctx.moveTo(sx + 12, sy - 190);
+        ctx.lineTo(sx + 46, sy - 135);
+        ctx.moveTo(sx - 11, sy - 100);
+        ctx.lineTo(sx - 44, sy - 58);
+        ctx.stroke();
+        // 地面雷爆双环
+        const r = 24 + progress * 92;
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 3.5 * alpha;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, r, r * 0.34, 0, 0, Math.PI * 2);
         ctx.stroke();
       } else if (b.scrollId === 'FROST_SNOW') {
-        // 冻雪：冰晶雪花爆裂扩散
-        const r = 35 + progress * 95;
-        ctx.fillStyle = 'rgba(103, 232, 249, 0.28)';
+        // 冻雪：旋转六芒冰晶阵 + 寒雾扩散环
+        ctx.globalCompositeOperation = 'lighter';
+        const r = 34 + progress * 102;
+        ctx.fillStyle = 'rgba(103, 232, 249, 0.32)';
         ctx.beginPath();
-        ctx.ellipse(sx, sy, r, r * 0.36, 0, 0, Math.PI * 2);
+        ctx.ellipse(sx, sy, r, r * 0.38, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#e0f2fe';
         ctx.lineWidth = 3;
         ctx.stroke();
+        ctx.save();
+        ctx.translate(sx, sy - 26);
+        ctx.rotate(progress * 2.2);
+        ctx.strokeStyle = '#a5f3fc';
+        ctx.lineWidth = 2.5;
+        for (let k = 0; k < 6; k++) {
+          ctx.rotate(Math.PI / 3);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(r * 0.72, 0);
+          ctx.stroke();
+        }
+        ctx.restore();
       } else if (b.scrollId === 'CYCLONE' || b.scrollId === 'CHAKRA_SURGE' || b.scrollId === 'SUPER_ARMOR') {
-        const r = 28 + progress * 105;
+        ctx.globalCompositeOperation = 'lighter';
+        const r = 28 + progress * 116;
         ctx.strokeStyle = b.color;
-        ctx.lineWidth = 5 * alpha + 1.5;
+        ctx.lineWidth = 5.5 * alpha + 1.5;
         ctx.beginPath();
         ctx.ellipse(sx, sy - 18, r, r * 0.34, 0, 0, Math.PI * 2);
         ctx.stroke();
-        if (b.scrollId === 'CHAKRA_SURGE') {
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
-          ctx.fillRect(sx - 24 * alpha, sy - 220, 48 * alpha, 220);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.2 * alpha;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - 38, r * 0.72, r * 0.25, 0, progress * 4, progress * 4 + Math.PI * 1.4);
+        ctx.stroke();
+        if (b.scrollId === 'CHAKRA_SURGE' || b.scrollId === 'SUPER_ARMOR') {
+          ctx.fillStyle = b.scrollId === 'CHAKRA_SURGE' ? 'rgba(250, 204, 21, 0.28)' : 'rgba(245, 158, 11, 0.22)';
+          ctx.fillRect(sx - 28 * alpha, sy - 230, 56 * alpha, 230);
         }
       }
       ctx.restore();
@@ -395,13 +432,15 @@ export class VfxSystem {
     }
 
     for (const t of this.texts) {
-      const alpha = Math.min(1, (t.life / t.maxLife) * 1.4);
+      const age = t.maxLife - t.life;
+      const pop = age < 5 ? 1 + 0.45 * (1 - age / 5) : 1;
+      const alpha = Math.min(1, (t.life / t.maxLife) * 1.45);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = `900 ${Math.round(18 * t.scale)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
+      ctx.font = `900 ${Math.round(18 * t.scale * pop)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
       ctx.textAlign = 'center';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.94)';
       const sx = t.x - cameraX;
       const sy = groundBaseY + t.z - t.y;
       ctx.strokeText(t.text, sx, sy);

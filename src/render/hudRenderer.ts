@@ -21,7 +21,8 @@ export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:n
   const portrait=newcomers[id]
   if(portrait?.naturalWidth){
     if(id==='sikong_thunder'){
-      ctx.drawImage(portrait,0,0,portrait.naturalWidth,portrait.naturalHeight,x,y,size,size)
+      const w=portrait.naturalWidth,h=portrait.naturalHeight
+      ctx.drawImage(portrait,w*.08,h*.04,w*.84,h*.84,x,y,size,size)
       return
     }
     if(id==='bohe_cat'){

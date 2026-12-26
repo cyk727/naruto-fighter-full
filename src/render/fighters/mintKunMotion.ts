@@ -53,24 +53,42 @@ export function sampleMotion(mint:boolean, move:MoveDef['id'], t:number) {
   return {pose,x,lift,tilt,height};
 }
 
+const smoothState = new WeakMap<FighterEntity,{frame:number,x:number,lift:number,tilt:number,height:number,face:number}>();
+
 export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, frames:readonly Rect[],
   f:FighterEntity, m:MoveDef|undefined, time:number, mint:boolean) {
   if (!base.image.width) return;
   const t=f.stateFrame;
   let pose=4, x=0, lift=0, tilt=0, height=1;
+  let afterimage=false;
   if (m && f.state==='ATTACK') {
     ({pose,x,lift,tilt,height}=sampleMotion(mint,m.id,t));
+    const start=m.hitboxes[0]?.startFrame??m.projectiles?.[0]?.frame??5;
+    const end=m.hitboxes.at(-1)?.endFrame??start+6;
+    afterimage=(m.id==='SKILL1'||m.id==='SKILL2'||m.id==='A4'||m.id==='ULTIMATE') && t>=start-1 && t<=end+1;
   } else if (f.state==='MOVE') {
     const period=mint?12:16;
     const phase=t%period/period;
     pose=mint ? Math.floor(phase*4) : [0,25,1,2,2,1,25,3][Math.floor(phase*8)];
     lift=2.6*(1-Math.cos(phase*4*Math.PI));
-    tilt=3*Math.sin(phase*2*Math.PI);
+    tilt=3.5*Math.sin(phase*2*Math.PI);
   } else if (f.state==='KO'||f.state==='KNOCKDOWN') pose=14;
   else if (f.state==='WAKEUP') pose=t<5?14:t<8?(mint?23:31):t<11?5:4;
   else if (f.state==='HITSTUN'||f.state==='AIRBORNE') {
-    pose=13; x=-6*Math.exp(-t/5); tilt=-11*Math.exp(-t/6);
-  } else height=1+.016*Math.sin(time*.095);
+    pose=13; x=-7*Math.exp(-t/5); tilt=-13*Math.exp(-t/6); height=1+.06*Math.exp(-t/4);
+  } else height=1+.018*Math.sin(time*.095);
+
+  // 普攻连招与技能取消瞬切 4 通道平滑过渡（x / lift / tilt / height）
+  const prev=smoothState.get(f);
+  if (prev && prev.face===f.facing && time>=prev.frame && time-prev.frame<5 && f.state==='ATTACK') {
+    const w=1-Math.pow(.42,time-prev.frame);
+    x=prev.x+(x-prev.x)*w;
+    lift=prev.lift+(lift-prev.lift)*w;
+    tilt=prev.tilt+(tilt-prev.tilt)*w;
+    height=prev.height+(height-prev.height)*w;
+  }
+  smoothState.set(f,{frame:time,x,lift,tilt,height,face:f.facing});
+
   const flip=pose<0;
   let id=Math.abs(pose);
   if (id>=16 && !plus.image.width) id=mint?9:5;
@@ -83,12 +101,25 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     c.strokeStyle=mint?'#f472b699':'#38bdf899';c.lineWidth=2;
     c.beginPath();c.ellipse(0,-2,26,8,0,0,Math.PI*2);c.stroke();
   }
-  c.translate(x,-lift);
-  c.scale((flip?-1:1)*(2-height),height);
-  c.translate(0,-dh*.5);
-  c.rotate(tilt*Math.PI/180);
   c.imageSmoothingEnabled=true;
   c.imageSmoothingQuality=ratio===1 ? "high" : "low";
-  c.drawImage(image,(sx-3)*ratio,(sy-3)*ratio,(w+6)*ratio,(h+6)*ratio,-dw/2,-dh/2+3*scale,dw,dh);
+  const drawAt=(dx:number)=>{
+    c.save();
+    c.translate(x+dx,-lift);
+    c.scale((flip?-1:1)*(2-height),height);
+    c.translate(0,-dh*.5);
+    c.rotate(tilt*Math.PI/180);
+    c.drawImage(image,(sx-3)*ratio,(sy-3)*ratio,(w+6)*ratio,(h+6)*ratio,-dw/2,-dh/2+3*scale,dw,dh);
+    c.restore();
+  };
+  if (afterimage) {
+    c.save();
+    c.globalAlpha*=.16;
+    drawAt(-32);
+    c.globalAlpha*=1.85;
+    drawAt(-15);
+    c.restore();
+  }
+  drawAt(0);
   c.restore();
 }

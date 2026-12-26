@@ -14,6 +14,27 @@ const frames=[
 ]
 const unit=(x:number)=>Math.min(1,Math.max(0,x))
 const tau=Math.PI*2
+type Smooth={key:string;frame:number;x:number;y:number;tilt:number;height:number;bx:number;by:number;bt:number;bh:number;blend:number}
+const smoothers=new WeakMap<FighterEntity,Smooth>()
+const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
+function smoothPose(f:FighterEntity,x:number,y:number,tilt:number,height:number){
+  const key=f.state==='ATTACK'?`A:${f.currentMove??''}`:f.state
+  const prev=smoothers.get(f)
+  let bx=0,by=0,bt=0,bh=0,blend=0
+  if(prev&&prev.key!==key){
+    bx=clamp(prev.x-x,-24,24);by=clamp(prev.y-y,-18,18)
+    bt=clamp(prev.tilt-tilt,-.24,.24);bh=clamp(prev.height-height,-.18,.18)
+    blend=4
+  }else if(prev&&prev.blend>0){
+    const step=f.stateFrame!==prev.frame?1:0
+    blend=Math.max(0,prev.blend-step)
+    bx=prev.bx;by=prev.by;bt=prev.bt;bh=prev.bh
+  }
+  const w=blend>0?(blend/4)*(blend/4):0
+  const ox=x+bx*w,oy=y+by*w,ot=tilt+bt*w,oh=height+bh*w
+  smoothers.set(f,{key,frame:f.stateFrame,x:ox,y:oy,tilt:ot,height:oh,bx,by,bt,bh,blend})
+  return {x:ox,y:oy,tilt:ot,height:oh}
+}
 function pulse(c:Brush,u:number,x:number,y:number,r:number,aspect:number){
   if(u<0||u>=1)return
   c.save()
@@ -63,30 +84,53 @@ function laugh(c:Brush,t:number){
 }
 export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveDef){
   const t=f.stateFrame
-  let id=0,x=0,y=0
+  let id=0,x=0,y=0,tilt=0,height=1,trail=false
   c.save()
   if(f.state==='MOVE'){
     id=[2,2,1,3,3,1][Math.floor(t/2)%6]
-    y=-6*Math.abs(Math.sin((t+1)*Math.PI/6))
-  }else if(f.state==='AIRBORNE'||f.state==='HITSTUN')id=13
-  else if(f.state==='KNOCKDOWN'||f.state==='KO')id=14
-  else if(f.state==='WAKEUP')id=t<4?15:29
-  else switch(m?.visualStyle){
+    const bounce=Math.abs(Math.sin((t+1)*Math.PI/6))
+    y=-6.5*bounce
+    tilt=.055+.025*bounce
+    height=.97+.06*bounce
+  }else if(f.state==='AIRBORNE'||f.state==='HITSTUN'){
+    id=13
+    const jolt=t<4?1-t/4:0
+    tilt=-.12-.07*jolt
+    height=1-.09*jolt
+  }else if(f.state==='KNOCKDOWN'||f.state==='KO'){
+    id=14;height=.93
+  }else if(f.state==='WAKEUP'){
+    id=t<4?15:29
+    height=t<4?.94:1.05
+  }else switch(m?.visualStyle){
     case 'FROG_PALM':
       id=t<3?4:t<5?31:t<11?5:1
-      x=13*Math.sin(Math.PI*unit(t/13))
+      x=14*Math.sin(Math.PI*unit(t/13))
+      tilt=t<4?-.08:t<11?.11:.02
+      height=t<4?.95:t<11?1.05:1
       pulse(c,(t-5)/8,62,-80,26,1.3);break
     case 'BELLY_BUMP':
       id=t<3?8:t<6?6:t<13?7:t<17?6:1
-      x=10*Math.sin(Math.PI*unit(t/15))
+      x=12*Math.sin(Math.PI*unit(t/15))
+      tilt=t<5?-.1:t<13?.14:.02
+      height=t<5?.91:t<13?1.08:1
+      trail=t>=5&&t<=13
       pulse(c,(t-6)/10,44,-51,39,1);break
     case 'FROG_STOMP':
       id=t<3?8:t<8?9:t<13?10:t<17?11:1
+      y=t>=3&&t<11?-10*Math.sin(Math.PI*unit((t-3)/8)):0
+      tilt=t<9?-.06:t<15?.12:0
+      height=t<4?.92:t<11?1.09:t<15?.88:1
+      trail=t>=8&&t<=15
       pulse(c,(t-11)/12,23,-3,88,.24);break
     case 'TONGUE_PULL':
-      id=t<3?4:t<5?17:t<21?12:t<24?17:1;break
+      id=t<3?4:t<5?17:t<21?12:t<24?17:1
+      tilt=t<4?-.07:t<18?.08:0
+      height=t<4?.94:t<12?1.06:1;break
     case 'BELLY_BOUNCE':
       id=t<4?16:t<9?17:t<16?18:t<24?19:t<27?18:t<30?16:1
+      height=t<16?.95+.07*Math.sin(t*.45):t<24?1.12:1
+      tilt=t<16?-.05:.08
       if(t>=2&&t<16){
         c.strokeStyle=f.moveGrantedGuardChakra?'#fffdeb':'#99ffc7'
         c.lineWidth=3;c.beginPath();c.arc(10,-54,41+t,0,tau);c.stroke()
@@ -94,24 +138,40 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       pulse(c,(t-16)/16,10,-48,104,.84)
       pulse(c,(t-16)/13,10,-3,112,.32);break
     case 'FROG_LAUGH':
-      if(t<10)id=t<4?16:t<7?20:21
+      if(t<10){id=t<4?16:t<7?20:21;height=.94+.04*unit(t/10)}
       else if(t<44){
         id=[22,24,21,23][Math.floor((t-10)%12/3)]
         y=-5*Math.abs(Math.sin((t-10)*Math.PI/6))
         x=Math.sin(t*1.4)*2
+        height=1+.06*Math.sin((t-10)*.7)
       }else{
         id=[25,26,27,27,26,25,28,29,30,31][Math.floor((t-44)/2)]??31
         y=-12*Math.sin(Math.PI*unit((t-58)/6))
+        height=1.06
       }
       break
-    default:y=-1.5*(1-Math.cos(t*.1))
+    default:
+      y=-1.8*(1-Math.cos(t*.1))
+      height=1+.018*Math.sin(t*.1)
   }
+  const pose=smoothPose(f,x,y,tilt,height)
+  x=pose.x;y=pose.y;tilt=pose.tilt;height=pose.height
   if(id>=16&&!plus.image.width)id=0
   const {image,ratio}=id>=16?plus:base
   const [sx,sy,w,h]=frames[id]
   const s=.405
-  c.drawImage(image,(sx-3)*ratio,(sy-3)*ratio,(w+6)*ratio,(h+6)*ratio,
-    x-(w+6)*s/2,y-(h+3)*s,(w+6)*s,(h+6)*s)
+  const drawSprite=(ox:number,oy:number,alpha:number)=>{
+    c.save()
+    c.globalAlpha*=alpha
+    c.translate(ox,oy)
+    c.rotate(tilt)
+    c.scale(1/Math.sqrt(height),height)
+    c.drawImage(image,(sx-3)*ratio,(sy-3)*ratio,(w+6)*ratio,(h+6)*ratio,
+      -(w+6)*s/2,-(h+3)*s,(w+6)*s,(h+6)*s)
+    c.restore()
+  }
+  if(trail)drawSprite(x-13,y,.26)
+  drawSprite(x,y,1)
   if(m?.visualStyle==='TONGUE_PULL')tongue(c,t,m.id==='SKILL2')
   if(m?.visualStyle==='FROG_LAUGH')laugh(c,t)
   c.restore()

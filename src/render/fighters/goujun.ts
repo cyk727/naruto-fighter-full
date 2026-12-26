@@ -17,6 +17,31 @@ const extraRects=[
   [36,965,213,277],[322,968,243,270],[618,976,311,263],[975,966,225,277]
 ]
 const unit=(n:number)=>Math.min(1,Math.max(0,n))
+type Smooth={key:string;frame:number;x:number;y:number;tilt:number;height:number;bx:number;by:number;bt:number;bh:number;blend:number}
+const smoothers=new WeakMap<FighterEntity,Smooth>()
+const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
+function smoothPose(f:FighterEntity,x:number,y:number,tilt:number,height:number,bypass:boolean){
+  const key=f.state==='ATTACK'?`A:${f.currentMove??''}`:f.state
+  if(bypass){
+    smoothers.set(f,{key,frame:f.stateFrame,x,y,tilt,height,bx:0,by:0,bt:0,bh:0,blend:0})
+    return {x,y,tilt,height}
+  }
+  const prev=smoothers.get(f)
+  let bx=0,by=0,bt=0,bh=0,blend=0
+  if(prev&&prev.key!==key){
+    bx=clamp(prev.x-x,-24,24);by=clamp(prev.y-y,-16,16)
+    bt=clamp(prev.tilt-tilt,-.24,.24);bh=clamp(prev.height-height,-.18,.18)
+    blend=4
+  }else if(prev&&prev.blend>0){
+    const step=f.stateFrame!==prev.frame?1:0
+    blend=Math.max(0,prev.blend-step)
+    bx=prev.bx;by=prev.by;bt=prev.bt;bh=prev.bh
+  }
+  const w=blend>0?(blend/4)*(blend/4):0
+  const ox=x+bx*w,oy=y+by*w,ot=tilt+bt*w,oh=height+bh*w
+  smoothers.set(f,{key,frame:f.stateFrame,x:ox,y:oy,tilt:ot,height:oh,bx,by,bt,bh,blend})
+  return {x:ox,y:oy,tilt:ot,height:oh}
+}
 function ring(c:Brush,x:number,y:number,w:number,h:number,color:string,width=2){
   c.strokeStyle=color
   c.lineWidth=width
@@ -65,17 +90,27 @@ function vortex(c:Brush,t:number){
 
 export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef){
   const t=f.stateFrame
-  let id=0,x=0,y=0,pose=-1
+  let id=0,x=0,y=0,pose=-1,tilt=0,height=1,trail=false
   const style=m?.visualStyle
+  const burrow=style==='BURROW_HIDE'||style==='BURROW_ERUPT'
   c.save()
   if(f.state==='MOVE'){
     const stride=t%14
+    const arc=Math.sin(stride*Math.PI/14)
     id=stride<3?1:stride<8?2:stride<12?3:1
-    y=-7*Math.sin(stride*Math.PI/14)
-  }else if(f.state==='KO'||f.state==='KNOCKDOWN')id=10
-  else if(f.state==='AIRBORNE'||f.state==='HITSTUN')id=9
-  else if(f.state==='WAKEUP')id=t<4?10:1
-  else if(style==='BURROW_HIDE'){
+    y=-7*arc
+    tilt=.06+.03*arc
+    height=.97+.05*arc
+  }else if(f.state==='KO'||f.state==='KNOCKDOWN'){
+    id=10;height=.93
+  }else if(f.state==='AIRBORNE'||f.state==='HITSTUN'){
+    id=9
+    const jolt=t<4?1-t/4:0
+    tilt=-.13-.07*jolt
+    height=1-.09*jolt
+  }else if(f.state==='WAKEUP'){
+    id=t<4?10:1;height=t<4?.93:1.05
+  }else if(style==='BURROW_HIDE'){
     tunnel(c,t,false)
     c.beginPath();c.rect(-90,-140,180,144);c.clip()
     // Let the paws enter first and keep the last hind leg above the rim until frame 9.
@@ -92,9 +127,9 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     id=7
   }else if(style==='BURROW_ERUPT'){
     // Keep the crater fixed on the floor while physics moves the bear upwards.
-    const height=fromFp(f.y)
-    c.save();c.translate(0,height);tunnel(c,t,true);c.restore()
-    c.beginPath();c.rect(-110,-180,220,184+height);c.clip()
+    const heightY=fromFp(f.y)
+    c.save();c.translate(0,heightY);tunnel(c,t,true);c.restore()
+    c.beginPath();c.rect(-110,-180,220,184+heightY);c.clip()
     if(t<3){
       pose=4;y=[61,44,26][t]
     }else if(t<6){
@@ -105,6 +140,7 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     else if(t<24)pose=7
     else pose=0
     x=7*Math.sin(Math.PI*unit(t/24))
+    trail=t>=4&&t<=14
   }else if(style==='CAP_SUCTION'||style==='CAP_GUARD'){
     const suction=style==='CAP_SUCTION'
     const remaining=m!.totalFrames-t
@@ -115,26 +151,49 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     else if(suction){
       pose=t<7?12:t<11?13:t<15?14:t<19?13:t<24?14:t<28?15:t<32?13:12
       x=t<24?2*Math.sin(t*.55):-6*Math.sin(Math.PI*unit((t-23)/9))
+      tilt=t<24?-.05:.11
+      height=t<24?1.04:.95
     }else{
       pose=t<8||remaining<=7?10:11
-      x=f.moveGrantedGuardChakra?-3:0
+      x=f.moveGrantedGuardChakra?-4:0
+      height=f.moveGrantedGuardChakra?.93:1
     }
   }else if(style==='DOG_ARMY_CALL'){
     id=t<6?1:t<14?11:t<37?13:t<46?11:0
     y=-6*Math.sin(Math.PI*unit(t/14))
+    tilt=t<14?-.08:.07
+    height=t<14?1.08:1+.03*Math.sin(t*.4)
   }else if(m){
     const start=m.hitboxes[0]?.startFrame??4
     const p=unit(t/start),q=unit((t-start)/(m.totalFrames-start))
     id=t<start-2?1:q>.78?1:m.id==='A1'?4:m.id==='A2'?5:6
-    x=13*p*(1-q)-4*Math.sin(p*Math.PI)
-    y=id===6?-8*Math.sin(q*Math.PI):0
-  }else y=-1.6*(1-Math.cos(t*.095))
+    x=14*p*(1-q)-4.5*Math.sin(p*Math.PI)
+    y=id===6?-9*Math.sin(q*Math.PI):0
+    tilt=t<start?-.09*Math.sin(p*Math.PI):(.13+(id===6?.05:0))*Math.sin(Math.PI*q)
+    height=t<start?1-.07*Math.sin(p*Math.PI):1+.08*Math.sin(Math.PI*q)
+    trail=id===6&&q<.65
+  }else{
+    y=-1.8*(1-Math.cos(t*.095))
+    height=1+.018*Math.sin(t*.095)
+  }
+  const sp=smoothPose(f,x,y,tilt,height,burrow)
+  x=sp.x;y=sp.y;tilt=sp.tilt;height=sp.height
   const useExtra=pose>=0 && extra.image.width>0
   const [sx,sy,w,h]=useExtra?extraRects[pose]:rects[id]
   if(useExtra){sheet=extra.image;ratio=extra.ratio}
   const scale=.36
-  c.drawImage(sheet,(sx-3)*ratio,(sy-3)*ratio,(w+6)*ratio,(h+6)*ratio,
-    x-(w+6)*scale/2,y-(h+3)*scale,(w+6)*scale,(h+6)*scale)
+  const drawSprite=(ox:number,oy:number,alpha:number)=>{
+    c.save()
+    c.globalAlpha*=alpha
+    c.translate(ox,oy)
+    c.rotate(tilt)
+    c.scale(1/Math.sqrt(height),height)
+    c.drawImage(sheet,(sx-3)*ratio,(sy-3)*ratio,(w+6)*ratio,(h+6)*ratio,
+      -(w+6)*scale/2,-(h+3)*scale,(w+6)*scale,(h+6)*scale)
+    c.restore()
+  }
+  if(trail)drawSprite(x-12,y+(style==='BURROW_ERUPT'?14:0),.26)
+  drawSprite(x,y,1)
   if(style==='CAP_SUCTION'){
     c.save()
     c.translate(x+(pose===14?-3:-16),-1)
