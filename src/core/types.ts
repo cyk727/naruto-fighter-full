@@ -55,7 +55,8 @@ export type ProjectileKind =
   | 'SNOWBALL'
   | 'DROOL_SHOT'
   | 'DOG_ARMY_PUPPY'
-  | 'BASKETBALL';
+  | 'BASKETBALL'
+  | 'THUNDER_ORB';
 
 export type MoveVisualStyle =
   | 'PUNCH'
@@ -108,6 +109,12 @@ export type MoveVisualStyle =
   | 'CHICKEN_BEAUTIFUL'
   | 'FROG_LAUGH'
   | 'DOG_ARMY_CALL'
+  | 'THUNDER_PALM'
+  | 'THUNDER_ELBOW'
+  | 'THUNDER_EMPOWERED'
+  | 'THUNDER_DASH'
+  | 'THUNDER_ORB_CAST'
+  | 'THUNDER_ASCEND'
   | 'ULTIMATE';
 
 export interface HitboxDef {
@@ -237,6 +244,8 @@ export interface MoveDef {
   guardWindow?: FrameWindow;
   /** 施放招式时赋予角色红眼狂暴/觉醒变身帧数 */
   grantBerserkFrames?: number;
+  /** 施放招式时赋予角色强化普攻（A_EMPOWERED）有效帧数（如牢大被动天雷引） */
+  grantEmpoweredBasicFrames?: number;
   /** 施放招式时触发确定性三选一外挂效果（无敌2.2s / 瞬身敌人身后 / 加速5s） */
   randomCheatEffect?: boolean;
   /** 若该 SKILL2 未命中任何敌人，收招时解锁 SKILL2_B 二段技能的窗口帧数 */
@@ -268,7 +277,8 @@ export interface NinjaConfig {
     | 'GOUJUN_BEAR'
     | 'NAIWA_FROG'
     | 'XIAOHEIZI_KUN'
-    | 'BOHE_CAT';
+    | 'BOHE_CAT'
+    | 'SIKONG_THUNDER';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
   /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */

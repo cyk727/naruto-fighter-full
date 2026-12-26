@@ -206,8 +206,32 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 .face.bohe_cat{background-size:680% auto;background-position:6% 34%}
 #one .art.bohe_cat{transform:none}
 #two .art.bohe_cat{transform:scaleX(-1)}
-@container arena (orientation:landscape){
- .choices>div{gap:.25cqw}
- #roster-modal .choices button{width:min(3.48cqw,10cqh)}
- .deck{padding:0 1%;grid-template-columns:1fr 20% 1fr}
+
+.art.sikong_thunder{background-image:url('/assets/SIKONG_THUNDER.png');background-size:450% auto;background-position:2% 35%}
+.face.sikong_thunder{background-image:url('/assets/fighters/sikong_thunder.png');background-size:cover;background-position:center 22%}
+#one .art.sikong_thunder{transform:none}
+#two .art.sikong_thunder{transform:scaleX(-1)}
+
+/* 6 档 AI 强度快捷按钮（工具条 + 选角顶栏） */
+.ai-tier-pill{font-weight:800;border-color:var(--ai-color,#38bdf8);color:var(--ai-color,#38bdf8)}
+#roster-modal .ai-mode-wrap{border-color:var(--ai-color,#38bdf8)}
+#roster-modal #btn-roster-ai-tier{color:var(--ai-color,#38bdf8);font-weight:800;white-space:nowrap}
+
+/* 选角栏改为规整两行网格（每行最多 6 人，桌面与手机横竖屏皆清晰不拥挤） */
+#roster-modal{grid-template-rows:11% 55% 34%}
+.choices>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.36cqw .38cqw;justify-items:center}
+#roster-modal .choices button{width:min(5.25cqw,10.2cqh);aspect-ratio:.92}
+.choices label{margin-bottom:.7cqh}
+.deck{padding:0 2%;grid-template-columns:1fr 20% 1fr}
+@container arena (max-width:810px) and (orientation:landscape){
+ .choices>div{gap:.3cqw}
+ #roster-modal .choices button{width:min(5.5cqw,9.5cqh);aspect-ratio:.86}
+ .choices button span{white-space:nowrap;font-size:clamp(8px,1.15cqw,10px);letter-spacing:-.05em}
+}
+@container arena (orientation:portrait){
+ #roster-modal{grid-template-rows:13% 49% 38%}
+ .choices>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.5cqw}
+ #roster-modal .choices button{width:min(7.5cqw,6.7cqh);aspect-ratio:.95}
+ .choices label{margin-bottom:.5cqh}
+ .deck{grid-template-rows:66% 34%;padding:0 1.5%}
 }

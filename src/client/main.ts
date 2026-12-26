@@ -23,6 +23,13 @@ import {
   listNinjas,
 } from '../content/registry';
 import {getFighterSkillCard,formatDifficultyStars} from '../content/fighterSkillCards';
+import {
+  DEFAULT_AI_DIFFICULTY,
+  getAiDifficultyMeta,
+  getNextAiDifficulty,
+  isAiDifficulty,
+} from '../core/aiController';
+import type { AiDifficulty } from '../core/aiController';
 import { FIXED_DT_MS, ROUND_TIME_FRAMES } from '../core/constants';
 import { LocalSession } from '../net/localSession';
 import { OnlineRoomSession } from '../net/onlineSession';
@@ -46,6 +53,8 @@ const resultTitle = document.getElementById('result-title') as HTMLElement;
 const resultSubtitle = document.getElementById('result-subtitle') as HTMLElement;
 
 const modePill = document.getElementById('mode-pill') as HTMLElement;
+const btnAiTier = document.getElementById('btn-ai-tier') as HTMLButtonElement;
+const btnRosterAiTier = document.getElementById('btn-roster-ai-tier') as HTMLButtonElement;
 const btnSwitchMode = document.getElementById('btn-switch-mode') as HTMLButtonElement;
 const btnQuickReset = document.getElementById('btn-quick-reset') as HTMLButtonElement;
 const btnOpenOnline = document.getElementById('btn-open-online') as HTMLButtonElement;
@@ -65,6 +74,15 @@ const onlineStatusEl = document.getElementById('online-status') as HTMLElement;
 const renderer = new CanvasRenderer(canvas);
 const touchControls = new TouchControls(touchLayer);
 const inputManager = new InputManager(touchControls);
+
+const AI_TIER_STORAGE_KEY = 'naruto_fighter_ai_tier';
+let aiDifficulty: AiDifficulty = DEFAULT_AI_DIFFICULTY;
+try {
+  const saved = window.localStorage.getItem(AI_TIER_STORAGE_KEY);
+  if (isAiDifficulty(saved)) aiDifficulty = saved;
+} catch {
+  // 忽略隐私模式存储限制
+}
 
 let teams:string[][] = [[...DEFAULT_P1_TEAM_IDS],[...DEFAULT_P2_TEAM_IDS]];
 const urlParams=new URLSearchParams(location.search);
@@ -110,18 +128,43 @@ function setOnlineStatus(text: string, isError = false): void {
 
 function syncToolbarState(): void {
   const status = activeSession.getStatus();
+  const aiMeta = getAiDifficultyMeta(aiDifficulty);
   if (status.mode === 'online') {
     modePill.textContent = `联机 ${status.roomCode ?? ''}`;
     btnSwitchMode.textContent = '退联机';
+    btnAiTier.classList.add('hidden');
   } else if (status.mode === 'local2p') {
     modePill.textContent = '本地 2P';
     btnSwitchMode.textContent = '切单人';
+    btnAiTier.classList.add('hidden');
   } else {
     modePill.textContent = '单人实战';
     btnSwitchMode.textContent = '切2P';
+    btnAiTier.classList.remove('hidden');
+    btnAiTier.textContent = `AI:${aiMeta.shortName}`;
+    btnAiTier.style.setProperty('--ai-color', aiMeta.color);
+    btnAiTier.title = `${aiMeta.name} · ${aiMeta.tagline}（点击切换下一档）`;
   }
   btnToggleTouch.classList.toggle('active', touchControls.isEnabled());
   btnToggleBoxes.classList.toggle('active', renderer.showDebugBoxes);
+}
+
+function cycleAiDifficulty(announce: boolean): void {
+  aiDifficulty = getNextAiDifficulty(aiDifficulty);
+  try {
+    window.localStorage.setItem(AI_TIER_STORAGE_KEY, aiDifficulty);
+  } catch {
+    // 忽略隐私模式存储限制
+  }
+  if (activeSession instanceof LocalSession) {
+    activeSession.setAiDifficulty(aiDifficulty);
+  }
+  syncToolbarState();
+  refreshRosterModal();
+  if (announce) {
+    const meta = getAiDifficultyMeta(aiDifficulty);
+    showToast(`AI 强度：${meta.name}（${meta.tagline}）`, 2600);
+  }
 }
 
 function activateSession(session: ISession): void {
@@ -145,7 +188,7 @@ function startLocal(mode: 'training' | 'local2p'): void {
     pendingOnline = null;
   }
   activateSession(
-    new LocalSession(mode,[lineup(0),lineup(1)])
+    new LocalSession(mode,[lineup(0),lineup(1)],aiDifficulty)
   );
 }
 
@@ -180,7 +223,7 @@ function showCard(id:string,button:HTMLButtonElement){
 let started = false;
 const byId = (id:string) => document.getElementById(id)!;
 const cast = listNinjas().filter(c => c.id !== 'prototype' || location.search.includes('debug=1'));
-const styles:Record<string,string> = {bohe_cat:'疾风 · 追击',xiaoheizi_kun:'运球 · 突进',naiwa_frog:'太极 · 回复',goujun_bear:'遁地 · 召唤',haha_puppy:'水炮 · 连抓',gouye_puppy:'滚撞 · 裂地',wanzi_puppy:'雪球 · 抓取',shiqi_young:'短刃 · 突进',goudie_puppy:'近战 · 狂暴',waigua_puppy:'冰系 · 控制'};
+const styles:Record<string,string> = {sikong_thunder:'雷霆 · 觉醒',bohe_cat:'疾风 · 追击',xiaoheizi_kun:'运球 · 突进',naiwa_frog:'太极 · 回复',goujun_bear:'遁地 · 召唤',haha_puppy:'水炮 · 连抓',gouye_puppy:'滚撞 · 裂地',wanzi_puppy:'雪球 · 抓取',shiqi_young:'短刃 · 突进',goudie_puppy:'近战 · 狂暴',waigua_puppy:'冰系 · 控制'};
 const modes = document.querySelectorAll<HTMLButtonElement>('[data-mode]');
 function refreshRosterModal(){
   const live = activeSession.mode === 'online';
@@ -195,8 +238,14 @@ function refreshRosterModal(){
     b.disabled = live;
     b.setAttribute('aria-pressed',String(b.dataset.mode===mode && !live));
   }
+  const aiMeta = getAiDifficultyMeta(aiDifficulty);
+  const aiWrap = btnRosterAiTier.parentElement as HTMLElement;
+  aiWrap.hidden = live || mode !== 'training';
+  aiWrap.style.setProperty('--ai-color', aiMeta.color);
+  btnRosterAiTier.textContent = `AI · ${aiMeta.name}`;
+  btnRosterAiTier.title = `${aiMeta.tagline}（点击切换下一档）`;
   byId('tag1').textContent = '1P  /  '+(live?'下局角色':'我方')+'　 A · D';
-  byId('tag2').textContent = live?'本地对手':mode==='training'?'CPU  /  陪练　 ← · →':'2P  /  对手　 ← · →';
+  byId('tag2').textContent = live?'本地对手':mode==='training'?`AI(${aiMeta.shortName})  /  陪练　 ← · →`:'2P  /  对手　 ← · →';
   btnApplyRoster.textContent = live?'保存选择':'开始对战';
   byId('room-entry').hidden = live || location.protocol === 'file:';
   [p1RosterList,p2RosterList].forEach((list,side)=>{
@@ -325,7 +374,7 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
 }
 
 // 初始阵容与选角页保持一致。
-activeSession = new LocalSession('training',[lineup(0),lineup(1)]);
+activeSession = new LocalSession('training',[lineup(0),lineup(1)],aiDifficulty);
 syncToolbarState();
 refreshRosterModal();
 if(location.protocol==='file:')btnOpenOnline.hidden=true;
@@ -340,6 +389,9 @@ if (location.protocol!=="file:" && urlRoom && urlRoom.trim().length >= 4) {
 } else openRoster();
 
 // ================= 按钮事件绑定 =================
+btnAiTier.addEventListener('click', () => cycleAiDifficulty(true));
+btnRosterAiTier.addEventListener('click', () => cycleAiDifficulty(true));
+
 btnSwitchMode.addEventListener('click', () => {
   const mode = activeSession.getStatus().mode;
   if (mode === 'online') {

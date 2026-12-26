@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getNinjaConfig } from '../src/content/registry';
 import { createInitialWorld, stepWorld, InputBit, toFp } from '../src/core';
 import { sampleMotion } from '../src/render/fighters/mintKunMotion';
+import { sampleSikongMotion } from '../src/render/fighters/sikong';
 
 describe('薄荷与小黑子的动作衔接', () => {
   it.each(['bohe_cat','xiaoheizi_kun'])('%s 每帧有有效姿势，收招回到待机', id => {
@@ -37,5 +38,16 @@ describe('薄荷与小黑子的动作衔接', () => {
       for(const event of world.events) if(event.type==='HIT') accents.push(!!event.heavyContact);
     }
     expect(accents).toEqual([...Array(hits-1).fill(false),true]);
+  });
+
+  it('牢大（雷霆之王）每帧关键帧曲线有效且收招平滑回到待机', () => {
+    for (const move of Object.values(getNinjaConfig('sikong_thunder').moves)) {
+      if (!move) continue;
+      for (let t = 0; t < move.totalFrames; t++) {
+        const sample = sampleSikongMotion(move.id, t);
+        expect(Object.values(sample).every(Number.isFinite)).toBe(true);
+        if (t === move.totalFrames - 1) expect(sample.pose).toBe(4);
+      }
+    }
   });
 });

@@ -138,6 +138,12 @@ export class SoundEngine {
         playNaiwaBellyLaugh(this.getContext());
       } else if (cfg.appearance === 'BOHE_CAT' && (f.currentMove === 'SKILL1' || f.currentMove === 'SKILL2') && f.stateFrame === 4) {
         this.playWindDash();
+      } else if (
+        cfg.appearance === 'SIKONG_THUNDER' &&
+        (f.currentMove === 'SKILL1' || f.currentMove === 'A_EMPOWERED') &&
+        f.stateFrame === 4
+      ) {
+        this.playThunderZap();
       }
     }
   }
@@ -195,6 +201,8 @@ export class SoundEngine {
           this.playKunStageBeat();
         } else if(configs[ev.slot].appearance==='BOHE_CAT'){
           this.playTornadoRoar();
+        } else if(configs[ev.slot].appearance==='SIKONG_THUNDER'){
+          this.playThunderClapUltimate();
         } else {
           this.playUltimateSurge();
         }
@@ -399,6 +407,8 @@ export class SoundEngine {
       this.playWaterBloop();
     } else if(kind==='BASKETBALL'){
       this.playBasketballBounce();
+    } else if(kind==='THUNDER_ORB'){
+      this.playThunderZap();
     }
   }
 
@@ -589,6 +599,72 @@ export class SoundEngine {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.4);
+  }
+
+  private playThunderZap(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1480, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.14);
+    gain.gain.setValueAtTime(0.15, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(2600, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.14, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.13);
+  }
+
+  private playThunderClapUltimate(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const t = now + i * 0.22;
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.getNoiseBuffer(ctx);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1800 - i * 350, t);
+      filter.frequency.exponentialRampToValueAtTime(160, t + 0.28);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.24, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(t);
+      noise.stop(t + 0.32);
+
+      const sub = ctx.createOscillator();
+      const sGain = ctx.createGain();
+      sub.type = 'sawtooth';
+      sub.frequency.setValueAtTime(140, t);
+      sub.frequency.exponentialRampToValueAtTime(42, t + 0.26);
+      sGain.gain.setValueAtTime(0.2, t);
+      sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      sub.connect(sGain);
+      sGain.connect(ctx.destination);
+      sub.start(t);
+      sub.stop(t + 0.3);
+    }
   }
 
   private playKoGong(): void {

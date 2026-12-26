@@ -1,4 +1,5 @@
 import {drawBoheMoveVisual} from './fighters/bohe';
+import {drawSikongMoveVisual,drawThunderOrbProjectile} from './fighters/sikong';
 import {drawBasketballProjectile,drawXiaoheiziMoveVisual} from './fighters/xiaoheizi';
 import type {MinionEntity} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
@@ -272,6 +273,8 @@ export class CanvasRenderer {
             drawBoheMoveVisual(ctx,move.visualStyle,f.stateFrame);
           }else if(cfg.appearance==='XIAOHEIZI_KUN'){
             drawXiaoheiziMoveVisual(ctx,move.visualStyle,f.stateFrame,f.facing,start,end);
+          }else if(cfg.appearance==='SIKONG_THUNDER'){
+            drawSikongMoveVisual(ctx,move.visualStyle,f.stateFrame);
           }else if (!paintSkill(ctx, move, f.stateFrame))
             this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
           ctx.restore();
@@ -607,6 +610,8 @@ export class CanvasRenderer {
 
     if(p.kind==='BASKETBALL'){
       drawBasketballProjectile(ctx,p,sx,groundY);
+    }else if(p.kind==='THUNDER_ORB'){
+      drawThunderOrbProjectile(ctx,p,sx,groundY,worldFrame);
     }else if(p.kind==='DOG_ARMY_PUPPY'){
       ctx.translate(sx,groundY);ctx.scale(.61*p.facing,.61);
       const stride=p.id*7-p.remainingFrames;

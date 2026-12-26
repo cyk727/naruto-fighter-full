@@ -5,3 +5,4 @@ export * from './physics';
 export * from './combat';
 export * from './fighterFsm';
 export * from './simulation';
+export * from './aiController';

@@ -5,7 +5,7 @@ import type {WorldState,PlayerSlot} from '../core/types'
 
 type C=CanvasRenderingContext2D
 const palette:Record<string,string>={
-  bohe_cat:'#5eead4',xiaoheizi_kun:'#ffad54',naiwa_frog:'#ffe683',goujun_bear:'#64cbff',shiqi_young:'#ffe294',goudie_puppy:'#ff573c',waigua_puppy:'#79f4ff',
+  sikong_thunder:'#48d6ff',bohe_cat:'#5eead4',xiaoheizi_kun:'#ffad54',naiwa_frog:'#ffe683',goujun_bear:'#64cbff',shiqi_young:'#ffe294',goudie_puppy:'#ff573c',waigua_puppy:'#79f4ff',
   wanzi_puppy:'#ffbc64',haha_puppy:'#48c6ff',gouye_puppy:'#d595ff'
 }
 const tau=Math.PI*2
@@ -120,6 +120,21 @@ export function finisher(c:C,w:WorldState,slot:PlayerSlot,cfg:NinjaConfig,cam:nu
       c.translate(x,y);c.rotate(1.9)
       paw(c,0,0,.75+u*.45);c.restore()
     }
+  }else if(id==='sikong_thunder'){
+    for(const beat of [12,24,38]){
+      const u=clamp((t-beat+2)/14)
+      if(!u||u===1)continue
+      c.save()
+      c.globalAlpha*=Math.sin(Math.PI*u)
+      c.translate(55,-76)
+      for(let j=0;j<12;j++){
+        c.rotate(tau/12)
+        const r=32+u*105
+        c.fillStyle=j%2?'#e0f2fe':'#38bdf8'
+        polygon(c,[r,-3,r+64*(1-u),0,r,3])
+      }
+      c.restore()
+    }
   }else if(id==='gouye_puppy'){
     for(let j=0;j<14;j++){
       c.save();c.translate(115,0);c.scale(1,.41);c.rotate(j*2.4)
@@ -151,7 +166,7 @@ export function cutIn(c:C,cfg:NinjaConfig,t:number,slot:PlayerSlot){
   c.save()
   const size=267+t*1.3
   c.translate(140+t*.9,82)
-  if(cfg.id!=='bohe_cat'&&cfg.id!=='xiaoheizi_kun'&&cfg.id!=='shiqi_young'&&cfg.id!=='naiwa_frog'&&cfg.id!=='goujun_bear')c.scale(-1,1)
+  if(cfg.id!=='sikong_thunder'&&cfg.id!=='bohe_cat'&&cfg.id!=='xiaoheizi_kun'&&cfg.id!=='shiqi_young'&&cfg.id!=='naiwa_frog'&&cfg.id!=='goujun_bear')c.scale(-1,1)
   drawPortrait(c,cfg.id,-size/2,-size*.56,size)
   c.restore()
   c.fillStyle=color;polygon(c,[0,140,660,94,0,153])

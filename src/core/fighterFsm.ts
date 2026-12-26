@@ -165,6 +165,13 @@ function startMove(
     });
   }
 
+  if (move.grantEmpoweredBasicFrames && move.grantEmpoweredBasicFrames > 0) {
+    fighter.empoweredBasicFrames = Math.max(
+      fighter.empoweredBasicFrames,
+      move.grantEmpoweredBasicFrames
+    );
+  }
+
   // 歪瓜 1 技能·外挂：确定性随机三选一（无敌2.2s / 直接瞬身至敌人身后 / 加速5s）
   if (move.randomCheatEffect) {
     const roll = nextWorldRandomInt(world, 3);

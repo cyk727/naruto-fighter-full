@@ -14,11 +14,12 @@ export function advanceFeedback(world:WorldState){
     const charge=ev.chargeFacing!==undefined
     const mint=owner.ninjaId==='bohe_cat'
     const kun=owner.ninjaId==='xiaoheizi_kun'
-    const accent=(mint||kun)&&!ev.blockedByArmor
+    const thunder=owner.ninjaId==='sikong_thunder'
+    const accent=(mint||kun||thunder)&&!ev.blockedByArmor
     const heavy=ev.heavyContact
     const power=heavy?2.18:ev.blockedByArmor?.7:charge?2.12:ev.isUltimate?1.9:finisher?1.48:1.05
     impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.chargeFacing??owner.facing,age:0,power,charge,accent,
-      color:ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':ev.isUltimate?'#77eeff':'#ffae46'})
+      color:ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
   }
 }
 export function zoomImpact(ctx:Brush,cam:number){

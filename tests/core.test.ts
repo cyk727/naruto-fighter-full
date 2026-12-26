@@ -1,4 +1,5 @@
 import { BOHE_CAT_CONFIG } from '../src/content/fighters/boheCat';
+import { SIKONG_THUNDER_CONFIG } from '../src/content/fighters/sikongThunder';
 import { XIAOHEIZI_KUN_CONFIG } from '../src/content/fighters/xiaoheiziKun';
 import { getFighterSkillCard } from '../src/content/fighterSkillCards';
 import { getNinjaConfig, listNinjas } from '../src/content/registry';
@@ -13,7 +14,9 @@ import { SHIQI_YOUNG_CONFIG } from '../src/content/fighters/shiqiYoung';
 import { WAIGUA_PUPPY_CONFIG } from '../src/content/fighters/waiguaPuppy';
 import { WANZI_PUPPY_CONFIG } from '../src/content/fighters/wanziPuppy';
 import {
+  AI_DIFFICULTY_LIST,
   SUB_COOLDOWN_FRAMES,
+  computeAiInput,
   computeWorldHash,
   createInitialWorld,
   stepWorld,
@@ -809,7 +812,7 @@ describe('10 角色实战平衡调优与速查卡完整性', () => {
 describe('耐打血量档位与火影决斗场 3v3 车轮生存战', () => {
   it('全部正式角色均处于 15500~16800 耐打血量档位', () => {
     const fighters = listNinjas().filter((c) => c.id !== 'prototype');
-    expect(fighters.length).toBe(10);
+    expect(fighters.length).toBe(11);
     for (const cfg of fighters) {
       expect(cfg.maxHp).toBeGreaterThanOrEqual(15500);
       expect(cfg.maxHp).toBeLessThanOrEqual(16800);
@@ -1012,5 +1015,157 @@ describe('薄荷（疾风薄荷猫）前冲与龙卷风专属机制', () => {
 
     expect(world.fighters[0].x).toBeGreaterThan(toFp(650));
     expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2200);
+  });
+});
+
+describe('6 档原创段位确定性 AI 强度与战术校验', () => {
+  it('6 档 AI 配置齐全且双端独立推演保持 100% 确定性哈希一致', () => {
+    expect(AI_DIFFICULTY_LIST.length).toBe(6);
+
+    const pair: [NinjaConfig, NinjaConfig] = [BOHE_CAT_CONFIG, XIAOHEIZI_KUN_CONFIG];
+    const w1 = createInitialWorld(pair[0], pair[1]);
+    const w2 = createInitialWorld(pair[0], pair[1]);
+
+    for (let i = 0; i < 360; i++) {
+      const i1 = {
+        p1: computeAiInput(w1, 0, pair, 'MASTER'),
+        p2: computeAiInput(w1, 1, pair, 'DEMON_KING'),
+      };
+      const i2 = {
+        p1: computeAiInput(w2, 0, pair, 'MASTER'),
+        p2: computeAiInput(w2, 1, pair, 'DEMON_KING'),
+      };
+      stepWorld(w1, i1, pair);
+      stepWorld(w2, i2, pair);
+    }
+
+    expect(computeWorldHash(w1)).toBe(computeWorldHash(w2));
+  });
+
+  it('魔王级 AI（Lv.6）镜像对决显著碾压萌新级 AI（Lv.1）', () => {
+    const pair: [NinjaConfig, NinjaConfig] = [BOHE_CAT_CONFIG, BOHE_CAT_CONFIG];
+    const world = createInitialWorld(pair[0], pair[1]);
+
+    for (let i = 0; i < 1800 && world.winnerSlot === null; i++) {
+      const p1 = computeAiInput(world, 0, pair, 'DEMON_KING');
+      const p2 = computeAiInput(world, 1, pair, 'PUPPY');
+      stepWorld(world, { p1, p2 }, pair);
+    }
+
+    expect(world.fighters[0].hp).toBeGreaterThan(world.fighters[1].hp + 2500);
+  });
+
+  it('霸主级 AI（Lv.5）识破对手格挡窗并主动改用破霸体抓取反制', () => {
+    const pair: [NinjaConfig, NinjaConfig] = [GOUDIE_PUPPY_CONFIG, GOUJUN_BEAR_CONFIG];
+    const world = createInitialWorld(pair[0], pair[1]);
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(555);
+    stepWorld(world, { p1: InputBit.NONE, p2: InputBit.SKILL2 }, pair);
+    for (let i = 0; i < 4; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+    }
+
+    const aiBits = computeAiInput(world, 0, pair, 'OVERLORD');
+    expect((aiBits & InputBit.ATTACK) !== 0).toBe(false);
+    expect((aiBits & InputBit.SKILL2) !== 0).toBe(true);
+  });
+
+  it('高手及以上 AI（Lv.3+）面对迎面飞来的飞行道具主动沿 Z 轴错位躲避', () => {
+    const pair: [NinjaConfig, NinjaConfig] = [XIAOHEIZI_KUN_CONFIG, SHIQI_YOUNG_CONFIG];
+    const world = createInitialWorld(pair[0], pair[1]);
+    world.fighters[0].x = toFp(350);
+    world.fighters[1].x = toFp(580);
+
+    stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, pair);
+    for (let i = 0; i < 10; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+    }
+
+    const aiBits = computeAiInput(world, 1, pair, 'VETERAN');
+    const dodgedZ = (aiBits & (InputBit.UP | InputBit.DOWN)) !== 0;
+    expect(dodgedZ).toBe(true);
+  });
+
+  it('魔王级 AI（Lv.6）操作狗狗君面对近身突袭瞬间读招开启帽子格挡防反', () => {
+    const pair: [NinjaConfig, NinjaConfig] = [SHIQI_YOUNG_CONFIG, GOUJUN_BEAR_CONFIG];
+    const world = createInitialWorld(pair[0], pair[1]);
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(540);
+
+    stepWorld(world, { p1: InputBit.ATTACK, p2: InputBit.NONE }, pair);
+    stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+
+    const bossBits = computeAiInput(world, 1, pair, 'DEMON_KING');
+    expect((bossBits & InputBit.SKILL2) !== 0).toBe(true);
+  });
+});
+
+describe('牢大（雷霆之王）天雷引强化A与雷霆万钧机制', () => {
+  const PAIR: [NinjaConfig, NinjaConfig] = [
+    SIKONG_THUNDER_CONFIG,
+    SHIQI_YOUNG_CONFIG,
+  ];
+
+  it('1技能·奔雷疾高速突进命中回豆，并自动触发被动解锁4秒天雷强化普攻（1A连招）', () => {
+    const world = createInitialWorld(SIKONG_THUNDER_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(440);
+    world.fighters[1].x = toFp(555);
+    world.fighters[0].chakra = 0;
+
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].empoweredBasicFrames).toBeGreaterThan(200);
+
+    for (let i = 0; i < 21; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(world.fighters[0].chakra).toBe(1);
+
+    stepWorld(world, { p1: InputBit.ATTACK, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].currentMove).toBe('A_EMPOWERED');
+    for (let i = 0; i < 16; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 1300);
+  });
+
+  it('2技能·狂雷击发射球状闪电飞行道具命中击退，并解锁天雷强化普攻', () => {
+    const world = createInitialWorld(SIKONG_THUNDER_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(420);
+    world.fighters[1].x = toFp(610);
+    world.fighters[0].chakra = 0;
+
+    let sawOrb = false;
+    stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].empoweredBasicFrames).toBeGreaterThan(200);
+
+    for (let i = 0; i < 36; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+      if (world.projectiles.some((p) => p.kind === 'THUNDER_ORB')) {
+        sawOrb = true;
+      }
+    }
+
+    expect(sawOrb).toBe(true);
+    expect(world.fighters[0].chakra).toBe(1);
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 400);
+    expect(world.fighters[1].x).toBeGreaterThan(toFp(650));
+  });
+
+  it('3技能·雷霆万钧消耗4豆升空3段天雷轰炸，并进入8秒雷霆觉醒态', () => {
+    const world = createInitialWorld(SIKONG_THUNDER_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(460);
+    world.fighters[1].x = toFp(560);
+    world.fighters[0].chakra = 4;
+
+    stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].chakra).toBe(0);
+    expect(world.fighters[0].berserkFrames).toBeGreaterThan(400);
+
+    for (let i = 0; i < 64; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2200);
+    expect(world.fighters[0].berserkFrames).toBeGreaterThan(350);
   });
 });

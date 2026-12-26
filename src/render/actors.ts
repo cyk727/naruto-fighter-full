@@ -1,4 +1,5 @@
 import {paintMotion} from './fighters/mintKunMotion'
+import {drawSikong} from './fighters/sikong'
 import {BOHE_FRAMES} from './fighters/bohe'
 import {XIAOHEIZI_FRAMES} from './fighters/xiaoheizi'
 import {drawNaiwa} from './fighters/naiwa'
@@ -10,6 +11,7 @@ import {frames} from './frames'
 
 const urls:Record<string,string>={
   flowMINT_KUN:'/assets/flow-MINT_KUN.png',
+  SIKONG_THUNDER:'/assets/SIKONG_THUNDER.png',
   BOHE_CAT:'/assets/BOHE_CAT.png',
   XIAOHEIZI_KUN:'/assets/XIAOHEIZI_KUN.png',
   NAIWA_FROG:'/assets/NAIWA_FROG.png',
@@ -86,6 +88,10 @@ const origins=new WeakMap<FighterEntity,{frame:number,x:number,y:number,face:num
 // The active pose is anchored to the first hit or projectile release.
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef){
   if(!urls[kind])return
+  if(kind==='SIKONG_THUNDER' && f){
+    drawSikong(ctx,load(kind),f,m,time)
+    return
+  }
   if((kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN') && f){
     const mint=kind==='BOHE_CAT'
     paintMotion(ctx,load(kind),load('flowMINT_KUN'),mint?BOHE_FRAMES:XIAOHEIZI_FRAMES,f,m,time,mint)
