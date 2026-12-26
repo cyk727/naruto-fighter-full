@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>忍界决斗场 · 2.5D 即开即玩格斗引擎</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- 顶部极简工具条（打开页面即进战场，不遮挡操作） -->
+      <header class="floating-toolbar">
+        <div class="toolbar-left">
+          <span id="mode-pill" class="mode-pill">单人实战</span>
+          <button id="btn-switch-mode" class="pill-btn" title="切换单人陪练 / 本地2P">
+            切2P
+          </button>
+          <button id="btn-quick-reset" class="pill-btn" title="立刻重开本局">
+            重开
+          </button>
+        </div>
+
+        <div class="toolbar-right">
+          <button id="btn-open-online" class="pill-btn highlight">
+            好友联机
+          </button>
+          <button id="btn-toggle-boxes" class="pill-btn active" title="显示/隐藏 3D 判定框">
+            框
+          </button>
+          <button id="btn-toggle-touch" class="pill-btn" title="开启/关闭虚拟手柄">
+            手柄
+          </button>
+          <button id="btn-fullscreen" class="pill-btn" title="全屏横屏体验">
+            全屏
+          </button>
+        </div>
+      </header>
+
+      <!-- 主舞台（PC 居中 16:9，手机横屏全铺，手机竖屏居上） -->
+      <main class="arena-container">
+        <div class="stage-frame">
+          <canvas id="game-canvas" width="960" height="540"></canvas>
+
+          <!-- 联机状态浮条（等待好友加入 / 自动进房提示） -->
+          <div id="toast-banner" class="toast-banner hidden"></div>
+
+          <!-- 对局结束浮层 -->
+          <section id="result-overlay" class="modal-overlay hidden">
+            <div class="modal-card compact">
+              <h2 id="result-title">K.O.</h2>
+              <p id="result-subtitle"></p>
+              <div class="modal-actions">
+                <button id="btn-rematch" class="btn primary">再来一局</button>
+                <button id="btn-result-solo" class="btn secondary">回单人实战</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 手机端虚拟摇杆与火影手游风格弧形按键层（横屏透明叠加，竖屏位于下方掌机区） -->
+        <section id="touch-layer" class="touch-layer" aria-label="移动端虚拟手柄">
+          <div id="touch-stick-zone" class="touch-stick-zone">
+            <div id="touch-stick-base" class="stick-base">
+              <div id="touch-stick-knob" class="stick-knob"></div>
+            </div>
+          </div>
+
+          <div class="touch-buttons-zone">
+            <button id="touch-btn-sub" class="action-btn btn-sub" type="button">
+              <span class="btn-label">替身</span>
+              <span class="btn-cd"></span>
+            </button>
+            <button id="touch-btn-skill1" class="action-btn btn-s1" type="button">
+              <span class="btn-label">1技</span>
+              <span class="btn-cd"></span>
+            </button>
+            <button id="touch-btn-skill2" class="action-btn btn-s2" type="button">
+              <span class="btn-label">2技</span>
+              <span class="btn-cd"></span>
+            </button>
+            <button id="touch-btn-ultimate" class="action-btn btn-ult" type="button">
+              <span class="btn-label">奥义</span>
+              <span class="btn-cd"></span>
+            </button>
+            <button id="touch-btn-attack" class="action-btn btn-atk" type="button">
+              <span class="btn-label">普攻</span>
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <!-- 桌面端底部按键提示条（手机端自动隐藏） -->
+      <footer class="desktop-footer">
+        <span><strong>1P:</strong> <code>WASD</code> 移动 · <code>J</code> 4A普攻 · <code>K/L</code> 1/2技能 · <code>I</code> 奥义 · <code>U/Space</code> 替身</span>
+        <span><strong>2P:</strong> <code>↑←↓→</code> 移动 · <code>Num1~5</code> 攻击/技能/替身/奥义</span>
+      </footer>
+
+      <!-- 轻量好友联机弹窗（随时点击“好友联机”呼出，不影响即开即玩） -->
+      <section id="online-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2>好友房间联机（一链直达）</h2>
+            <button id="btn-close-online" class="icon-close" type="button">✕</button>
+          </div>
+
+          <div class="online-block">
+            <button id="btn-create-room" class="btn primary full">
+              一键建房并复制邀请链接
+            </button>
+            <div id="invite-box" class="invite-box hidden">
+              <input id="invite-link-input" type="text" readonly />
+              <button id="btn-copy-invite" class="btn accent" type="button">复制</button>
+              <button id="btn-share-invite" class="btn secondary hidden" type="button">分享</button>
+            </div>
+          </div>
+
+          <div class="divider">或输入好友房间码加入</div>
+
+          <div class="online-row">
+            <input
+              id="room-code-input"
+              type="text"
+              maxlength="6"
+              autocomplete="off"
+              autocapitalize="characters"
+              placeholder="输入 6 位房间码（如 AB12CD）"
+            />
+            <button id="btn-join-room" class="btn accent" type="button">加入开战</button>
+          </div>
+
+          <details class="advanced-ws">
+            <summary>高级设置（联机服务器地址，默认自动同源连接）</summary>
+            <input id="server-url" type="text" placeholder="自动使用当前站点 /ws" />
+          </details>
+
+          <div id="online-status" class="online-status">
+            建房后把邀请链接发到微信/QQ，朋友手机点开即可直接进房对战。
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="/src/client/main.ts"></script>
+  </body>
+</html>
