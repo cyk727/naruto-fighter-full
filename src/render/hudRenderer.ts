@@ -6,11 +6,23 @@ import type { SessionStatusInfo } from '../net/types';
 const portraits:Record<string,number[]> = {
   shiqi_young:[100,136,348], goudie_puppy:[545,263,325], waigua_puppy:[1040,285,337]
 };
+const newcomers:Record<string,HTMLImageElement>={}
+for(const [id,url] of Object.entries({haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
+  const img=new Image()
+  img.src=url
+  newcomers[id]=img
+}
 const snow = new Image();
 snow.src='/assets/wanzi.png';
 const atlas = new Image();
 atlas.src='/assets/roster.png';
 export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:number,size:number){
+  const portrait=newcomers[id]
+  if(portrait?.naturalWidth){
+    const d=portrait.naturalWidth*.65
+    ctx.drawImage(portrait,0,0,d,d,x,y,size,size)
+    return
+  }
   if(id==='wanzi_puppy' && snow.naturalWidth){
     ctx.drawImage(snow,80,0,815,815,x,y,size,size);
     return;
@@ -150,7 +162,7 @@ function drawPlayerBar(
       cd: fighter.skill1CooldownFrames,
       color: fighter.weaponDropped ? '#64748b' : '#38bdf8',
     },
-    { label: '2技', cd: fighter.skill2CooldownFrames, color: '#a855f7' },
+    fighter.skill2Stage2Frames>0 ? {label:'扫尾'+(fighter.skill2Stage2Frames/60).toFixed(1),cd:0,color:'#ffda64'} : { label: '2技', cd: fighter.skill2CooldownFrames, color: '#a855f7' },
     { label: '替身', cd: fighter.subCooldownFrames, color: '#f97316' },
   ];
 

@@ -4,6 +4,10 @@ import {frames} from './frames'
 
 const sheets:Record<string,HTMLImageElement>={}
 for (const [kind,url] of Object.entries({
+  HAHA_PUPPY:'/assets/HAHA_PUPPY.png',
+  GOUYE_PUPPY:'/assets/GOUYE_PUPPY.png',
+  plusHAHA_PUPPY:'/assets/plus-HAHA_PUPPY.png',
+  plusGOUYE_PUPPY:'/assets/plus-GOUYE_PUPPY.png',
   plusSHIQI_YOUNG:'/assets/plus-SHIQI_YOUNG.png',
   plusGOUDIE_PUPPY:'/assets/plus-GOUDIE_PUPPY.png',
   plusWAIGUA_PUPPY:'/assets/plus-WAIGUA_PUPPY.png',
@@ -57,6 +61,22 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
         break
       case 'TAIL_SWEEP':case 'TAIL_GRAB':id=sequence([20,21,24],[25,10],[26,27,21,16]);break
       case 'CLAW_FLURRY':id=sequence([26,17,22], [23,9,8,23,9],[22,20,21,16]);break
+      case 'SPIN_ATTACK':
+        id=sequence([17,24],[24,25,10,26,24,25,10,26],[27,21,16]);break
+      case 'DIZZY_ARMOR':
+        id=sequence([26,21,28],[28,12,28],[28,21,16]);break
+      case 'SPIT_DROOL':case 'DROOL_CANNON':
+        id=sequence([17,29,29],[30,15,30],[31,29,21,16]);break
+      case 'POUNCE_GRAB':
+        id=sequence([16,17,5,18],[19,7,6],[20,27,21,16]);break
+      case 'ROLL_BALL':
+        id=t<5?17:t<=44?28:t<48?27:21;break
+      case 'SKY_GRAB':
+        id=sequence([17,5,18],[29,22,23],[8,20,21]);break
+      case 'GROUND_SLAM':
+        id=sequence([29,30,30],[31,27],[21,17,16]);break
+      case 'RIFT_BLAST':
+        id=sequence([17,22,29,30],[31,15,31,15],[27,21,16]);break
       case 'ICE_BREATH':id=sequence([17,28,29],[30,15],[30,29,21,16]);break
       case 'PUSH_SNOWBALL':id=sequence([17,22,8],[23,9],[20,27,21,16]);break
       default:id=sequence([17,28,29],[30,31,11],[31,29,21,16])
@@ -71,12 +91,20 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     id-=16
   }
   const [sx,sy,w,h]=(extra?transitions:frames)[kind][id]
-  const scale=boy?.495:kind==='GOUDIE_PUPPY'?.374:kind==='WANZI_PUPPY'?(extra?.36:.343):.335
+  const scale=boy?.495:kind==='HAHA_PUPPY'?(extra?.325:.35):kind==='GOUYE_PUPPY'?.37:kind==='GOUDIE_PUPPY'?.374:kind==='WANZI_PUPPY'?(extra?.36:.343):.335
   const pad=4
   const width=(w+2*pad)*scale,height=(h+2*pad)*scale
+  const rolling=style==='ROLL_BALL'&&t>=5&&t<=44
+  if(rolling)x=0
+  if(style==='DIZZY_ARMOR')x=5*Math.sin(t*.47)
   const left=x-width*(boy&&!extra&&id===4?.43:.5)
   const top=-height+pad*scale-lift
   ctx.save()
+  if(rolling){
+    ctx.translate(0,-height/2)
+    ctx.rotate((t-5)*.42)
+    ctx.translate(0,height/2)
+  }
   ctx.imageSmoothingEnabled=true
   ctx.imageSmoothingQuality='high'
   const paint=(dx:number)=>ctx.drawImage(sheet,sx-pad,sy-pad,w+pad*2,h+pad*2,left+dx,top,width,height)

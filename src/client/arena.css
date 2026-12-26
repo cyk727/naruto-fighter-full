@@ -102,3 +102,16 @@ article,.choices{--tint:#ff8766;--wash:#ba301c}
  .touch-buttons-zone .btn-sub{bottom:78px;right:175px}
  .touch-buttons-zone .btn-ult{bottom:116px;right:19px}
 }
+
+.haha_puppy{background-image:url('/assets/haha.png')}
+.gouye_puppy{background-image:url('/assets/gouye.png')}
+.art.haha_puppy,.art.gouye_puppy{background-size:contain;background-position:center}
+.face.haha_puppy,.face.gouye_puppy{background-size:145% auto;background-position:10% top}
+.choices>div{gap:.55vw}
+#roster-modal .choices button{width:min(5vw,11dvh);aspect-ratio:.84}
+@media(orientation:portrait){
+  .choices>div{display:grid;grid-template-columns:repeat(3,1fr);gap:1vw 2vw}
+  #roster-modal .choices button{width:min(11vw,7dvh);aspect-ratio:1}
+  .choices label{margin-bottom:.6dvh}
+  .deck{grid-template-rows:65% 35%}
+}

@@ -38,6 +38,7 @@ export type MoveSlot =
   | 'A_EMPOWERED'
   | 'SKILL1'
   | 'SKILL2'
+  | 'SKILL2_B'
   | 'ULTIMATE';
 
 export type ProjectileKind =
@@ -50,7 +51,8 @@ export type ProjectileKind =
   | 'PUPPY_WAIGUA'
   | 'PUPPY_WANZI'
   | 'ICE_BREATH'
-  | 'SNOWBALL';
+  | 'SNOWBALL'
+  | 'DROOL_SHOT';
 
 export type MoveVisualStyle =
   | 'PUNCH'
@@ -74,6 +76,15 @@ export type MoveVisualStyle =
   | 'ICE_PILLAR'
   | 'PUSH_SNOWBALL'
   | 'BROTHERS_BRAWL'
+  | 'SPIN_ATTACK'
+  | 'DIZZY_ARMOR'
+  | 'SPIT_DROOL'
+  | 'POUNCE_GRAB'
+  | 'DROOL_CANNON'
+  | 'SKY_GRAB'
+  | 'GROUND_SLAM'
+  | 'ROLL_BALL'
+  | 'RIFT_BLAST'
   | 'ULTIMATE';
 
 export interface HitboxDef {
@@ -151,6 +162,26 @@ export interface CancelWindow extends FrameWindow {
   nextMoves: MoveSlot[];
 }
 
+export interface SteerableWindow {
+  startFrame: number;
+  endFrame: number;
+  speedX: number;
+  speedZ: number;
+  /** 不按方向时是否保持当前朝向继续滚动 */
+  defaultForward?: boolean;
+}
+
+export interface HazardSpawnDef {
+  frame: number;
+  kind: 'GROUND_CRACK';
+  offsetX: number;
+  width: number;
+  zHalfWidth: number;
+  lifetimeFrames: number;
+  tickIntervalFrames: number;
+  damagePerTick: number;
+}
+
 export interface MoveDef {
   id: MoveSlot;
   name: string;
@@ -165,6 +196,12 @@ export interface MoveDef {
   grantBerserkFrames?: number;
   /** 施放招式时触发确定性三选一外挂效果（无敌3s / 瞬身敌人身后 / 加速5s） */
   randomCheatEffect?: boolean;
+  /** 若该 SKILL2 未命中任何敌人，收招时解锁 SKILL2_B 二段技能的窗口帧数 */
+  unlockStage2OnMissFrames?: number;
+  /** 招式期间可自由用方向键/摇杆控制移动（如狗爷 1 技能团成球撞击） */
+  steerable?: SteerableWindow;
+  /** 招式在指定帧于地面留下持续伤害区域（如狗爷 3 技能地面小裂痕） */
+  spawnHazard?: HazardSpawnDef;
   motions: MotionImpulseDef[];
   hitboxes: HitboxDef[];
   projectiles?: ProjectileSpawnDef[];
@@ -175,7 +212,14 @@ export interface NinjaConfig {
   name: string;
   title: string;
   /** 角色专属外观样式标识 */
-  appearance?: 'PROTOTYPE' | 'SHIQI_YOUNG' | 'GOUDIE_PUPPY' | 'WAIGUA_PUPPY' | 'WANZI_PUPPY';
+  appearance?:
+    | 'PROTOTYPE'
+    | 'SHIQI_YOUNG'
+    | 'GOUDIE_PUPPY'
+    | 'WAIGUA_PUPPY'
+    | 'WANZI_PUPPY'
+    | 'HAHA_PUPPY'
+    | 'GOUYE_PUPPY';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
   /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */
@@ -229,6 +273,8 @@ export interface FighterEntity {
   subCooldownFrames: number;
   skill1CooldownFrames: number;
   skill2CooldownFrames: number;
+  /** 二技能二段（SKILL2_B）可用剩余窗口帧数（如哈哈 2 技能扑空后解锁甩尾横扫） */
+  skill2Stage2Frames: number;
   /** 当前是否处于丢刀/无武器状态（如拾柒 1 技能飞刀未回收） */
   weaponDropped: boolean;
   /** 捡起掉落武器后获得的强化平A剩余有效帧数 */
@@ -289,6 +335,20 @@ export interface GroundItemEntity {
   y: number;
   remainingFrames: number;
   ageFrames: number;
+}
+
+export interface HazardZoneEntity {
+  id: number;
+  ownerSlot: PlayerSlot;
+  kind: 'GROUND_CRACK';
+  x: number;
+  z: number;
+  width: number;
+  zHalfWidth: number;
+  remainingFrames: number;
+  tickCooldownFrames: number;
+  tickIntervalFrames: number;
+  damagePerTick: number;
 }
 
 export interface DecoyEntity {
@@ -391,6 +451,7 @@ export interface WorldState {
   projectiles: ProjectileEntity[];
   decoys: DecoyEntity[];
   groundItems: GroundItemEntity[];
+  hazardZones: HazardZoneEntity[];
   /** 当前逻辑帧产生的表现层事件（每帧清空） */
   events: GameEvent[];
 }

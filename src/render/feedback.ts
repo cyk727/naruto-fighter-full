@@ -137,8 +137,16 @@ export function paintSkill(ctx:Brush,m:MoveDef,t:number){
       ctx.fillStyle=n===0?'#ffffff':n%2?'#87e6ff99':'#ffda8766'
       shard(ctx,dash?-112+q*39:20+q*22,(dash?-54:-87)+n*(dash?13:4),n===0?98:66-7*Math.abs(n),n===0?3:1)
     }
-  }else if(id==='ULTIMATE'||id==='BERSERK_ROAR'||id==='ICE_PILLAR'||id==='WAIGUA_CHEAT'||id==='BROTHERS_BRAWL'||id==='PUSH_SNOWBALL'||id==='ICE_BREATH'||id==='TAIL_GRAB'){
-    const tone=id==='BERSERK_ROAR'?'#ff6837':id==='ULTIMATE'?gold:ice
+  }else if(id==='ROLL_BALL'||id==='SPIN_ATTACK'){
+    const spin=id==='SPIN_ATTACK'
+    ctx.translate(0,spin?-38:-40)
+    if(spin)ctx.scale(1,.47)
+    for(let n=0;n<3;n++){
+      const a=t*.39+n*2.094
+      sweep(ctx,0,0,(spin?63:43)+n*3,a,a+1.98,.55,n===0?gold:ice)
+    }
+  }else if(id==='ULTIMATE'||id==='DROOL_CANNON'||id==='RIFT_BLAST'||id==='GROUND_SLAM'||id==='POUNCE_GRAB'||id==='BERSERK_ROAR'||id==='ICE_PILLAR'||id==='WAIGUA_CHEAT'||id==='BROTHERS_BRAWL'||id==='PUSH_SNOWBALL'||id==='ICE_BREATH'||id==='TAIL_GRAB'){
+    const tone=id==='RIFT_BLAST'?'#b582ff':id==='BERSERK_ROAR'?'#ff6837':id==='ULTIMATE'?gold:ice
     const p=t/m.totalFrames
     ctx.globalAlpha*=Math.sin(Math.PI*p)*.8
     ctx.scale(1,.34)

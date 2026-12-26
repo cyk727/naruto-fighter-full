@@ -10,7 +10,7 @@ import {
   ROUND_TIME_FRAMES,
   toFp,
 } from './constants';
-import { resolveCombatCollisions } from './combat';
+import { isFighterInvulnerable, resolveCombatCollisions } from './combat';
 import { stepFighterFSM } from './fighterFsm';
 import { clampInt, stepFighterPhysics } from './physics';
 import type {
@@ -54,6 +54,7 @@ function createFighter(
     subCooldownFrames: 0,
     skill1CooldownFrames: 0,
     skill2CooldownFrames: 0,
+    skill2Stage2Frames: 0,
     weaponDropped: false,
     empoweredBasicFrames: 0,
     berserkFrames: 0,
@@ -86,6 +87,7 @@ export function createInitialWorld(
     projectiles: [],
     decoys: [],
     groundItems: [],
+    hazardZones: [],
     events: [],
   };
 }
@@ -233,6 +235,54 @@ export function stepWorld(
     }
   }
   world.groundItems = remainingGroundItems;
+
+  // 8. 地面持续伤害区域（如狗爷 3 技能结束后留下的小裂痕，敌人碰到持续扣血）
+  const remainingHazards = [];
+  for (const hz of world.hazardZones) {
+    hz.remainingFrames -= 1;
+    if (hz.tickCooldownFrames > 0) hz.tickCooldownFrames -= 1;
+
+    if (hz.remainingFrames > 0 && world.winnerSlot === null) {
+      const enemySlot = hz.ownerSlot === 0 ? 1 : 0;
+      const enemy = world.fighters[enemySlot];
+      const enemyCfg = configs[enemySlot];
+      const halfW = Math.trunc(hz.width / 2);
+
+      if (
+        hz.tickCooldownFrames === 0 &&
+        enemy.y <= toFp(26) &&
+        !isFighterInvulnerable(enemy, enemyCfg) &&
+        Math.abs(enemy.x - hz.x) <= halfW &&
+        Math.abs(enemy.z - hz.z) <= hz.zHalfWidth
+      ) {
+        hz.tickCooldownFrames = hz.tickIntervalFrames;
+        enemy.hp = Math.max(0, enemy.hp - hz.damagePerTick);
+        world.events.push({
+          type: 'HIT',
+          attackerSlot: hz.ownerSlot,
+          defenderSlot: enemySlot,
+          x: enemy.x,
+          z: enemy.z,
+          y: enemy.y + toFp(24),
+          damage: hz.damagePerTick,
+          comboCount: 0,
+          isAir: false,
+          isUltimate: false,
+          blockedByArmor: false,
+        });
+        if (enemy.hp <= 0) {
+          enemy.state = 'KO';
+          enemy.stateFrame = 0;
+          enemy.currentMove = null;
+          world.winnerSlot = hz.ownerSlot;
+          world.events.push({ type: 'KO', winnerSlot: hz.ownerSlot });
+        }
+      }
+
+      remainingHazards.push(hz);
+    }
+  }
+  world.hazardZones = remainingHazards;
 }
 
 /**
@@ -253,6 +303,7 @@ export function cloneWorldState(world: WorldState): WorldState {
     projectiles: world.projectiles.map((p) => ({ ...p })),
     decoys: world.decoys.map((d) => ({ ...d })),
     groundItems: world.groundItems.map((g) => ({ ...g })),
+    hazardZones: world.hazardZones.map((h) => ({ ...h })),
     events: [],
   };
 }
@@ -298,6 +349,7 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.subCooldownFrames);
     mix(f.skill1CooldownFrames);
     mix(f.skill2CooldownFrames);
+    mix(f.skill2Stage2Frames);
     mix(f.weaponDropped ? 1 : 0);
     mix(f.empoweredBasicFrames);
     mix(f.berserkFrames);
@@ -322,6 +374,15 @@ export function computeWorldHash(world: WorldState): number {
     mix(g.x);
     mix(g.z);
     mix(g.remainingFrames);
+  }
+
+  mix(world.hazardZones.length);
+  for (const h of world.hazardZones) {
+    mix(h.id);
+    mix(h.x);
+    mix(h.z);
+    mix(h.remainingFrames);
+    mix(h.tickCooldownFrames);
   }
 
   return hash >>> 0;

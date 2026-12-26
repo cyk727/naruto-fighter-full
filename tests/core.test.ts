@@ -1,3 +1,5 @@
+import { GOUYE_PUPPY_CONFIG } from '../src/content/fighters/gouyePuppy';
+import { HAHA_PUPPY_CONFIG } from '../src/content/fighters/hahaPuppy';
 import { describe, expect, it } from 'vitest';
 import { PROTOTYPE_FIGHTER } from '../src/content/fighterTemplate';
 import { GOUDIE_PUPPY_CONFIG } from '../src/content/fighters/goudiePuppy';
@@ -456,5 +458,150 @@ describe('hitstop button buffering', () => {
       chained ||= w.fighters[0].currentMove==='A2';
     }
     expect(chained).toBe(tap);
+  });
+});
+
+describe('哈哈（HAHA）专属战斗机制', () => {
+  const PAIR: [NinjaConfig, NinjaConfig] = [
+    HAHA_PUPPY_CONFIG,
+    SHIQI_YOUNG_CONFIG,
+  ];
+
+  it('1技能·吐水（口水）发射口水弹命中敌人造成伤害并减速', () => {
+    const world = createInitialWorld(HAHA_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(620);
+
+    let spawned = false;
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 32; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+      if (world.events.some((e) => e.type === 'PROJECTILE_SPAWN' && e.kind === 'DROOL_SHOT')) {
+        spawned = true;
+      }
+    }
+
+    expect(spawned).toBe(true);
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp);
+    expect(world.fighters[1].slowFrames).toBeGreaterThan(0);
+  });
+
+  it('2技能·向前扑：扑空解锁二段甩尾横扫（SKILL2_B），扑中则直接抓取且不解锁二段', () => {
+    // 扑空分支 -> 解锁 SKILL2_B
+    const wMiss = createInitialWorld(HAHA_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    wMiss.fighters[0].x = toFp(300);
+    wMiss.fighters[1].x = toFp(1050);
+
+    stepWorld(wMiss, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 30; i++) {
+      stepWorld(wMiss, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(wMiss.fighters[0].skill2Stage2Frames).toBeGreaterThan(100);
+
+    // 再次按下 2 技能触发二段大尾巴横扫
+    stepWorld(wMiss, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    expect(wMiss.fighters[0].currentMove).toBe('SKILL2_B');
+    expect(wMiss.fighters[0].skill2Stage2Frames).toBe(0);
+
+    // 扑中分支 -> 抓取强控，不解锁二段
+    const wHit = createInitialWorld(HAHA_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    wHit.fighters[0].x = toFp(500);
+    wHit.fighters[1].x = toFp(575);
+    stepWorld(wHit, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 34; i++) {
+      stepWorld(wHit, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(wHit.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp);
+    expect(wHit.fighters[0].skill2Stage2Frames).toBe(0);
+  });
+
+  it('平A五段（晕了）期间自带霸体，受击不会被打断硬直', () => {
+    const world = createInitialWorld(HAHA_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(500);
+    world.fighters[1].x = toFp(545);
+    // 直接切入 5A 晕了状态测试霸体窗口
+    world.fighters[0].state = 'ATTACK';
+    world.fighters[0].currentMove = 'A5';
+    world.fighters[0].stateFrame = 2;
+
+    // P2 发起普攻命中处于 5A 的哈哈
+    stepWorld(world, { p1: InputBit.NONE, p2: InputBit.ATTACK }, PAIR);
+    for (let i = 0; i < 10; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(world.fighters[0].hp).toBeLessThan(HAHA_PUPPY_CONFIG.maxHp);
+    expect(world.fighters[0].state).toBe('ATTACK');
+    expect(world.fighters[0].currentMove).toBe('A5');
+  });
+
+  it('3技能·口水蓄力炮消耗4豆并造成多段爆发高伤与减速', () => {
+    const world = createInitialWorld(HAHA_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].chakra = 4;
+    world.fighters[0].x = toFp(420);
+    world.fighters[1].x = toFp(610);
+
+    stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].chakra).toBe(0);
+
+    for (let i = 0; i < 58; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2200);
+    expect(world.fighters[1].slowFrames).toBeGreaterThan(60);
+  });
+});
+
+describe('狗爷（GOU YE）专属战斗机制', () => {
+  const PAIR: [NinjaConfig, NinjaConfig] = [
+    GOUYE_PUPPY_CONFIG,
+    SHIQI_YOUNG_CONFIG,
+  ];
+
+  it('1技能·团成一个球滚动期间可自由控制2.5D方向并撞击敌人', () => {
+    const world = createInitialWorld(GOUYE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(400);
+    world.fighters[0].z = toFp(100);
+    world.fighters[1].x = toFp(560);
+    world.fighters[1].z = toFp(150);
+
+    const startZ = world.fighters[0].z;
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+
+    // 滚动期间按住右下方向，验证 Z 轴确实向下转向并撞到敌人
+    for (let i = 0; i < 35; i++) {
+      stepWorld(world, { p1: InputBit.RIGHT | InputBit.DOWN, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.fighters[0].z).toBeGreaterThan(startZ + toFp(25));
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp);
+  });
+
+  it('3技能·裂地轰击结束后地面留下小裂痕，敌人碰到会持续扣血', () => {
+    const world = createInitialWorld(GOUYE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].chakra = 4;
+    world.fighters[0].x = toFp(350);
+    world.fighters[0].z = toFp(120);
+    // 先把对手放远，确保对手不受奥义本体伤害，专门测试踩到地面裂痕的扣血
+    world.fighters[1].x = toFp(1100);
+    world.fighters[1].z = toFp(120);
+
+    stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 58; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.hazardZones.length).toBe(1);
+    const crack = world.hazardZones[0];
+    expect(crack.kind).toBe('GROUND_CRACK');
+
+    // 把对手移到地面裂痕上，验证会持续触发扣血
+    world.fighters[1].x = crack.x;
+    world.fighters[1].z = crack.z;
+    const hpBefore = world.fighters[1].hp;
+
+    for (let i = 0; i < 40; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(world.fighters[1].hp).toBeLessThan(hpBefore - 200);
   });
 });

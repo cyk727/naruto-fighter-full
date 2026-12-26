@@ -226,7 +226,11 @@ export class TouchControls {
     if (!this.enabled) return;
 
     this.updateCooldownBadge(this.btnSkill1, fighter.skill1CooldownFrames);
-    this.updateCooldownBadge(this.btnSkill2, fighter.skill2CooldownFrames);
+    const second = fighter.skill2Stage2Frames > 0;
+    this.updateCooldownBadge(this.btnSkill2, second ? 0 : fighter.skill2CooldownFrames);
+    this.btnSkill2.el.classList.toggle('empowered',second);
+    const label = this.btnSkill2.el.querySelector('.btn-label');
+    if(label)label.textContent=second?'扫尾':'2技';
     this.updateCooldownBadge(this.btnSubstitute, fighter.subCooldownFrames);
 
     // 普攻键同步：无刀禁平A / 强化平A 就绪

@@ -44,6 +44,7 @@ function canUseMove(fighter: FighterEntity, config: NinjaConfig, slot: MoveSlot)
   if (fighter.chakra < move.chakraCost) return false;
   if (slot === 'SKILL1' && fighter.skill1CooldownFrames > 0) return false;
   if (slot === 'SKILL2' && fighter.skill2CooldownFrames > 0) return false;
+  if (slot === 'SKILL2_B' && fighter.skill2Stage2Frames <= 0) return false;
   if (config.disableNormalWithoutWeapon && fighter.weaponDropped) {
     if (isNormalMoveSlot(slot) || slot === 'SKILL1') {
       return false;
@@ -92,6 +93,11 @@ function startMove(
     fighter.skill1CooldownFrames = move.cooldownFrames;
   } else if (slot === 'SKILL2') {
     fighter.skill2CooldownFrames = move.cooldownFrames;
+  } else if (slot === 'SKILL2_B') {
+    fighter.skill2Stage2Frames = 0;
+    if (move.cooldownFrames > 0) {
+      fighter.skill2CooldownFrames = Math.max(fighter.skill2CooldownFrames, move.cooldownFrames);
+    }
   }
 
   if (move.grantBerserkFrames && move.grantBerserkFrames > 0) {
@@ -236,15 +242,21 @@ function pickRequestedAttack(
   bits: number,
   allowed?: MoveSlot[]
 ): MoveSlot | null {
+  const skill2Slot: MoveSlot =
+    fighter.skill2Stage2Frames > 0 && config.moves.SKILL2_B ? 'SKILL2_B' : 'SKILL2';
   const candidates: Array<[InputBit, MoveSlot]> = [
     [InputBit.ULTIMATE, 'ULTIMATE'],
-    [InputBit.SKILL2, 'SKILL2'],
+    [InputBit.SKILL2, skill2Slot],
     [InputBit.SKILL1, 'SKILL1'],
   ];
 
   for (const [bit, slot] of candidates) {
     if (isJustPressed(bits, fighter.prevInputBits, bit)) {
-      if ((!allowed || allowed.includes(slot)) && canUseMove(fighter, config, slot)) {
+      const slotAllowed =
+        !allowed ||
+        allowed.includes(slot) ||
+        (slot === 'SKILL2_B' && allowed.includes('SKILL2'));
+      if (slotAllowed && canUseMove(fighter, config, slot)) {
         return slot;
       }
     }
@@ -301,6 +313,7 @@ export function stepFighterFSM(
   if (fighter.skill2CooldownFrames > 0) {
     fighter.skill2CooldownFrames = Math.max(0, fighter.skill2CooldownFrames - cdTick);
   }
+  if (fighter.skill2Stage2Frames > 0) fighter.skill2Stage2Frames -= 1;
   if (fighter.empoweredBasicFrames > 0) fighter.empoweredBasicFrames -= 1;
   if (fighter.berserkFrames > 0) fighter.berserkFrames -= 1;
   if (fighter.grabbedByTailFrames > 0) fighter.grabbedByTailFrames -= 1;
@@ -376,6 +389,50 @@ export function stepFighterFSM(
             fighter.vy = toFp(m.vy);
           }
         }
+      }
+
+      // 1.5 招式期间可自由操控方向移动（如狗爷 1 技能团成一个球滚撞）
+      if (
+        move.steerable &&
+        fighter.stateFrame >= move.steerable.startFrame &&
+        fighter.stateFrame <= move.steerable.endFrame
+      ) {
+        const sdx = getHorizontalAxis(bits);
+        const sdz = getDepthAxis(bits);
+        if (sdx !== 0) {
+          fighter.facing = sdx;
+        }
+        if (sdx !== 0 || sdz !== 0) {
+          const diagPct = sdx !== 0 && sdz !== 0 ? 71 : 100;
+          fighter.vx = Math.trunc((sdx * toFp(move.steerable.speedX) * diagPct) / 100);
+          fighter.vz = Math.trunc((sdz * toFp(move.steerable.speedZ) * diagPct) / 100);
+        } else if (move.steerable.defaultForward) {
+          fighter.vx = fighter.facing * toFp(move.steerable.speedX);
+          fighter.vz = 0;
+        }
+      }
+
+      // 1.8 在地面生成持续伤害裂痕区域（如狗爷 3 技能结束留下的小裂痕）
+      if (move.spawnHazard && move.spawnHazard.frame === fighter.stateFrame) {
+        const hz = move.spawnHazard;
+        const hzX = clampInt(
+          fighter.x + fighter.facing * toFp(hz.offsetX),
+          ARENA_MIN_X,
+          ARENA_MAX_X
+        );
+        world.hazardZones.push({
+          id: world.nextEntityId++,
+          ownerSlot: fighter.slot,
+          kind: hz.kind,
+          x: hzX,
+          z: fighter.z,
+          width: toFp(hz.width),
+          zHalfWidth: toFp(hz.zHalfWidth),
+          remainingFrames: hz.lifetimeFrames,
+          tickCooldownFrames: 0,
+          tickIntervalFrames: hz.tickIntervalFrames,
+          damagePerTick: hz.damagePerTick,
+        });
       }
 
       // 2. 生成飞行道具
@@ -458,8 +515,15 @@ export function stepFighterFSM(
         }
       }
 
-      // 4. 招式结束回到待机
+      // 4. 招式结束回到待机（若配置了未命中解锁二段，且本次招式未命中任何敌人，则解锁 SKILL2_B）
       if (fighter.stateFrame >= move.totalFrames) {
+        if (
+          moveSlot === 'SKILL2' &&
+          move.unlockStage2OnMissFrames &&
+          fighter.moveHitIds.length === 0
+        ) {
+          fighter.skill2Stage2Frames = move.unlockStage2OnMissFrames;
+        }
         fighter.state = 'IDLE';
         fighter.stateFrame = 0;
         fighter.currentMove = null;

@@ -1,3 +1,5 @@
+import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
+import {drawGouyeMoveVisual,drawGroundCrackHazard} from './fighters/gouyeRenderer';
 import {advanceFeedback, paintImpact, zoomImpact, paintSkill} from './feedback';
 import {drawActor} from './actors';
 import { paintGarden } from './garden';
@@ -80,6 +82,7 @@ export class CanvasRenderer {
       ctx.fillRect(0, 0, w, h);
     }
 
+    for(const zone of world.hazardZones)drawGroundCrackHazard(ctx,zone,this.camera.x,GROUND_BASE_Y,world.frame);
     // 2. Z 轴深度排序绘制（角色 + 掉落短刀 + 木桩 + 飞行道具）
     type RenderItem =
       | { kind: 'fighter'; z: number; entity: FighterEntity; cfg: NinjaConfig }
@@ -294,7 +297,7 @@ export class CanvasRenderer {
     const isPuppy =
       cfg.appearance === 'GOUDIE_PUPPY' ||
       cfg.appearance === 'WAIGUA_PUPPY' ||
-      cfg.appearance === 'WANZI_PUPPY';
+      cfg.appearance === 'WANZI_PUPPY' || cfg.appearance === 'GOUYE_PUPPY' || cfg.appearance === 'HAHA_PUPPY';
     const ty=sy-(isPuppy?116:166);
     ctx.shadowColor='#020d20';ctx.shadowBlur=5;
     ctx.fillText('P'+(f.slot+1)+(this.showDebugBoxes?' '+stateLabel:''),sx,ty);
@@ -366,7 +369,8 @@ export class CanvasRenderer {
     accentColor: string
   ): void {
     ctx.save();
-    if (drawWanziMoveVisual(ctx, style, frame)) {
+    if(style==='DROOL_CANNON'||style==='SPIT_DROOL')ctx.translate(5,-16);
+    if (drawHahaMoveVisual(ctx,style,frame)||drawGouyeMoveVisual(ctx,style,frame)||drawWanziMoveVisual(ctx, style, frame)) {
       ctx.restore();
       return;
     }
@@ -593,7 +597,9 @@ export class CanvasRenderer {
     ctx.ellipse(sx, groundY, 20, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (p.kind === 'SNOWBALL') {
+    if(p.kind==='DROOL_SHOT'){
+      drawDroolProjectile(ctx,p,sx,groundY,sy,worldFrame);
+    }else if (p.kind === 'SNOWBALL') {
       drawSnowballProjectile(ctx, p, sx, groundY, worldFrame);
     } else if (p.kind === 'ICE_BREATH') {
       // 2技能寒冰哈气冷雾团 + 冰晶颗粒
