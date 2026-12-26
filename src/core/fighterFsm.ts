@@ -429,6 +429,11 @@ export function stepFighterFSM(
         }
       }
 
+      if(move.visualStyle==='FROG_LAUGH'){
+        const wave=move.hitboxes.findIndex(h=>h.startFrame===fighter.stateFrame)
+        if(wave>=0)world.events.push({type:'LAUGH_WAVE',wave})
+      }
+
       // 1.5 招式期间可自由操控方向移动（如狗爷 1 技能团成一个球滚撞）
       if (
         move.steerable &&

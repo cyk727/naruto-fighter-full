@@ -1,3 +1,4 @@
+import {drawNaiwa} from './fighters/naiwa'
 import {drawGoujun} from './fighters/goujun'
 import {flow} from './flow'
 import type {FighterEntity,MoveDef} from '../core/types'
@@ -5,6 +6,8 @@ import {transitions} from './transitions'
 import {frames} from './frames'
 
 const urls:Record<string,string>={
+  NAIWA_FROG:'/assets/NAIWA_FROG.png',
+  plusNAIWA_FROG:'/assets/plus-NAIWA_FROG.png',
   plusGOUJUN_BEAR:'/assets/plus-GOUJUN_BEAR.png',
   GOUJUN_BEAR:'/assets/GOUJUN_BEAR.png',
   flowSHIQI_YOUNG:'/assets/flow-SHIQI_YOUNG.png',
@@ -76,6 +79,11 @@ const origins=new WeakMap<FighterEntity,{frame:number,x:number,y:number,face:num
 // The active pose is anchored to the first hit or projectile release.
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef){
   if(!urls[kind])return
+  if(kind==='NAIWA_FROG' && f){
+    const main=load(kind)
+    if(main.image.width)drawNaiwa(ctx,main,load('plus'+kind),f,m)
+    return
+  }
   if(kind==='GOUJUN_BEAR' && f){
     const {image,ratio}=load(kind)
     const extra=load('plusGOUJUN_BEAR')

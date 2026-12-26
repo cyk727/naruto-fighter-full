@@ -124,6 +124,8 @@ interface HitPayload {
   hitsGrounded: boolean;
   forceKnockdown: boolean;
   isGrab: boolean;
+  breaksArmor?: boolean;
+  healOnHit?: number;
   applySlowFrames: number;
   pullToOffsetX?: number;
   chakraGain: number;
@@ -161,7 +163,7 @@ function applyHitToDefender(
     return;
   }
   // 抓取技（如狗爹 2 技能尾巴缠绕）可无视普通霸体
-  const armored = payload.isGrab ? false : hasSuperArmor(defender, defenderConfig);
+  const armored = payload.isGrab || payload.breaksArmor ? false : hasSuperArmor(defender, defenderConfig);
 
   // 连击伤害补正（每多 1 Hit 衰减 7%，保底 45%）+ 红眼狂暴增伤
   const nextCombo = armored ? defender.comboCount : defender.comboCount + 1;
@@ -181,6 +183,20 @@ function applyHitToDefender(
 
   if (grantChakra && payload.chakraGain > 0) {
     attacker.chakra = Math.min(MAX_CHAKRA, attacker.chakra + payload.chakraGain);
+  }
+  if (payload.healOnHit && payload.healOnHit > 0 && attacker.hp > 0) {
+    const healed = Math.min(attacker.maxHp - attacker.hp, payload.healOnHit);
+    if (healed > 0) {
+      attacker.hp += healed;
+      world.events.push({
+        type: 'HEAL',
+        slot: attacker.slot,
+        x: attacker.x,
+        z: attacker.z,
+        y: attacker.y + toFp(72),
+        amount: healed,
+      });
+    }
   }
   if (payload.applySlowFrames > 0) {
     defender.slowFrames = Math.max(defender.slowFrames, payload.applySlowFrames);
@@ -362,9 +378,12 @@ export function resolveCombatCollisions(
               forceKnockdown: Boolean(hb.forceKnockdown),
               isGrab: Boolean(hb.isGrab),
               applySlowFrames: hb.applySlowFrames ?? 0,
+              breaksArmor: hb.breaksArmor,
+              healOnHit: hb.healOnHit,
               pullToOffsetX: hb.pullToOffsetX,
               chakraGain: hb.chakraGain,
-              attackerFacing: attacker.facing,
+              attackerFacing: move.visualStyle==='BELLY_BOUNCE' && defender.x!==attacker.x
+                ? (defender.x>attacker.x ? 1 : -1) : attacker.facing,
               isUltimate: attacker.currentMove === 'ULTIMATE',
             },
             shouldGrant

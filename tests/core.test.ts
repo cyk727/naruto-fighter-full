@@ -1,3 +1,4 @@
+import { NAIWA_FROG_CONFIG } from '../src/content/fighters/naiwaFrog';
 import { GOUJUN_BEAR_CONFIG } from '../src/content/fighters/goujunBear';
 import { GOUYE_PUPPY_CONFIG } from '../src/content/fighters/gouyePuppy';
 import { HAHA_PUPPY_CONFIG } from '../src/content/fighters/hahaPuppy';
@@ -694,7 +695,7 @@ describe('movement and attack handoff', () => {
 describe('mobile held attack',()=>{
   const held=InputBit.HOLD_ATTACK;
   const roster=[SHIQI_YOUNG_CONFIG,GOUDIE_PUPPY_CONFIG,WAIGUA_PUPPY_CONFIG,
-    WANZI_PUPPY_CONFIG,HAHA_PUPPY_CONFIG,GOUYE_PUPPY_CONFIG,GOUJUN_BEAR_CONFIG];
+    WANZI_PUPPY_CONFIG,HAHA_PUPPY_CONFIG,GOUYE_PUPPY_CONFIG,GOUJUN_BEAR_CONFIG,NAIWA_FROG_CONFIG];
   function fight(cfg:NinjaConfig){
     const pair:[NinjaConfig,NinjaConfig]=[cfg,SHIQI_YOUNG_CONFIG];
     const w=createInitialWorld(...pair);
@@ -708,7 +709,7 @@ describe('mobile held attack',()=>{
     it(cfg.id+' repeats the entire chain without a queued follow-up after release',()=>{
       const {f,step}=fight(cfg);
       const chain:string[]=[];
-      const expected=cfg===SHIQI_YOUNG_CONFIG?['A1','A2','A3']:['A1','A2','A3','A4','A5'];
+      const expected=cfg===NAIWA_FROG_CONFIG?['A1','A2','A3','A4']:cfg===SHIQI_YOUNG_CONFIG?['A1','A2','A3']:['A1','A2','A3','A4','A5'];
       for(let t=0;t<150 && chain.length<=expected.length;t++){
         step(held);
         if(f.currentMove && !f.stateFrame)chain.push(f.currentMove);

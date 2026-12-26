@@ -91,6 +91,12 @@ export type MoveVisualStyle =
   | 'BURROW_ERUPT'
   | 'CAP_SUCTION'
   | 'CAP_GUARD'
+  | 'FROG_PALM'
+  | 'BELLY_BUMP'
+  | 'FROG_STOMP'
+  | 'BELLY_BOUNCE'
+  | 'TONGUE_PULL'
+  | 'FROG_LAUGH'
   | 'DOG_ARMY_CALL'
   | 'ULTIMATE';
 
@@ -118,6 +124,8 @@ export interface HitboxDef {
   forceKnockdown?: boolean;
   /** 是否为抓取技（可破霸体并触发尾巴/束缚缠绕控制） */
   isGrab?: boolean;
+  breaksArmor?: boolean;
+  healOnHit?: number;
   /** 命中后给敌人施加的减速帧数（如歪瓜寒冰哈气 / 冰柱） */
   applySlowFrames?: number;
   /** 命中后将敌人吸附拉向攻击者身前指定偏移（如狗狗君帽子吸入） */
@@ -247,7 +255,8 @@ export interface NinjaConfig {
     | 'WANZI_PUPPY'
     | 'HAHA_PUPPY'
     | 'GOUYE_PUPPY'
-    | 'GOUJUN_BEAR';
+    | 'GOUJUN_BEAR'
+    | 'NAIWA_FROG';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
   /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */
@@ -418,6 +427,8 @@ export interface DecoyEntity {
 }
 
 export type GameEvent =
+  | { type:'LAUGH_WAVE'; wave:number }
+  | { type: 'HEAL'; slot: PlayerSlot; x: number; z: number; y: number; amount: number }
   | {
       type: 'HIT';
       attackerSlot: PlayerSlot;

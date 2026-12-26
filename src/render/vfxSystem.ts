@@ -34,6 +34,12 @@ export class VfxSystem {
   public ingestEvents(events: GameEvent[]): void {
     for (const ev of events) {
       switch (ev.type) {
+        case 'HEAL':
+          this.texts.push({
+            x:fromFp(ev.x),z:fromFp(ev.z),y:fromFp(ev.y)+66,
+            text:'+'+ev.amount,color:'#90ffae',life:42,maxLife:42,scale:1.15,
+          });
+          break;
         case 'HIT': {
           const x = fromFp(ev.x);
           const z = fromFp(ev.z);

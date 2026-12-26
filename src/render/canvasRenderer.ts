@@ -263,7 +263,7 @@ export class CanvasRenderer {
         const end = move.hitboxes.at(-1)?.endFrame ?? start+5;
         const quick=/^DAGGER_|^PUPPY_|^CLAW_|^TAIL_SWEEP|^DASH/.test(move.visualStyle);
         const bearFX=/^(BURROW_|CAP_|DOG_ARMY_)/.test(move.visualStyle);
-        if (!bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
+        if (cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
           ctx.save();
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
           if (!paintSkill(ctx, move, f.stateFrame))
@@ -300,7 +300,7 @@ export class CanvasRenderer {
       cfg.appearance === 'GOUJUN_BEAR' || cfg.appearance === 'GOUDIE_PUPPY' ||
       cfg.appearance === 'WAIGUA_PUPPY' ||
       cfg.appearance === 'WANZI_PUPPY' || cfg.appearance === 'GOUYE_PUPPY' || cfg.appearance === 'HAHA_PUPPY';
-    const ty=sy-(isPuppy?116:166);
+    const ty=sy-(isPuppy?116:cfg.appearance==='NAIWA_FROG'?139:166);
     ctx.shadowColor='#020d20';ctx.shadowBlur=5;
     ctx.fillText('P'+(f.slot+1)+(this.showDebugBoxes?' '+stateLabel:''),sx,ty);
     ctx.beginPath();ctx.moveTo(sx-4,ty+3);ctx.lineTo(sx+4,ty+3);ctx.lineTo(sx,ty+7);ctx.fill();

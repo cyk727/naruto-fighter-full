@@ -47,9 +47,34 @@ function sound(power:number,whoosh=false,charge=false){
   thump.connect(gain).connect(a.destination)
   thump.start(t);thump.stop(t+.29)
 }
+// Three short breathy vowel bursts, synchronized with the combat clock.
+function laughBurst(wave:number){
+  const a=audio
+  if(!a||muted||a.state!=='running')return
+  const t=a.currentTime
+  const voice=a.createOscillator()
+  voice.type='sawtooth'
+  voice.frequency.setValueAtTime(152+wave*22,t)
+  voice.frequency.exponentialRampToValueAtTime(242+wave*28,t+.045)
+  voice.frequency.exponentialRampToValueAtTime(112+wave*10,t+.18)
+  const env=a.createGain()
+  env.gain.setValueAtTime(.001,t)
+  env.gain.linearRampToValueAtTime(.26,t+.032)
+  env.gain.exponentialRampToValueAtTime(.001,t+.205)
+  for(const hz of [780,1180,2580]){
+    const band=a.createBiquadFilter()
+    band.type='bandpass';band.frequency.value=hz;band.Q.value=5
+    voice.connect(band).connect(env)
+  }
+  env.connect(a.destination)
+  voice.start(t);voice.stop(t+.21)
+}
 export function advanceFeedback(world:WorldState){
   if(world.frame<=1)impacts=[]
   impacts=impacts.filter(i=>++i.age<15)
+  for(const ev of world.events){
+    if(ev.type==='LAUGH_WAVE')laughBurst(ev.wave)
+  }
   let chargePower=0
   for(const ev of world.events){
     if(ev.type==='ULTIMATE_CAST')sound(1.6,true)

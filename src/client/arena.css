@@ -112,8 +112,13 @@ article,.choices{--tint:#ff8766;--wash:#ba301c}
 .face.goujun_bear{background-size:620% auto;background-position:10% 1%}
 #one .art.goujun_bear{transform:none}
 #two .art.goujun_bear{transform:scaleX(-1)}
-.choices>div{gap:.42cqw}
-#roster-modal .choices button{width:min(4.35cqw,10.5cqh);aspect-ratio:.84}
+.art.naiwa_frog,.face.naiwa_frog{background-image:url('/assets/NAIWA_FROG.png')}
+.art.naiwa_frog{background-size:410% auto;background-position:0 1%}
+.face.naiwa_frog{background-size:610% auto;background-position:5.5% 1%}
+#one .art.naiwa_frog{transform:none}
+#two .art.naiwa_frog{transform:scaleX(-1)}
+.choices>div{gap:.35cqw}
+#roster-modal .choices button{width:min(3.83cqw,10.5cqh);aspect-ratio:.84}
 @container arena (orientation:portrait){
   .choices>div{display:grid;grid-template-columns:repeat(4,1fr);gap:1cqw}
   #roster-modal .choices button{width:min(11cqw,7cqh);aspect-ratio:1}
