@@ -1,136 +1,7 @@
+import { drawActor } from '../actors';
 import { fromFp } from '../../core/constants';
-import type { FighterEntity, ProjectileEntity } from '../../core/types';
+import type { ProjectileEntity } from '../../core/types';
 
-/**
- * 丸子（小时候）专属造型：毛茸茸圆脸小哈士奇 + 额头标志性菱形白毛 + 大眼睛微笑
- */
-export function drawWanziPuppyModel(
-  ctx: CanvasRenderingContext2D,
-  f: FighterEntity,
-  worldFrame: number
-): void {
-  const bounce = f.state === 'MOVE' ? Math.abs(Math.sin(f.stateFrame * 0.55)) * 5 : 0;
-  const pawSwing = f.state === 'MOVE' ? Math.sin(f.stateFrame * 0.55) * 7 : 0;
-  const tailWag = Math.sin(worldFrame * 0.3) * 0.3;
-
-  const furMain = f.slot === 1 ? '#64708c' : '#76829e';
-  const furWhite = '#ffffff';
-
-  // 蓬松卷尾
-  ctx.save();
-  ctx.translate(-19, -27 - bounce);
-  ctx.rotate(-0.4 + tailWag);
-  ctx.fillStyle = furMain;
-  ctx.beginPath();
-  ctx.ellipse(-5, -12, 8.5, 16, -0.35, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = furWhite;
-  ctx.beginPath();
-  ctx.arc(-7, -21, 6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // 四只白色小短腿
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = furWhite;
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.moveTo(-11, -15 - bounce);
-  ctx.lineTo(-13 - pawSwing, -3);
-  ctx.moveTo(-2, -15 - bounce);
-  ctx.lineTo(-3 + pawSwing, -3);
-  ctx.moveTo(8, -15 - bounce);
-  ctx.lineTo(10 - pawSwing, -3);
-  ctx.moveTo(15, -15 - bounce);
-  ctx.lineTo(16 + pawSwing, -3);
-  ctx.stroke();
-
-  // 毛茸茸躯干
-  ctx.fillStyle = furMain;
-  ctx.beginPath();
-  ctx.ellipse(-1, -25 - bounce, 21, 15.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-
-  // 蓬松白胸毛
-  ctx.fillStyle = furWhite;
-  ctx.beginPath();
-  ctx.ellipse(6, -19 - bounce, 14.5, 9, 0.1, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 圆脸大头 + 粉嫩尖耳
-  const headX = 13;
-  const headY = -43 - bounce;
-
-  ctx.fillStyle = furMain;
-  ctx.beginPath();
-  ctx.moveTo(headX - 12, headY - 9);
-  ctx.lineTo(headX - 16, headY - 26);
-  ctx.lineTo(headX - 2, headY - 14);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(headX + 2, headY - 12);
-  ctx.lineTo(headX + 9, headY - 27);
-  ctx.lineTo(headX + 14, headY - 10);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#fecdd3';
-  ctx.beginPath();
-  ctx.moveTo(headX + 5, headY - 13);
-  ctx.lineTo(headX + 9, headY - 22);
-  ctx.lineTo(headX + 12, headY - 12);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = furMain;
-  ctx.beginPath();
-  ctx.arc(headX, headY, 17, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-
-  // 白脸颊 + 丸子标志性额头菱形白毛
-  ctx.fillStyle = furWhite;
-  ctx.beginPath();
-  ctx.ellipse(headX + 4, headY + 5, 14.5, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(headX + 4, headY - 14);
-  ctx.lineTo(headX + 8, headY - 6);
-  ctx.lineTo(headX + 4, headY - 1);
-  ctx.lineTo(headX, headY - 6);
-  ctx.closePath();
-  ctx.fill();
-
-  // 亮晶晶大圆眼 + 小黑鼻 + 微笑
-  ctx.fillStyle = '#3b2416';
-  ctx.beginPath();
-  ctx.arc(headX + 8.5, headY - 1.5, 3.8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(headX + 9.8, headY - 2.8, 1.4, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.ellipse(headX + 16, headY + 2, 3.1, 2.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.arc(headX + 13, headY + 5, 4.2, 0.15, Math.PI * 0.85);
-  ctx.stroke();
-}
-
-/**
- * 丸子招式特效：推雪球动作光效 & 3技能「召唤狗爹、歪瓜打成一团」漫画大乱斗烟尘团！
- */
 export function drawWanziMoveVisual(
   ctx: CanvasRenderingContext2D,
   style: string,
@@ -157,17 +28,22 @@ export function drawWanziMoveVisual(
       const wX = cx + 90 * (1 - t);
       const wY = cy - 110 * (1 - t);
 
-      ctx.fillStyle = '#64748b';
-      ctx.beginPath();
-      ctx.arc(gX, gY, 16, 0, Math.PI * 2);
-      ctx.arc(wX, wY, 16, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.save();
+      ctx.translate(gX, gY + 19);
+      ctx.scale(.6, .6);
+      drawActor(ctx, 'GOUDIE_PUPPY', frame);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(wX, wY + 19);
+      ctx.scale(-.6, .6);
+      drawActor(ctx, 'WAIGUA_PUPPY', frame);
+      ctx.restore();
       ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
       ctx.fillStyle = '#fde68a';
       ctx.textAlign = 'center';
-      ctx.fillText('狗爹!', gX, gY - 22);
+      ctx.fillText('狗爹!', gX, gY - 30);
       ctx.fillStyle = '#bae6fd';
-      ctx.fillText('歪瓜!', wX, wY - 22);
+      ctx.fillText('歪瓜!', wX, wY - 30);
       return true;
     }
 

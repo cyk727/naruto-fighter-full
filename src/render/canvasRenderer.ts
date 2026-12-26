@@ -1,3 +1,4 @@
+import {drawActor} from './actors';
 import { paintGarden } from './garden';
 import {
   GROUND_WEAPON_LIFETIME_FRAMES,
@@ -22,7 +23,6 @@ import { Camera25D } from './camera';
 import {
   drawSnowballProjectile,
   drawWanziMoveVisual,
-  drawWanziPuppyModel,
 } from './fighters/wanziRenderer';
 import { drawPortrait, renderHud } from './hudRenderer';
 import { VfxSystem } from './vfxSystem';
@@ -149,10 +149,14 @@ export class CanvasRenderer {
     // 地面投影
     const shadowScale = Math.max(0.45, 1 - altitude / 280);
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(sx, groundY, 26 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.translate(sx,groundY);
+    ctx.scale(shadowScale,shadowScale*.23);
+    const shadow=ctx.createRadialGradient(0,0,3,0,0,62);
+    shadow.addColorStop(0,'#070919bb');
+    shadow.addColorStop(.56,'#080d21a0');
+    shadow.addColorStop(1,'#12223800');
+    ctx.fillStyle=shadow;
+    ctx.fillRect(-62,-62,124,124);
     ctx.restore();
 
     ctx.save();
@@ -165,62 +169,29 @@ export class CanvasRenderer {
 
     ctx.translate(sx, sy);
 
-    if (f.state === 'KNOCKDOWN' || f.state === 'KO') {
-      ctx.translate(0, -14);
-      ctx.rotate((-f.facing * Math.PI) / 2.2);
-    } else if (f.state === 'AIRBORNE') {
-      ctx.translate(0, -34);
-      ctx.rotate(-f.facing * 0.45);
-      ctx.translate(0, 34);
-    } else if (f.state === 'HITSTUN') {
+    if (f.state === 'HITSTUN') {
       ctx.translate(-f.facing * 6, 0);
     }
 
     ctx.scale(f.facing, 1);
 
-    // 霸体金光 / 红保红光 / 狂暴猩红气焰 / 强化平A 流光圈
-    if (f.berserkFrames > 0) {
+    if (armored || f.berserkFrames || f.protectionActive || f.empoweredBasicFrames) {
       ctx.save();
-      const pulse = 1 + Math.sin(worldFrame * 0.35) * 0.1;
-      const aura = ctx.createRadialGradient(0, -34, 8, 0, -34, 48 * pulse);
-      aura.addColorStop(0, 'rgba(239, 68, 68, 0.45)');
-      aura.addColorStop(0.6, 'rgba(185, 28, 28, 0.28)');
-      aura.addColorStop(1, 'rgba(127, 29, 29, 0)');
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(0, -34, 48 * pulse, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(0, -36, 30 * pulse, 36 * pulse, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    } else if (armored || f.protectionActive || f.empoweredBasicFrames > 0) {
-      ctx.save();
-      ctx.strokeStyle = f.protectionActive
-        ? '#ef4444'
-        : armored
-          ? '#facc15'
-          : 'rgba(250, 204, 21, 0.78)';
-      ctx.lineWidth = f.empoweredBasicFrames > 0 ? 3 : 4;
-      if (f.empoweredBasicFrames > 0 && !armored && !f.protectionActive) {
-        ctx.setLineDash([6, 4]);
-      }
-      ctx.beginPath();
-      ctx.ellipse(0, -44, 28, 46, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      const color=f.berserkFrames||f.protectionActive?'#ff4637':'#ffbf49';
+      const radius=74+Math.sin(worldFrame*.24)*6;
+      const aura=ctx.createRadialGradient(0,-48,8,0,-48,radius);
+      aura.addColorStop(0,color+'cc');
+      aura.addColorStop(.62,color+'52');
+      aura.addColorStop(1,color+'00');
+      ctx.globalCompositeOperation='lighter';
+      ctx.fillStyle=aura;
+      ctx.fillRect(-90,-140,180,190);
       ctx.restore();
     }
 
-    if (cfg.appearance === 'SHIQI_YOUNG') {
-      this.drawShiqiYoungModel(ctx, f, worldFrame);
-    } else if (cfg.appearance === 'GOUDIE_PUPPY') {
-      this.drawGoudiePuppyModel(ctx, f, worldFrame);
-    } else if (cfg.appearance === 'WAIGUA_PUPPY') {
-      this.drawWaiguaPuppyModel(ctx, f, worldFrame);
-    } else if (cfg.appearance === 'WANZI_PUPPY') {
-      drawWanziPuppyModel(ctx, f, worldFrame);
+    const move = f.state === 'ATTACK' && f.currentMove ? cfg.moves[f.currentMove] : undefined;
+    if (cfg.appearance && cfg.appearance !== 'PROTOTYPE') {
+      drawActor(ctx, cfg.appearance, worldFrame, f, move);
     } else {
       this.drawPrototypeModel(ctx, f, cfg);
     }
@@ -276,7 +247,15 @@ export class CanvasRenderer {
     if (f.state === 'ATTACK' && f.currentMove) {
       const move = cfg.moves[f.currentMove];
       if (move) {
-        this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
+        const start = move.hitboxes[0]?.startFrame ?? move.projectiles?.[0]?.frame ?? 6;
+        const end = move.hitboxes.at(-1)?.endFrame ?? start+5;
+        const quick=/^DAGGER_|^PUPPY_|^CLAW_|^TAIL_SWEEP|^DASH/.test(move.visualStyle);
+        if (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3)) {
+          ctx.save();
+          if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
+          this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
+          ctx.restore();
+        }
       }
     }
 
@@ -307,7 +286,7 @@ export class CanvasRenderer {
       cfg.appearance === 'GOUDIE_PUPPY' ||
       cfg.appearance === 'WAIGUA_PUPPY' ||
       cfg.appearance === 'WANZI_PUPPY';
-    const ty=sy-(isPuppy?78:101);
+    const ty=sy-(isPuppy?116:166);
     ctx.shadowColor='#020d20';ctx.shadowBlur=5;
     ctx.fillText('P'+(f.slot+1)+(this.showDebugBoxes?' '+stateLabel:''),sx,ty);
     ctx.beginPath();ctx.moveTo(sx-4,ty+3);ctx.lineTo(sx+4,ty+3);ctx.lineTo(sx,ty+7);ctx.fill();
@@ -330,457 +309,6 @@ export class CanvasRenderer {
         }
       }
     }
-  }
-
-  /**
-   * 拾柒（小时候）专属造型绘制：深靛蓝金边云纹古风短袍、米白束袖、皮护腕、星芒腰扣、碎发与雕纹短刀
-   */
-  private drawShiqiYoungModel(
-    ctx: CanvasRenderingContext2D,
-    f: FighterEntity,
-    worldFrame: number
-  ): void {
-    const walkBob = f.state === 'MOVE' ? Math.sin(f.stateFrame * 0.48) * 3.5 : 0;
-    const legSwing = f.state === 'MOVE' ? Math.sin(f.stateFrame * 0.48) * 11 : 0;
-    const isP2Mirror = f.slot === 1;
-    // P2 镜像同角色时稍微加深袍色以区分阵营
-    const robeMain = isP2Mirror ? '#1e293b' : '#243b6b';
-    const robeTrim = isP2Mirror ? '#38bdf8' : '#d4af37';
-
-    // 1. 深蓝灰裤腿 + 深棕高筒皮靴
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(-6, -32 + walkBob);
-    ctx.lineTo(-9 - legSwing, -16);
-    ctx.moveTo(6, -32 + walkBob);
-    ctx.lineTo(9 + legSwing, -16);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#3f2a1d';
-    ctx.lineWidth = 8.5;
-    ctx.beginPath();
-    ctx.moveTo(-9 - legSwing, -18);
-    ctx.lineTo(-10 - legSwing, -3);
-    ctx.moveTo(9 + legSwing, -18);
-    ctx.lineTo(10 + legSwing, -3);
-    ctx.stroke();
-
-    // 2. 古风长摆短袍（深靛蓝 + 金边）
-    ctx.fillStyle = robeMain;
-    ctx.beginPath();
-    ctx.moveTo(-14, -64 + walkBob);
-    ctx.lineTo(14, -64 + walkBob);
-    ctx.lineTo(18, -22 + walkBob);
-    ctx.lineTo(-18, -22 + walkBob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = robeTrim;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    // 米白色交领内衫
-    ctx.fillStyle = '#efe6d5';
-    ctx.beginPath();
-    ctx.moveTo(-6, -65 + walkBob);
-    ctx.lineTo(7, -65 + walkBob);
-    ctx.lineTo(0, -52 + walkBob);
-    ctx.closePath();
-    ctx.fill();
-
-    // 皮质腰带 + 星芒蓝宝石圆扣 + 刀鞘
-    ctx.fillStyle = '#4b3621';
-    ctx.fillRect(-15, -46 + walkBob, 30, 6);
-    ctx.fillStyle = '#1d4ed8';
-    ctx.beginPath();
-    ctx.arc(4, -43 + walkBob, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-    // 垂带
-    ctx.fillStyle = robeMain;
-    ctx.fillRect(-11, -40 + walkBob, 5, 19);
-
-    // 3. 米白束袖 + 深棕皮护腕 + 持刀手臂
-    const isAttacking = f.state === 'ATTACK';
-    const armAngle =
-      f.currentMove === 'A2'
-        ? -0.85
-        : f.currentMove === 'A3'
-          ? 0.75
-          : isAttacking
-            ? -0.05
-            : 0.35;
-
-    ctx.save();
-    ctx.translate(9, -56 + walkBob);
-    ctx.rotate(armAngle);
-    // 米白袖子
-    ctx.strokeStyle = '#efe6d5';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(14, 4);
-    ctx.stroke();
-    // 深棕皮护腕
-    ctx.strokeStyle = '#4b3621';
-    ctx.lineWidth = 6.5;
-    ctx.beginPath();
-    ctx.moveTo(10, 3);
-    ctx.lineTo(19, 5);
-    ctx.stroke();
-
-    // 右手雕纹短刀（丢刀期间手部空手！）
-    if (!f.weaponDropped) {
-      this.drawHeldDagger(ctx, 20, 5, f.empoweredBasicFrames > 0, worldFrame);
-    }
-    ctx.restore();
-
-    // 4. 头部与少年脸庞
-    ctx.fillStyle = '#f5d6ba';
-    ctx.beginPath();
-    ctx.arc(0, -76 + walkBob, 12.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    // 琥珀金色眼神
-    ctx.fillStyle = '#b45309';
-    ctx.fillRect(3, -78 + walkBob, 4, 3);
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(5, -78 + walkBob, 1.5, 1.5);
-
-    // 黑褐色凌乱少年碎发
-    ctx.fillStyle = '#271e19';
-    ctx.beginPath();
-    ctx.arc(-1, -80 + walkBob, 13.5, Math.PI * 0.85, Math.PI * 2.15);
-    ctx.lineTo(14, -76 + walkBob);
-    ctx.lineTo(9, -82 + walkBob);
-    ctx.lineTo(15, -86 + walkBob);
-    ctx.lineTo(6, -92 + walkBob);
-    ctx.lineTo(-2, -95 + walkBob);
-    ctx.lineTo(-10, -91 + walkBob);
-    ctx.lineTo(-17, -84 + walkBob);
-    ctx.lineTo(-13, -75 + walkBob);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  private drawHeldDagger(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    empowered: boolean,
-    frame: number
-  ): void {
-    ctx.save();
-    ctx.translate(x, y);
-    if (empowered) {
-      ctx.shadowColor = '#facc15';
-      ctx.shadowBlur = 12 + (frame % 6);
-    }
-    // 刀柄
-    ctx.strokeStyle = '#5c4033';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(-4, 0);
-    ctx.lineTo(4, 0);
-    ctx.stroke();
-    // 护手
-    ctx.strokeStyle = '#d4af37';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(4, -5);
-    ctx.lineTo(4, 5);
-    ctx.stroke();
-    // 银亮短刃
-    ctx.fillStyle = empowered ? '#fef08a' : '#e2e8f0';
-    ctx.beginPath();
-    ctx.moveTo(5, -3);
-    ctx.lineTo(24, -1.5);
-    ctx.lineTo(29, 0);
-    ctx.lineTo(22, 3);
-    ctx.lineTo(5, 3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  /**
-   * 狗爹（小时候）专属造型绘制：毛茸茸蓝灰白哈士奇幼犬 + 卷尾 + 开3技能触发发光红眼狂暴！
-   */
-  private drawGoudiePuppyModel(
-    ctx: CanvasRenderingContext2D,
-    f: FighterEntity,
-    worldFrame: number
-  ): void {
-    const isBerserk = f.berserkFrames > 0;
-    const bounce = f.state === 'MOVE' ? Math.abs(Math.sin(f.stateFrame * 0.55)) * 5 : 0;
-    const pawSwing = f.state === 'MOVE' ? Math.sin(f.stateFrame * 0.55) * 7 : 0;
-    const tailWag = Math.sin(worldFrame * (isBerserk ? 0.5 : 0.25)) * 0.25;
-
-    const furMain = isBerserk ? '#475569' : f.slot === 1 ? '#5c6b82' : '#6b7b94';
-    const furWhite = '#f8fafc';
-
-    // 1. 毛茸茸大卷尾
-    ctx.save();
-    ctx.translate(-20, -28 - bounce);
-    ctx.rotate(-0.4 + tailWag);
-    ctx.fillStyle = furMain;
-    ctx.beginPath();
-    ctx.ellipse(-6, -12, 9, 17, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = furWhite;
-    ctx.beginPath();
-    ctx.arc(-8, -22, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 2. 四只小短腿白爪
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = furWhite;
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(-12, -16 - bounce);
-    ctx.lineTo(-14 - pawSwing, -3);
-    ctx.moveTo(-3, -16 - bounce);
-    ctx.lineTo(-4 + pawSwing, -3);
-    ctx.moveTo(8, -16 - bounce);
-    ctx.lineTo(10 - pawSwing, -3);
-    ctx.moveTo(15, -16 - bounce);
-    ctx.lineTo(17 + pawSwing, -3);
-    ctx.stroke();
-
-    // 3. 圆滚滚毛躯干（上蓝灰下奶白）
-    ctx.fillStyle = furMain;
-    ctx.beginPath();
-    ctx.ellipse(-1, -26 - bounce, 22, 15, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    // 胸前与腹部白毛
-    ctx.fillStyle = furWhite;
-    ctx.beginPath();
-    ctx.ellipse(5, -20 - bounce, 15, 9, 0.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 4. 哈士奇大圆头 + 尖耳
-    const headX = 14;
-    const headY = -44 - bounce;
-
-    // 左后耳 & 右前耳
-    ctx.fillStyle = furMain;
-    ctx.beginPath();
-    ctx.moveTo(headX - 13, headY - 8);
-    ctx.lineTo(headX - 17, headY - 26);
-    ctx.lineTo(headX - 2, headY - 14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(headX + 1, headY - 12);
-    ctx.lineTo(headX + 8, headY - 28);
-    ctx.lineTo(headX + 14, headY - 10);
-    ctx.closePath();
-    ctx.fill();
-    // 粉嫩内耳
-    ctx.fillStyle = '#fecdd3';
-    ctx.beginPath();
-    ctx.moveTo(headX + 4, headY - 13);
-    ctx.lineTo(headX + 8, headY - 23);
-    ctx.lineTo(headX + 11, headY - 12);
-    ctx.closePath();
-    ctx.fill();
-
-    // 头部主轮廓
-    ctx.fillStyle = furMain;
-    ctx.beginPath();
-    ctx.arc(headX, headY, 17, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    // 下半脸白毛 + 狗爹标志性额头白线
-    ctx.fillStyle = furWhite;
-    ctx.beginPath();
-    ctx.ellipse(headX + 3, headY + 5, 14, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(headX + 3, headY - 15);
-    ctx.lineTo(headX + 7, headY - 2);
-    ctx.lineTo(headX - 1, headY - 2);
-    ctx.closePath();
-    ctx.fill();
-
-    // 眼睛：常态圆溜溜棕眸 / 开 3 技能变成发光猩红红眼！
-    if (isBerserk) {
-      ctx.save();
-      ctx.shadowColor = '#ef4444';
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(headX + 8, headY - 2, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(headX + 9, headY - 2, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      // 狂暴怒眉
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(headX + 2, headY - 8);
-      ctx.lineTo(headX + 13, headY - 5);
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      ctx.fillStyle = '#3b2416';
-      ctx.beginPath();
-      ctx.arc(headX + 8, headY - 2, 3.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(headX + 9.2, headY - 3.2, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 黑鼻头 + 小红舌头（狂暴时变尖牙咆哮）
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.ellipse(headX + 16, headY + 2, 3.2, 2.4, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (isBerserk) {
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(headX + 10, headY + 7);
-      ctx.lineTo(headX + 12, headY + 12);
-      ctx.lineTo(headX + 14, headY + 7);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = '#fb7185';
-      ctx.beginPath();
-      ctx.ellipse(headX + 13, headY + 9, 3, 4, 0.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  /**
-   * 歪瓜（小时候）专属造型绘制：圆滚滚浅灰白哈士奇幼犬（额头无白线、奶白圆脸颊与甜甜微笑）
-   */
-  private drawWaiguaPuppyModel(
-    ctx: CanvasRenderingContext2D,
-    f: FighterEntity,
-    worldFrame: number
-  ): void {
-    const bounce = f.state === 'MOVE' ? Math.abs(Math.sin(f.stateFrame * 0.55)) * 5 : 0;
-    const pawSwing = f.state === 'MOVE' ? Math.sin(f.stateFrame * 0.55) * 7 : 0;
-    const tailWag = Math.sin(worldFrame * 0.28) * 0.28;
-
-    const furMain = f.slot === 1 ? '#6e758a' : '#80879d';
-    const furCream = '#fdfbf7';
-
-    // 小卷尾
-    ctx.save();
-    ctx.translate(-19, -26 - bounce);
-    ctx.rotate(-0.35 + tailWag);
-    ctx.fillStyle = furMain;
-    ctx.beginPath();
-    ctx.ellipse(-5, -11, 8, 15, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = furCream;
-    ctx.beginPath();
-    ctx.arc(-7, -20, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 四只奶白小短腿
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = furCream;
-    ctx.lineWidth = 8.5;
-    ctx.beginPath();
-    ctx.moveTo(-11, -15 - bounce);
-    ctx.lineTo(-13 - pawSwing, -3);
-    ctx.moveTo(-2, -15 - bounce);
-    ctx.lineTo(-3 + pawSwing, -3);
-    ctx.moveTo(8, -15 - bounce);
-    ctx.lineTo(10 - pawSwing, -3);
-    ctx.moveTo(15, -15 - bounce);
-    ctx.lineTo(16 + pawSwing, -3);
-    ctx.stroke();
-
-    // 圆滚滚毛团躯干
-    ctx.fillStyle = furMain;
-    ctx.beginPath();
-    ctx.ellipse(0, -25 - bounce, 22, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    ctx.fillStyle = furCream;
-    ctx.beginPath();
-    ctx.ellipse(6, -19 - bounce, 15, 9, 0.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 歪瓜圆脸大头（额头纯灰毛无白线，奶白圆嘟嘟脸颊）
-    const headX = 13;
-    const headY = -43 - bounce;
-
-    ctx.fillStyle = furMain;
-    ctx.beginPath();
-    ctx.moveTo(headX - 12, headY - 9);
-    ctx.lineTo(headX - 15, headY - 25);
-    ctx.lineTo(headX - 2, headY - 14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(headX + 2, headY - 12);
-    ctx.lineTo(headX + 9, headY - 26);
-    ctx.lineTo(headX + 14, headY - 10);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = furMain;
-    ctx.beginPath();
-    ctx.arc(headX, headY, 17.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    // 奶白圆脸颊（微微鼓起）
-    ctx.fillStyle = furCream;
-    ctx.beginPath();
-    ctx.ellipse(headX + 4, headY + 5, 15, 11.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 黑亮圆眼 + 微笑小嘴
-    ctx.fillStyle = '#291c14';
-    ctx.beginPath();
-    ctx.arc(headX + 8, headY - 1, 3.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(headX + 9.2, headY - 2.2, 1.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.ellipse(headX + 16, headY + 2, 3.2, 2.3, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 甜甜弧形微笑
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(headX + 13, headY + 5, 4, 0.2, Math.PI * 0.85);
-    ctx.stroke();
   }
 
   private drawPrototypeModel(
@@ -833,68 +361,28 @@ export class CanvasRenderer {
       ctx.restore();
       return;
     }
-    if (style === 'DAGGER_THRUST') {
-      // 平A ①：向前平刺锐利刀芒
-      const grad = ctx.createLinearGradient(14, -46, 78, -46);
-      grad.addColorStop(0, 'rgba(226, 232, 240, 0.2)');
-      grad.addColorStop(0.6, '#e2e8f0');
-      grad.addColorStop(1, '#38bdf8');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(16, -52);
-      ctx.lineTo(80, -46);
-      ctx.lineTo(16, -40);
-      ctx.closePath();
-      ctx.fill();
-    } else if (style === 'DAGGER_UPSLASH') {
-      // 平A ②：斜上挑斩金色弯月弧光
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 7;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(22, -40, 44, 0.65, -1.15, true);
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(22, -40, 44, 0.55, -1.1, true);
-      ctx.stroke();
-    } else if (style === 'DAGGER_DOWNSLASH') {
-      // 平A ③：由上至下弧形下劈
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 9;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(24, -44, 52, -1.35, 0.95);
-      ctx.stroke();
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(24, -44, 52, -1.2, 0.85);
-      ctx.stroke();
-    } else if (style === 'DAGGER_EMPOWERED') {
-      // 捡刀后的强化平A：金蓝贯穿突刺巨芒
-      const grad = ctx.createLinearGradient(10, -44, 112, -44);
-      grad.addColorStop(0, 'rgba(250, 204, 21, 0.15)');
-      grad.addColorStop(0.5, '#facc15');
-      grad.addColorStop(1, '#38bdf8');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(12, -60);
-      ctx.lineTo(116, -44);
-      ctx.lineTo(12, -28);
-      ctx.closePath();
-      ctx.fill();
-    } else if (style === 'DASH') {
-      // 2技能疾步突进风痕残影
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.7)';
-      ctx.lineWidth = 3;
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.moveTo(-42 - i * 10, -24 - i * 18);
-        ctx.lineTo(-4, -24 - i * 18);
-        ctx.stroke();
-      }
+    if (style === 'DAGGER_THRUST' || style === 'DAGGER_EMPOWERED') {
+      const reach=style==='DAGGER_THRUST'?103:135;
+      const glow=ctx.createLinearGradient(14,0,reach,0);
+      glow.addColorStop(0,'#76baff00');
+      glow.addColorStop(.55,'#c6faff');
+      glow.addColorStop(1,'#fffde6');
+      ctx.shadowColor='#49caff';ctx.shadowBlur=12;
+      ctx.fillStyle=glow;
+      ctx.beginPath();ctx.moveTo(14,-91);ctx.lineTo(reach,-87);ctx.lineTo(14,-82);ctx.fill();
+    } else if (style==='DAGGER_UPSLASH'||style==='DAGGER_DOWNSLASH') {
+      const up=style==='DAGGER_UPSLASH';
+      ctx.translate(0,-83);
+      ctx.scale(1,up?1:-1);
+      const glow=ctx.createLinearGradient(0,75,0,-75);
+      glow.addColorStop(0,'#fff2b000');
+      glow.addColorStop(.65,up?'#ffcf5f':'#63dbff');
+      glow.addColorStop(1,'#ffffff');
+      ctx.shadowColor=up?'#ff9328':'#309cff';ctx.shadowBlur=14;
+      ctx.fillStyle=glow;
+      ctx.beginPath();ctx.moveTo(8,72);
+      ctx.bezierCurveTo(100,44,110,-38,52,-85);
+      ctx.bezierCurveTo(89,-39,81,33,8,72);ctx.fill();
     } else if (style === 'ULTIMATE') {
       // 3技能·刀分裂：蓄力悬浮 5 把灵光短刀阵列
       if (frame < 24) {
@@ -915,34 +403,14 @@ export class CanvasRenderer {
           ctx.restore();
         }
       }
-    } else if (style === 'PUPPY_POUNCE') {
-      ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(24, -26, 26, -0.8, 0.8);
-      ctx.stroke();
-    } else if (style === 'TAIL_SWEEP') {
-      // 平A ②：毛茸茸大尾巴横扫弧光
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 11;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(16, -24, 42, -0.95, 0.95);
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(16, -24, 42, -0.85, 0.85);
-      ctx.stroke();
-    } else if (style === 'CLAW_FLURRY') {
-      // 平A ③：三道凌厉爪痕
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 3.5;
-      for (let i = -1; i <= 1; i++) {
-        ctx.beginPath();
-        ctx.moveTo(18, -36 + i * 11);
-        ctx.lineTo(64, -24 + i * 11);
-        ctx.stroke();
+    } else if (style==='CLAW_FLURRY'||style==='TAIL_SWEEP'||style==='PUPPY_POUNCE') {
+      ctx.shadowColor='#a8daff';ctx.shadowBlur=9;
+      ctx.fillStyle='#fffcebd9';
+      for(let i=0;i<(style==='CLAW_FLURRY'?3:1);i++){
+        const y=-74+12*i;
+        ctx.beginPath();ctx.moveTo(45,y-12);
+        ctx.quadraticCurveTo(98,y+10,43,y+48);
+        ctx.quadraticCurveTo(87,y+11,45,y-12);ctx.fill();
       }
     } else if (style === 'TAIL_GRAB') {
       // 2技能：向前甩出长长的毛茸茸大尾巴抓取
@@ -1175,66 +643,16 @@ export class CanvasRenderer {
       ctx.translate(sx, groundY - hop);
       ctx.scale(p.facing, 1);
 
-      const coat = isWanzi ? '#76829e' : '#7c8194';
-      // 尾巴
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.ellipse(-18, -24, 6, 10, -0.4, 0, Math.PI * 2);
-      ctx.fill();
-      // 身体
-      ctx.fillStyle = coat;
-      ctx.beginPath();
-      ctx.ellipse(0, -18, 17, 11, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.ellipse(4, -13, 12, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // 头部 + 尖耳
-      ctx.fillStyle = coat;
-      ctx.beginPath();
-      ctx.arc(11, -30, 12.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(4, -38);
-      ctx.lineTo(1, -48);
-      ctx.lineTo(10, -41);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(13, -39);
-      ctx.lineTo(18, -49);
-      ctx.lineTo(20, -37);
-      ctx.closePath();
-      ctx.fill();
-      // 白脸颊（丸子额头带小白菱形印记，歪瓜圆滚滚微笑）
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.ellipse(13, -26, 10.5, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      if (isWanzi) {
-        ctx.beginPath();
-        ctx.moveTo(12, -39);
-        ctx.lineTo(15, -33);
-        ctx.lineTo(9, -33);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // 圆眼睛 & 小黑鼻
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.arc(16, -31, 2.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(22, -28, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-
+      ctx.save();
+      ctx.scale(.68,.68);
+      drawActor(ctx,isWanzi?'WANZI_PUPPY':'WAIGUA_PUPPY',worldFrame);
+      ctx.restore();
       // 兄弟头顶名字标签
       ctx.scale(p.facing, 1);
       ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
       ctx.fillStyle = isWanzi ? '#fde68a' : '#bae6fd';
       ctx.textAlign = 'center';
-      ctx.fillText(isWanzi ? '丸子' : '歪瓜', 0, -54);
+      ctx.fillText(isWanzi ? '丸子' : '歪瓜', 0, -72);
     } else if (p.kind === 'DAGGER' || p.kind === 'SPIRIT_DAGGER') {
       const isSpirit = p.kind === 'SPIRIT_DAGGER';
       ctx.translate(sx, sy);
