@@ -454,6 +454,7 @@ export type GameEvent =
       isAir: boolean;
       isUltimate: boolean;
       blockedByArmor: boolean;
+      heavyContact?: boolean;
       chargeFacing?: Facing;
     }
   | {

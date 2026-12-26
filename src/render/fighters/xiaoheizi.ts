@@ -1,11 +1,5 @@
 import { fromFp } from '../../core/constants';
-import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
-
-export type Atlas = {
-  image: HTMLImageElement | HTMLCanvasElement;
-  ratio: number;
-};
-
+import type { ProjectileEntity } from '../../core/types';
 /**
  * 严格遵循 Codex 4x4 透明精灵图规范：
  * 资源路径：public/assets/XIAOHEIZI_KUN.png（1024x1024 真透明 RGBA PNG）
@@ -34,183 +28,28 @@ export const XIAOHEIZI_FRAMES: ReadonlyArray<readonly [number, number, number, n
   [815, 799, 171, 208],
 ];
 
-const isMobileDevice =
-  typeof navigator !== 'undefined' &&
-  typeof screen !== 'undefined' &&
-  navigator.maxTouchPoints > 0 &&
-  Math.min(screen.width, screen.height) <= 960;
-
-const origins = new WeakMap<FighterEntity, { frame: number; x: number; y: number; face: number }>();
-
-function sampleSeq(seq: number[], progress: number): number {
-  const idx = Math.max(0, Math.min(seq.length - 1, Math.floor(progress * seq.length)));
-  return seq[idx];
-}
-
-export function drawXiaoheizi(
-  c: CanvasRenderingContext2D,
-  base: Atlas,
-  time: number,
-  f: FighterEntity,
-  m?: MoveDef
-): void {
-  if (!base.image.width) return;
-
-  const t = f.stateFrame;
-  const state = f.state;
-  const style = m?.visualStyle;
-  const start = Math.max(1, m?.hitboxes[0]?.startFrame ?? m?.projectiles?.[0]?.frame ?? 6);
-  const end = Math.max(start + 1, m?.hitboxes.at(-1)?.endFrame ?? start + 6);
-  const active = t >= start;
-  const recovering = t > end;
-
-  let id = 4;
-  let x = 0;
-  let lift = 0;
-  let afterimage = false;
-
-  if (state === 'KO' || state === 'KNOCKDOWN') {
-    id = 14;
-  } else if (state === 'WAKEUP') {
-    id = t < 5 ? 14 : t < 11 ? 5 : 4;
-  } else if (state === 'HITSTUN' || state === 'AIRBORNE') {
-    id = 13;
-    x = -6 * Math.exp(-t / 5);
-  } else if (state === 'MOVE') {
-    id = Math.floor(t / 4) % 4;
-    lift = 2.5 - 2.5 * Math.cos((t * Math.PI) / 4);
-  } else if (m) {
-    const a = t / start;
-    const b = (t - start) / (end - start + 1);
-    const r = (t - end - 1) / Math.max(1, m.totalFrames - end - 1);
-    const seq = (wind: number[], hit: number[], exit: number[]) =>
-      !active ? sampleSeq(wind, a) : !recovering ? sampleSeq(hit, b) : sampleSeq(exit, r);
-
-    if (style === 'IRON_SHOULDER') {
-      id = seq([5, 5], [8, 8], [8, 4]);
-      afterimage = active && !recovering;
-      x = !active ? -5 * Math.sin(a * Math.PI) : !recovering ? 12 : 12 * (1 - r);
-    } else if (style === 'BASKETBALL_THROW') {
-      id = seq([5, 10, 10], [11, 11], [11, 4]);
-      x = !active ? -4 : !recovering ? 8 : 8 * (1 - r);
-    } else if (style === 'CHICKEN_BEAUTIFUL') {
-      // 聚光灯舞台：唱跳耸肩 → 指尖转球 → 耸肩律动 → 终极铁山靠 → 巨星指天收尾！
-      if (t < 10) {
-        id = 12;
-      } else if (t < 22) {
-        id = Math.floor((t - 10) / 3) % 2 === 0 ? 12 : 7;
-        lift = 4 * Math.abs(Math.sin(t * 0.45));
-      } else if (t < 36) {
-        id = Math.floor((t - 22) / 3) % 2 === 0 ? 6 : 12;
-        lift = 5 * Math.abs(Math.sin(t * 0.5));
-      } else if (t < 49) {
-        id = 8;
-        x = 14;
-        afterimage = true;
-      } else {
-        id = 15;
-        x = 6 * (1 - (t - 49) / Math.max(1, m.totalFrames - 49));
-      }
-    } else if (m.id === 'A4') {
-      id = seq([5, 9], [9, 6], [6, 4]);
-      lift = active && !recovering ? 16 * Math.sin(Math.PI * b) : 0;
-      afterimage = active && !recovering;
-      x = !active ? -3 : !recovering ? 10 : 10 * (1 - r);
-    } else if (m.id === 'A3') {
-      id = seq([5, 6], [7, 7], [7, 4]);
-      lift = active && !recovering ? 10 * Math.sin(Math.PI * b) : 0;
-      x = !active ? -2 : !recovering ? 7 : 7 * (1 - r);
-    } else if (m.id === 'A2') {
-      id = seq([5, 6], [6, 3], [5, 4]);
-      x = !active ? -2 : !recovering ? 8 : 8 * (1 - r);
-    } else {
-      // A1 或兜底招式
-      id = seq([5], [6, 5], [4]);
-      x = !active ? -2 : !recovering ? 6 : 6 * (1 - r);
-    }
-  } else {
-    // 站立待机轻微呼吸感（保持与 Codex 地面脚锚定一致）
-    id = 4;
-    lift=1.3*(1-Math.cos(t*.105));
-  }
-
-  const prev = origins.get(f);
-  if (prev && prev.face === f.facing && time >= prev.frame && time - prev.frame < 4 && state === 'ATTACK') {
-    const w = 1 - Math.pow(0.45, time - prev.frame);
-    x = prev.x + (x - prev.x) * w;
-    lift = prev.y + (lift - prev.y) * w;
-  }
-  origins.set(f, { frame: time, x, y: lift, face: f.facing });
-
-  const [sx, sy, w, h] = XIAOHEIZI_FRAMES[id];
-  const { image: sheet, ratio } = base;
-  const scale = 0.5;
-  const pad = Math.min(3, sx, sy, sheet.width / ratio - sx - w, sheet.height / ratio - sy - h);
-  const drawW = (w + pad * 2) * scale;
-  const drawH = (h + pad * 2) * scale;
-  const left = x - drawW * 0.5;
-  const top = -drawH + pad * scale - lift;
-
-  c.save();
-  c.imageSmoothingEnabled = true;
-  c.imageSmoothingQuality = isMobileDevice ? 'low' : 'high';
-
-  const paint = (dx: number) =>
-    c.drawImage(
-      sheet,
-      (sx - pad) * ratio,
-      (sy - pad) * ratio,
-      (w + pad * 2) * ratio,
-      (h + pad * 2) * ratio,
-      left + dx,
-      top,
-      drawW,
-      drawH
-    );
-
-  if (afterimage) {
-    c.save();
-    c.globalAlpha *= 0.18;
-    paint(-32);
-    c.globalAlpha *= 1.75;
-    paint(-15);
-    c.restore();
-  }
-
-  // P2 镜像同角色时，加一圈柔和冰蓝脚底光晕帮助区分阵营，不破坏原本精绘色彩
-  if (f.slot === 1) {
-    c.save();
-    c.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-    c.lineWidth = 2.5;
-    c.beginPath();
-    c.ellipse(0, -2, 26, 8, 0, 0, Math.PI * 2);
-    c.stroke();
-    c.restore();
-  }
-
-  c.shadowColor = 'rgba(6,12,30,.75)';
-  c.shadowOffsetY = 2;
-  c.shadowBlur = isMobileDevice ? 0 : 6;
-  paint(0);
-  c.restore();
-}
-
-/**
- * 小黑子招式叠加特效（铁山靠气浪、运球音符、鸡你太美聚光灯舞台）
- */
 export function drawXiaoheiziMoveVisual(
   ctx: CanvasRenderingContext2D,
   style: string,
   frame: number,
-  facing: number
+  facing: number,
+  start: number,
+  end: number
 ): boolean {
   if (style === 'KUN_DRIBBLE' || style === 'KUN_SPIN') {
     ctx.save();
-    ctx.strokeStyle = 'rgba(249, 115, 22, 0.82)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(30, -44, 24 + (frame % 5) * 2, -0.9, 1.0);
-    ctx.stroke();
+    const p = Math.max(0, Math.min(1,(frame-start+2)/(end-start+6)));
+    const sign = style==='KUN_SPIN' ? -1 : 1;
+    ctx.translate(4,-46);
+    ctx.scale(1,sign);
+    ctx.globalAlpha *= Math.sin(Math.PI*p);
+    for(let j=0;j<2;j++){
+      ctx.strokeStyle=j?'#fff5ab':'#ff8a26';
+      ctx.lineWidth=j?2:6;
+      ctx.beginPath();
+      ctx.arc(0,0,54-j*5,-2.1+p*2.8,-1.5+p*3.3);
+      ctx.stroke();
+    }
     ctx.restore();
     return true;
   }
@@ -240,7 +79,10 @@ export function drawXiaoheiziMoveVisual(
 
       ctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
       ctx.fillStyle = '#fef08a';
-      ctx.fillText('铁山靠!', 24, -84);
+      ctx.translate(43,-84);
+      ctx.scale(facing,1);
+      ctx.textAlign='center';
+      ctx.fillText('铁山靠!', 0, 0);
       ctx.restore();
     }
     return true;

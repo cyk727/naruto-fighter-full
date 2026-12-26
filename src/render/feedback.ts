@@ -2,7 +2,7 @@ import {fromFp} from '../core/constants'
 import type {WorldState,MoveDef} from '../core/types'
 
 type Brush=CanvasRenderingContext2D
-type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean}
+type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean,accent:boolean}
 let impacts:Impact[]=[]
 export function advanceFeedback(world:WorldState){
   if(world.frame<=1)impacts=[]
@@ -12,9 +12,13 @@ export function advanceFeedback(world:WorldState){
     const owner=world.fighters[ev.attackerSlot]
     const finisher=owner.currentMove==='A5'||owner.currentMove==='A_EMPOWERED'||ev.isAir
     const charge=ev.chargeFacing!==undefined
-    const power=ev.blockedByArmor?.7:charge?2.12:ev.isUltimate?1.9:finisher?1.48:1.05
-    impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.chargeFacing??owner.facing,age:0,power,charge,
-      color:ev.blockedByArmor?'#a6cfff':ev.isUltimate?'#77eeff':'#ffae46'})
+    const mint=owner.ninjaId==='bohe_cat'
+    const kun=owner.ninjaId==='xiaoheizi_kun'
+    const accent=(mint||kun)&&!ev.blockedByArmor
+    const heavy=ev.heavyContact
+    const power=heavy?2.18:ev.blockedByArmor?.7:charge?2.12:ev.isUltimate?1.9:finisher?1.48:1.05
+    impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.chargeFacing??owner.facing,age:0,power,charge,accent,
+      color:ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':ev.isUltimate?'#77eeff':'#ffae46'})
   }
 }
 export function zoomImpact(ctx:Brush,cam:number){
@@ -41,6 +45,22 @@ export function paintImpact(ctx:Brush,cam:number){
     ctx.fillStyle=flash;ctx.fillRect(-52,-52,104,104)
     ctx.lineWidth=2*(1-t);ctx.strokeStyle=i.color
     ctx.beginPath();ctx.arc(0,0,10+61*Math.sqrt(t),0,Math.PI*2);ctx.stroke()
+    if(i.accent){
+      ctx.save()
+      ctx.globalAlpha=(1-t)**2
+      ctx.rotate(-.42)
+      ctx.strokeStyle=i.color
+      ctx.lineWidth=3*(1-t)
+      ctx.beginPath()
+      ctx.ellipse(22*t,0,6+19*t,11+49*Math.sqrt(t),0,0,Math.PI*2)
+      ctx.stroke()
+      for(let j=-2;j<=2;j++){
+        ctx.rotate(.19)
+        ctx.fillStyle=j%2?i.color:'#fffad3'
+        shard(ctx,8+52*t,0,(j===0?78:42)*(1-t),2)
+      }
+      ctx.restore()
+    }
     if(i.charge){
       // Direction comes from the runner even if the summoner has since turned around.
       ctx.save()

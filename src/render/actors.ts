@@ -1,5 +1,6 @@
-import {drawBohe} from './fighters/bohe'
-import {drawXiaoheizi} from './fighters/xiaoheizi'
+import {paintMotion} from './fighters/mintKunMotion'
+import {BOHE_FRAMES} from './fighters/bohe'
+import {XIAOHEIZI_FRAMES} from './fighters/xiaoheizi'
 import {drawNaiwa} from './fighters/naiwa'
 import {drawGoujun} from './fighters/goujun'
 import {flow} from './flow'
@@ -8,6 +9,7 @@ import {transitions} from './transitions'
 import {frames} from './frames'
 
 const urls:Record<string,string>={
+  flowMINT_KUN:'/assets/flow-MINT_KUN.png',
   BOHE_CAT:'/assets/BOHE_CAT.png',
   XIAOHEIZI_KUN:'/assets/XIAOHEIZI_KUN.png',
   NAIWA_FROG:'/assets/NAIWA_FROG.png',
@@ -66,6 +68,7 @@ export function prepareActors(kinds:string[]){
   const wanted=new Set<string>()
   for(const kind of kinds){
     if(!urls[kind])continue
+    if(kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN')wanted.add('flowMINT_KUN')
     for(const prefix of ['', 'flow', 'plus'])if(urls[prefix+kind])wanted.add(prefix+kind)
   }
   if(kinds.includes('GOUJUN_BEAR')||kinds.includes('GOUDIE_PUPPY')||kinds.includes('WANZI_PUPPY')){
@@ -83,12 +86,9 @@ const origins=new WeakMap<FighterEntity,{frame:number,x:number,y:number,face:num
 // The active pose is anchored to the first hit or projectile release.
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef){
   if(!urls[kind])return
-  if(kind==='BOHE_CAT' && f){
-    drawBohe(ctx,load(kind),time,f,m)
-    return
-  }
-  if(kind==='XIAOHEIZI_KUN' && f){
-    drawXiaoheizi(ctx,load(kind),time,f,m)
+  if((kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN') && f){
+    const mint=kind==='BOHE_CAT'
+    paintMotion(ctx,load(kind),load('flowMINT_KUN'),mint?BOHE_FRAMES:XIAOHEIZI_FRAMES,f,m,time,mint)
     return
   }
   if(kind==='NAIWA_FROG' && f){

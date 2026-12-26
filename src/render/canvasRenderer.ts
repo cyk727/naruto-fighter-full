@@ -269,9 +269,9 @@ export class CanvasRenderer {
           ctx.save();
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
           if(cfg.appearance==='BOHE_CAT'){
-            drawBoheMoveVisual(ctx,move.visualStyle,f.stateFrame,f.facing);
+            drawBoheMoveVisual(ctx,move.visualStyle,f.stateFrame);
           }else if(cfg.appearance==='XIAOHEIZI_KUN'){
-            drawXiaoheiziMoveVisual(ctx,move.visualStyle,f.stateFrame,f.facing);
+            drawXiaoheiziMoveVisual(ctx,move.visualStyle,f.stateFrame,f.facing,start,end);
           }else if (!paintSkill(ctx, move, f.stateFrame))
             this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
           ctx.restore();

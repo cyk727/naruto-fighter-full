@@ -144,10 +144,12 @@ export class SoundEngine {
 
   private handleEvent(ev: GameEvent, configs: [NinjaConfig, NinjaConfig]): void {
     switch (ev.type) {
-      case 'HIT':
-        this.playHit(ev.isUltimate, ev.blockedByArmor, ev.isAir, !!ev.chargeFacing);
-        this.vibrate(ev.isUltimate ? 28 : 12);
+      case 'HIT': {
+        const heavy = !!ev.heavyContact;
+        this.playHit(ev.isUltimate, ev.blockedByArmor, ev.isAir, !!ev.chargeFacing, heavy);
+        this.vibrate(heavy ? 35 : ev.isUltimate ? 28 : 12);
         break;
+      }
       case 'SUBSTITUTION':
         this.playSubstitution();
         this.vibrate(18);
@@ -250,7 +252,7 @@ export class SoundEngine {
     src.stop(now + 0.1);
   }
 
-  private playHit(isUltimate: boolean, armored: boolean, isAir: boolean, charge: boolean): void {
+  private playHit(isUltimate: boolean, armored: boolean, isAir: boolean, charge: boolean, heavy: boolean): void {
     const ctx = this.getContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -261,11 +263,11 @@ export class SoundEngine {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = armored ? 'square' : 'triangle';
-    const baseFreq = charge ? 128 : isUltimate ? 190 : isAir ? 240 : 165;
+    const baseFreq = heavy ? 151 : charge ? 128 : isUltimate ? 190 : isAir ? 240 : 165;
     osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(charge ? 34 : 42, now + (isUltimate ? 0.18 : 0.09));
-    gain.gain.setValueAtTime(isUltimate ? 0.24 : 0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + (isUltimate ? 0.2 : 0.1));
+    osc.frequency.exponentialRampToValueAtTime(heavy ? 36 : charge ? 34 : 42, now + (heavy || isUltimate ? 0.18 : 0.09));
+    gain.gain.setValueAtTime(heavy ? 0.31 : isUltimate ? 0.24 : 0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy || isUltimate ? 0.2 : 0.1));
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
@@ -276,9 +278,10 @@ export class SoundEngine {
     noise.buffer = this.getNoiseBuffer(ctx);
     const filter = ctx.createBiquadFilter();
     filter.type = armored ? 'highpass' : 'bandpass';
-    filter.frequency.setValueAtTime(armored ? 1800 : 1200, now);
+    filter.frequency.setValueAtTime(heavy ? 2200 : armored ? 1800 : 1200, now);
+    if (heavy) filter.frequency.exponentialRampToValueAtTime(480, now + .095);
     const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(isUltimate ? 0.18 : 0.11, now);
+    nGain.gain.setValueAtTime(heavy ? 0.21 : isUltimate ? 0.18 : 0.11, now);
     nGain.gain.exponentialRampToValueAtTime(0.001, now + (isUltimate ? 0.14 : 0.06));
     noise.connect(filter);
     filter.connect(nGain);
