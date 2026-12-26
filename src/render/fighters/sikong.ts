@@ -151,30 +151,92 @@ function drawJaggedBolt(
   x2: number,
   y2: number,
   seed: number,
-  width = 3.5
+  width = 2.4,
+  amp = 9,
+  fork = true
 ): void {
-  const steps = 5;
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
+  const steps = 6;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const nx = -dy / len;
+  const ny = dx / len;
+
+  const pts: Array<[number, number]> = [[x1, y1]];
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
-    const bx = x1 + (x2 - x1) * t;
-    const by = y1 + (y2 - y1) * t;
-    const jitter = Math.sin(seed * 1.9 + i * 2.7) * 14;
-    const perpX = -(y2 - y1);
-    const perpY = x2 - x1;
-    const len = Math.max(1, Math.hypot(perpX, perpY));
-    ctx.lineTo(bx + (perpX / len) * jitter, by + (perpY / len) * jitter);
+    const taper = Math.sin(t * Math.PI);
+    const jitter = (Math.sin(seed * 2.1 + i * 3.1) * 0.65 + Math.cos(seed * 1.3 - i * 4.3) * 0.35) * amp * taper;
+    pts.push([x1 + dx * t + nx * jitter, y1 + dy * t + ny * jitter]);
   }
-  ctx.lineTo(x2, y2);
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = width + 2.5;
+  pts.push([x2, y2]);
+
+  const trace = () => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  };
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+
+  // 柔和外层电光晕
+  trace();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+  ctx.lineWidth = width * 2.4;
   ctx.stroke();
-  ctx.strokeStyle = '#e0f2fe';
-  ctx.lineWidth = Math.max(1.2, width * 0.55);
+
+  // 中层清透青蓝雷丝
+  trace();
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.82)';
+  ctx.lineWidth = Math.max(1.1, width);
   ctx.stroke();
+
+  // 中心纤细炽白电弧芯
+  trace();
+  ctx.strokeStyle = 'rgba(240, 249, 255, 0.94)';
+  ctx.lineWidth = Math.max(0.7, width * 0.42);
+  ctx.stroke();
+
+  // 细腻分叉微电丝（消除生硬折线感）
+  if (fork && len > 28) {
+    const mid = pts[Math.floor(steps * 0.45)];
+    const side = seed % 2 === 0 ? 1 : -1;
+    const fx = mid[0] + dx * 0.24 + nx * side * amp * 1.15;
+    const fy = mid[1] + dy * 0.24 + ny * side * amp * 1.15;
+    ctx.beginPath();
+    ctx.moveTo(mid[0], mid[1]);
+    ctx.lineTo((mid[0] + fx) * 0.5 + nx * side * 3, (mid[1] + fy) * 0.5 + ny * side * 3);
+    ctx.lineTo(fx, fy);
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+    ctx.lineWidth = Math.max(0.8, width * 0.45);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPalmPlasma(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  alpha = 0.85
+): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha *= alpha;
+  const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, radius);
+  g.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+  g.addColorStop(0.32, 'rgba(125, 211, 252, 0.72)');
+  g.addColorStop(0.7, 'rgba(56, 189, 248, 0.22)');
+  g.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 const origins = new WeakMap<FighterEntity, { frame: number; x: number; y: number; tilt: number; height: number; face: number }>();
@@ -243,18 +305,25 @@ export function drawSikong(
 
   c.save();
 
-  // 雷霆觉醒态（大招落地后 8 秒）：周身缠绕狂暴青蓝闪电弧光！
+  // 雷霆觉醒态（大招落地后 7 秒）：环绕胸肩与战甲雷纹的清透青蓝闪电微弧（不挡腰胯）
   if (f.berserkFrames > 0) {
     c.save();
-    const glow = c.createRadialGradient(0, -56, 8, 0, -56, 62);
-    glow.addColorStop(0, 'rgba(56, 189, 248, 0.4)');
+    c.globalCompositeOperation = 'lighter';
+    const glow = c.createRadialGradient(0, -86, 6, 0, -86, 66);
+    glow.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+    glow.addColorStop(0.65, 'rgba(56, 189, 248, 0.1)');
     glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
     c.fillStyle = glow;
     c.beginPath();
-    c.arc(0, -56, 62, 0, Math.PI * 2);
+    c.arc(0, -86, 66, 0, Math.PI * 2);
     c.fill();
-    drawJaggedBolt(c, -28, -12, 26, -96, time, 2.3);
-    drawJaggedBolt(c, 28, -18, -24, -92, time + 9, 2.0);
+    // 围绕左右尖肩与抬手间跃动的细腻静电弧
+    if (time % 2 === 0) {
+      drawJaggedBolt(c, -26, -104, 24, -100, time, 1.4, 6, false);
+    }
+    if ((time + 3) % 3 !== 0) {
+      drawJaggedBolt(c, 22, -102, 42, -84, time + 7, 1.3, 5, false);
+    }
     c.restore();
   }
 
@@ -306,7 +375,7 @@ export function drawSikong(
 }
 
 /**
- * 牢大全套雷霆招式特效：天雷掌、罚肘电爆、天雷强化链式闪电、奔雷疾残影、雷霆万钧 5 雷鼓天雷轰顶！
+ * 牢大全套雷霆招式特效：全部对齐掌心/肩臂高度（y≈-88..-96），采用融合电光晕+分叉细弧+冲击环，和谐通透！
  */
 export function drawSikongMoveVisual(
   ctx: CanvasRenderingContext2D,
@@ -315,10 +384,31 @@ export function drawSikongMoveVisual(
 ): boolean {
   if (style === 'THUNDER_PALM' || style === 'THUNDER_ELBOW') {
     if (frame >= 4 && frame <= 14) {
+      const fade = Math.max(0, Math.min(1, (15 - frame) / 5));
       ctx.save();
-      drawJaggedBolt(ctx, 18, -58, 84, -54, frame, 3.2);
+      ctx.globalAlpha *= fade;
+      // 掌心/肘尖起手雷光球（对齐肩臂高度 y = -90）
+      drawPalmPlasma(ctx, 42, -90, style === 'THUNDER_ELBOW' ? 20 : 18, 0.9);
+      // 弧形雷光挥击残痕
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.65)';
+      ctx.lineWidth = style === 'THUNDER_ELBOW' ? 4 : 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(30, -88, 46, -0.78, 0.52);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(240, 249, 255, 0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(30, -88, 46, -0.62, 0.4);
+      ctx.stroke();
+      ctx.restore();
+
+      // 从拳/肘前沿迸出的细腻分叉电丝
+      drawJaggedBolt(ctx, 44, -90, 92, -88, frame, 2.0, 7);
       if (style === 'THUNDER_ELBOW') {
-        drawJaggedBolt(ctx, 22, -40, 82, -72, frame + 5, 2.8);
+        drawJaggedBolt(ctx, 36, -82, 88, -104, frame + 5, 1.7, 6);
       }
       ctx.restore();
     }
@@ -327,16 +417,23 @@ export function drawSikongMoveVisual(
 
   if (style === 'THUNDER_EMPOWERED') {
     if (frame >= 4 && frame <= 16) {
+      const fade = Math.max(0, Math.min(1, (17 - frame) / 5));
       ctx.save();
-      drawJaggedBolt(ctx, 22, -62, 162, -62, frame, 4.8);
-      drawJaggedBolt(ctx, 26, -76, 148, -92, frame + 7, 3.2);
-      drawJaggedBolt(ctx, 26, -46, 148, -28, frame + 13, 3.2);
+      ctx.globalAlpha *= fade;
+      // 掌心高能天雷核（对齐伸掌高度 y = -92）
+      drawPalmPlasma(ctx, 44, -92, 26, 0.95);
+      drawJaggedBolt(ctx, 44, -92, 168, -92, frame, 3.0, 10);
+      drawJaggedBolt(ctx, 48, -98, 152, -118, frame + 7, 1.9, 8);
+      drawJaggedBolt(ctx, 48, -84, 150, -64, frame + 13, 1.9, 8);
 
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.88)';
-      ctx.lineWidth = 3;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(92, -60, 24 + (frame - 4) * 3.2, 0, Math.PI * 2);
+      ctx.ellipse(106, -92, 20 + (frame - 4) * 3.4, 15 + (frame - 4) * 2.2, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
       ctx.restore();
     }
     return true;
@@ -344,25 +441,26 @@ export function drawSikongMoveVisual(
 
   if (style === 'THUNDER_DASH') {
     if (frame >= 3 && frame <= 16) {
+      const fade = Math.max(0, Math.min(1, (17 - frame) / 5));
       ctx.save();
-      const grad = ctx.createLinearGradient(-68, -56, 92, -56);
+      ctx.globalAlpha *= fade;
+      ctx.globalCompositeOperation = 'lighter';
+      // 环绕胸肩的流线雷霆气锥（中心对齐胸肩 y = -84）
+      const grad = ctx.createLinearGradient(-74, -84, 88, -84);
       grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-      grad.addColorStop(0.6, 'rgba(56, 189, 248, 0.55)');
-      grad.addColorStop(1, 'rgba(224, 242, 254, 0.95)');
+      grad.addColorStop(0.58, 'rgba(56, 189, 248, 0.34)');
+      grad.addColorStop(1, 'rgba(224, 242, 254, 0.78)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(-68, -90);
-      ctx.lineTo(92, -54);
-      ctx.lineTo(-68, -18);
+      ctx.moveTo(-74, -114);
+      ctx.quadraticCurveTo(22, -108, 88, -84);
+      ctx.quadraticCurveTo(22, -60, -74, -54);
       ctx.closePath();
       ctx.fill();
 
-      drawJaggedBolt(ctx, -60, -56, 86, -54, frame, 4.2);
-      ctx.strokeStyle = '#7dd3fc';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.ellipse(12, -56, 36, 48, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      drawPalmPlasma(ctx, 56, -84, 22, 0.85);
+      drawJaggedBolt(ctx, -56, -96, 78, -86, frame, 2.2, 7);
+      drawJaggedBolt(ctx, -44, -70, 74, -82, frame + 5, 1.8, 6);
       ctx.restore();
     }
     return true;
@@ -370,8 +468,13 @@ export function drawSikongMoveVisual(
 
   if (style === 'THUNDER_ORB_CAST') {
     if (frame >= 4 && frame <= 12) {
+      const fade = Math.max(0, Math.min(1, (13 - frame) / 4));
       ctx.save();
-      drawJaggedBolt(ctx, 18, -60, 68, -60, frame, 3.4);
+      ctx.globalAlpha *= fade;
+      // 抬手掌心聚雷球（精准落在左手掌心 x=44, y=-92！）
+      drawPalmPlasma(ctx, 44, -92, 16 + (frame - 4) * 1.4, 0.92);
+      drawJaggedBolt(ctx, 26, -104, 44, -92, frame, 1.5, 4, false);
+      drawJaggedBolt(ctx, 58, -78, 44, -92, frame + 4, 1.5, 4, false);
       ctx.restore();
     }
     return true;
@@ -380,21 +483,21 @@ export function drawSikongMoveVisual(
   if (style === 'THUNDER_ASCEND') {
     ctx.save();
     if (frame >= 4 && frame <= 44) {
+      // 背后半圆悬浮 5 面雷霆天鼓（悬于头肩后上方 y = -168..-122）
       for (let i = 0; i < 5; i++) {
-        const ang = -Math.PI + (i / 4) * Math.PI + Math.sin(frame * 0.14) * 0.12;
-        const dx = Math.cos(ang) * 82;
-        const dy = -124 + Math.sin(ang) * 48;
-        ctx.fillStyle = '#0f172a';
+        const ang = -Math.PI + (i / 4) * Math.PI + Math.sin(frame * 0.14) * 0.1;
+        const dx = Math.cos(ang) * 78;
+        const dy = -132 + Math.sin(ang) * 44;
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
         ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.arc(dx, dy, 14, 0, Math.PI * 2);
+        ctx.arc(dx, dy, 13, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#bae6fd';
-        ctx.beginPath();
-        ctx.arc(dx, dy, 5, 0, Math.PI * 2);
-        ctx.fill();
+        drawPalmPlasma(ctx, dx, dy, 12, 0.85);
+        ctx.restore();
       }
     }
 
@@ -405,23 +508,30 @@ export function drawSikongMoveVisual(
           drawJaggedBolt(
             ctx,
             sx,
-            -270,
+            -285,
             sx + (i % 2 === 0 ? 8 : -8),
             4,
             frame + i * 11,
-            frame >= 36 ? 6.5 : 4.2
+            frame >= 36 ? 4.4 : 2.8,
+            13
           );
+          drawPalmPlasma(ctx, sx, 0, frame >= 36 ? 32 : 20, 0.72);
         }
       });
     }
 
     if (frame >= 36 && frame <= 56) {
-      const r = 45 + (frame - 36) * 7.5;
+      const u = (frame - 36) / 20;
+      const r = 45 + u * 145;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha *= 1 - u * 0.85;
       ctx.strokeStyle = 'rgba(125, 211, 252, 0.92)';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4.2 * (1 - u * 0.6);
       ctx.beginPath();
-      ctx.ellipse(45, 0, Math.min(180, r), Math.min(54, r * 0.3), 0, 0, Math.PI * 2);
+      ctx.ellipse(45, 0, Math.min(185, r), Math.min(54, r * 0.29), 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
     return true;
@@ -431,7 +541,7 @@ export function drawSikongMoveVisual(
 }
 
 /**
- * 渲染 2 技能「狂雷击」球状闪电飞行道具
+ * 渲染 2 技能「狂雷击」球状闪电飞行道具（对齐手掌发射高度，柔和电晕+细腻电弧）
  */
 export function drawThunderOrbProjectile(
   ctx: CanvasRenderingContext2D,
@@ -441,28 +551,32 @@ export function drawThunderOrbProjectile(
   worldFrame: number
 ): void {
   const r = Math.max(18, fromFp(p.width) * 0.44);
-  const cy = groundY - fromFp(p.y) - r - 12;
+  const cy = groundY - fromFp(p.y) - r - 38;
 
   ctx.save();
-  const glow = ctx.createRadialGradient(sx, cy, 4, sx, cy, r * 1.65);
+  ctx.globalCompositeOperation = 'lighter';
+  const glow = ctx.createRadialGradient(sx, cy, 3, sx, cy, r * 1.7);
   glow.addColorStop(0, '#ffffff');
-  glow.addColorStop(0.4, 'rgba(56, 189, 248, 0.92)');
+  glow.addColorStop(0.36, 'rgba(125, 211, 252, 0.88)');
+  glow.addColorStop(0.7, 'rgba(56, 189, 248, 0.34)');
   glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(sx, cy, r * 1.65, 0, Math.PI * 2);
+  ctx.arc(sx, cy, r * 1.7, 0, Math.PI * 2);
   ctx.fill();
 
   for (let i = 0; i < 4; i++) {
-    const a = worldFrame * 0.4 + i * (Math.PI / 2);
+    const a = worldFrame * 0.36 + i * (Math.PI / 2);
     drawJaggedBolt(
       ctx,
       sx,
       cy,
-      sx + Math.cos(a) * r * 1.45,
-      cy + Math.sin(a) * r * 1.45,
+      sx + Math.cos(a) * r * 1.38,
+      cy + Math.sin(a) * r * 1.38,
       worldFrame + i * 7,
-      2.2
+      1.5,
+      5,
+      false
     );
   }
   ctx.restore();

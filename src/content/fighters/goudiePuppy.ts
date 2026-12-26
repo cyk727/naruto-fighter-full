@@ -339,7 +339,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           width: 220,
           height: 150,
           zHalfWidth: 95,
-          damage: 3350,
+          damage: 4100,
           hitstunFrames: 34,
           hitstopFrames: 8,
           knockbackX: 8.5,

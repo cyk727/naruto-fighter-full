@@ -822,9 +822,9 @@ describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 �
     }
   });
 
-  it('全 11 位正式角色大招实战总伤害均不低于 20000 基准血量的 22%（≥4400）且保持平衡不秒杀', () => {
+  it('全 11 位正式角色大招实战总伤害均不低于 20000 基准血量的 27%（≥5400）且保持平衡不秒杀', () => {
     const target = GOUDIE_PUPPY_CONFIG; // 20000 基准木桩
-    const minUltDamage = Math.round(target.maxHp * 0.22); // 4400
+    const minUltDamage = Math.round(target.maxHp * 0.27); // 5400
     const setups: Array<[NinjaConfig, number, number]> = [
       [SHIQI_YOUNG_CONFIG, 150, 90],
       [GOUDIE_PUPPY_CONFIG, 65, 60],
@@ -851,7 +851,7 @@ describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 �
       }
       const dealt = target.maxHp - w.fighters[1].hp;
       expect(dealt, `${cfg.name} 大招实际伤害=${dealt}`).toBeGreaterThanOrEqual(minUltDamage);
-      expect(dealt, `${cfg.name} 大招实际伤害=${dealt}`).toBeLessThanOrEqual(6600);
+      expect(dealt, `${cfg.name} 大招实际伤害=${dealt}`).toBeLessThanOrEqual(7200);
     }
   });
 
