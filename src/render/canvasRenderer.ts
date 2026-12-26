@@ -54,7 +54,11 @@ export class CanvasRenderer {
   private lastSnapFrame = -1;
 
   constructor(canvas: HTMLCanvasElement) {
-    const ctx = canvas.getContext('2d');
+    // 低延迟无透明缓冲上下文：显著降低 120Hz 手机端帧提交延迟，避免被合成器降频到 60Hz
+    const ctx =
+      canvas.getContext('2d', { alpha: false, desynchronized: true }) ??
+      canvas.getContext('2d', { alpha: false }) ??
+      canvas.getContext('2d');
     if (!ctx) {
       throw new Error('Failed to get 2D canvas context');
     }
@@ -113,7 +117,8 @@ export class CanvasRenderer {
     world: WorldState,
     configs: [NinjaConfig, NinjaConfig],
     status: SessionStatusInfo,
-    alpha = 1
+    alpha = 1,
+    liveFps = 60
   ): void {
     const ctx = this.ctx;
     const w = 960;
@@ -128,13 +133,14 @@ export class CanvasRenderer {
         ? 1
         : Math.max(0, Math.min(1, alpha));
     const camX = this.camera.getRenderX(interp);
+    const renderTime = Math.max(0, world.frame - 1 + interp);
 
     ctx.save();
-    zoomImpact(ctx,camX);
-    ctx.translate(this.camera.shakeX, this.camera.shakeY);
+    zoomImpact(ctx,camX,interp);
+    ctx.translate(this.camera.getRenderShakeX(interp), this.camera.getRenderShakeY(interp));
 
-    // 1. 决斗场背景与 2.5D 透视地面
-    paintGarden(ctx,camX,world.frame);
+    // 1. 决斗场背景与 2.5D 透视地面（120Hz 连续时间驱动飘云/花瓣）
+    paintGarden(ctx,camX,renderTime);
 
     const slot=this.camera.ultimateCasterSlot;
     const age=44-this.camera.ultimateFlashFrames;
@@ -195,16 +201,16 @@ export class CanvasRenderer {
       }
     }
 
-    // 3. 粒子与飘字特效 + 角色彩蛋互动台词气泡
-    paintImpact(ctx,camX);
-    this.vfx.render(ctx, camX, GROUND_BASE_Y);
+    // 3. 粒子与飘字特效 + 角色彩蛋互动台词气泡（全 120Hz 亚帧插值）
+    paintImpact(ctx,camX,interp);
+    this.vfx.render(ctx, camX, GROUND_BASE_Y, interp);
     this.drawBanterBubbles(ctx, world, configs, camX);
 
     ctx.restore();
     if(age<31)cutIn(ctx,configs[slot],age,slot);
 
-    // 5. 顶部 HUD 与底部同步信息
-    renderHud(ctx, world, configs, status, w, h);
+    // 5. 顶部 HUD、实测帧率徽标与底部同步信息
+    renderHud(ctx, world, configs, status, w, h, liveFps);
   }
 
   private drawFighter(
@@ -310,7 +316,7 @@ export class CanvasRenderer {
 
     const move = f.state === 'ATTACK' && f.currentMove ? cfg.moves[f.currentMove] : undefined;
     if (cfg.appearance && cfg.appearance !== 'PROTOTYPE') {
-      drawActor(ctx, cfg.appearance, worldFrame, f, move);
+      drawActor(ctx, cfg.appearance, worldFrame, f, move, interp);
     } else {
       this.drawPrototypeModel(ctx, f, cfg);
     }

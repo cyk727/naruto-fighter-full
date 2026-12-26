@@ -651,9 +651,15 @@ function advanceMatch(session:ISession){
   soundEngine.consumeFrame(world,session.configs);
   renderer.advance(world);
 }
+let liveFps = 60;
 function loop(now: number): void {
-  const deltaMs = Math.min(100, now - lastTimestamp);
+  const rawDelta = now - lastTimestamp;
+  const deltaMs = Math.min(100, Math.max(0, rawDelta));
   lastTimestamp = now;
+  if (rawDelta > 1 && rawDelta < 100) {
+    const instFps = Math.min(240, 1000 / rawDelta);
+    liveFps = liveFps * 0.9 + instFps * 0.1;
+  }
 
   if(activeSession.mode!=='online' && (!rosterModal.classList.contains('hidden')||!onlineModal.classList.contains('hidden'))){
     inputManager.sampleP1Bits();inputManager.sampleP2Bits();
@@ -661,7 +667,7 @@ function loop(now: number): void {
     return;
   }
   accumulatorMs += deltaMs;
-  // 固定 60Hz 确定性步进（严格满足 0 <= accumulatorMs < FIXED_DT_MS，保证 60/90/120/144Hz 亚帧插值严格连续无回跳！）
+  // 固定 60Hz 确定性步进 + 原生 120Hz/144Hz 满刷新率亚帧渲染（不跳帧、零回跳、联机 100% 同步）
   const due = Math.floor(accumulatorMs / FIXED_DT_MS);
   for(let stepIndex=0; stepIndex<due; stepIndex++){
     renderer.captureSnapshot(activeSession.getWorld());
@@ -681,7 +687,7 @@ function loop(now: number): void {
   const world = activeSession.getWorld();
   const status = activeSession.getStatus();
   const renderAlpha = Math.max(0, Math.min(1, accumulatorMs / FIXED_DT_MS));
-  renderer.render(world, activeSession.configs, status, renderAlpha);
+  renderer.render(world, activeSession.configs, status, renderAlpha, liveFps);
 
   if (due > 0) {
     // 实时同步手机端按键 CD / 奥义豆 / 受击替身高亮状态

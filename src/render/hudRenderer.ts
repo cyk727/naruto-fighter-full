@@ -221,7 +221,8 @@ export function renderHud(
   configs: [NinjaConfig, NinjaConfig],
   status: SessionStatusInfo,
   canvasWidth: number,
-  canvasHeight: number
+  canvasHeight: number,
+  liveFps = 60
 ): void {
   const shade=ctx.createLinearGradient(0,0,0,99);
   shade.addColorStop(0,'#041325ee');shade.addColorStop(1,'#04132500');
@@ -331,6 +332,22 @@ export function renderHud(
   if (p1Combo >= 2) {
     drawComboBanner(ctx, canvasWidth - 44, 130, p1Combo, world.fighters[0].protectionActive, 'right');
   }
+
+  // 右下角实时刷新率徽标（120Hz 高刷屏自动亮绿显标）
+  const roundedFps = Math.max(1, Math.round(liveFps));
+  ctx.save();
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'right';
+  const fpsTag = roundedFps >= 95 ? `${roundedFps} FPS · 120Hz` : `${roundedFps} FPS`;
+  const fpsY = status.mode === 'online' ? canvasHeight - 28 : canvasHeight - 10;
+  ctx.fillStyle = 'rgba(7, 23, 40, 0.62)';
+  const tw = ctx.measureText(fpsTag).width + 12;
+  ctx.beginPath();
+  ctx.roundRect(canvasWidth - tw - 10, fpsY - 11, tw, 15, 4);
+  ctx.fill();
+  ctx.fillStyle = roundedFps >= 95 ? '#4ade80' : '#7dd3fc';
+  ctx.fillText(fpsTag, canvasWidth - 16, fpsY);
+  ctx.restore();
 
   if(status.mode!=='online')return;
   ctx.save();

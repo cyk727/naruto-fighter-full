@@ -19,7 +19,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
   primaryColor: '#facc15',
   accentColor: '#f97316',
   headbandColor: '#94a3b8',
-  maxHp: 19600, // 灵活运球+铁山靠突进定位（20000 基准线略偏敏捷）
+  maxHp: 20200, // 灵活运球+铁山靠突进战士
   moveSpeedX: 5.9,
   moveSpeedZ: 3.9,
   hurtbox: {
@@ -176,7 +176,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·铁山靠',
       totalFrames: 30,
-      cooldownFrames: 7 * FIXED_FPS,
+      cooldownFrames: Math.round(6.5 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'IRON_SHOULDER',
       superArmorWindow: { startFrame: 4, endFrame: 15 },
@@ -199,7 +199,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           width: 88,
           height: 76,
           zHalfWidth: 36,
-          damage: 2050,
+          damage: 2350,
           hitstunFrames: 29,
           hitstopFrames: 6,
           knockbackX: 9.8,
@@ -215,7 +215,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
       id: 'SKILL2',
       name: '二技能·只因篮球',
       totalFrames: 26,
-      cooldownFrames: Math.round(6.5 * FIXED_FPS),
+      cooldownFrames: 6 * FIXED_FPS,
       chakraCost: 0,
       visualStyle: 'BASKETBALL_THROW',
       cancelWindow: {
@@ -238,7 +238,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           lifetimeFrames: 72,
           maxHits: 3,
           hitIntervalFrames: 8,
-          damage: 780,
+          damage: 880,
           hitstunFrames: 22,
           hitstopFrames: 3,
           knockbackX: 5.2,

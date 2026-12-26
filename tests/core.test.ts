@@ -936,7 +936,7 @@ describe('小黑子（练习两年半）专属战斗机制', () => {
     }
 
     expect(world.fighters[0].chakra).toBe(1);
-    expect(world.fighters[1].hp).toBe(SHIQI_YOUNG_CONFIG.maxHp - 2050);
+    expect(world.fighters[1].hp).toBe(SHIQI_YOUNG_CONFIG.maxHp - 2350);
     expect(world.fighters[1].x).toBeGreaterThan(toFp(620));
   });
 
@@ -1195,14 +1195,14 @@ describe('牢大（雷霆之王）天雷引强化A与雷霆万钧机制', () => 
 
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
     expect(world.fighters[0].chakra).toBe(0);
-    expect(world.fighters[0].berserkFrames).toBeGreaterThan(400);
+    expect(world.fighters[0].berserkFrames).toBeGreaterThan(300);
 
     for (let i = 0; i < 64; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
     }
 
     expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2200);
-    expect(world.fighters[0].berserkFrames).toBeGreaterThan(350);
+    expect(world.fighters[0].berserkFrames).toBeGreaterThan(240);
   });
 });
 

@@ -59,28 +59,30 @@ const smoothState = new WeakMap<FighterEntity,{
 }>();
 
 export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, frames:readonly Rect[],
-  f:FighterEntity, m:MoveDef|undefined, time:number, mint:boolean) {
+  f:FighterEntity, m:MoveDef|undefined, time:number, mint:boolean, interp=1) {
   if (!base.image.width) return;
   const t=f.stateFrame;
+  const tFrac=t>0?Math.max(0,t-1+interp):0;
+  const timeFrac=time>0?Math.max(0,time-1+interp):time;
   let pose=4, x=0, lift=0, tilt=0, height=1;
   let afterimage=false;
   if (m && f.state==='ATTACK') {
-    ({pose,x,lift,tilt,height}=sampleMotion(mint,m.id,t));
+    ({pose,x,lift,tilt,height}=sampleMotion(mint,m.id,tFrac));
     const start=m.hitboxes[0]?.startFrame??m.projectiles?.[0]?.frame??5;
     const end=m.hitboxes.at(-1)?.endFrame??start+6;
     afterimage=(m.id==='SKILL1'||m.id==='SKILL2'||m.id==='A4'||m.id==='ULTIMATE') && t>=start-1 && t<=end+1;
   } else if (f.state==='MOVE') {
     const period=mint?12:16;
-    const phase=t%period/period;
-    pose=mint ? Math.floor(phase*4) : [0,25,1,2,2,1,25,3][Math.floor(phase*8)];
+    const phase=(tFrac%period)/period;
+    pose=mint ? Math.floor((t%period)/period*4) : [0,25,1,2,2,1,25,3][Math.floor((t%period)/period*8)];
     lift=2.8*(1-Math.cos(phase*4*Math.PI));
     tilt=3.8*Math.sin(phase*2*Math.PI);
     height=1+.034*Math.sin(phase*4*Math.PI);
   } else if (f.state==='KO'||f.state==='KNOCKDOWN') pose=14;
   else if (f.state==='WAKEUP') { pose=t<5?14:t<8?(mint?23:31):t<11?5:4; height=t<5?.92:1.04; }
   else if (f.state==='HITSTUN'||f.state==='AIRBORNE') {
-    pose=13; x=-7*Math.exp(-t/5); tilt=-13*Math.exp(-t/6); height=1+.06*Math.exp(-t/4);
-  } else height=1+.018*Math.sin(time*.095);
+    pose=13; x=-7*Math.exp(-tFrac/5); tilt=-13*Math.exp(-tFrac/6); height=1+.06*Math.exp(-tFrac/4);
+  } else height=1+.018*Math.sin(timeFrac*.095);
 
   // 全状态 4 通道平滑过渡（IDLE ↔ MOVE ↔ ATTACK ↔ WAKEUP）+ 2 帧微溶图过渡残影
   const prev=smoothState.get(f);

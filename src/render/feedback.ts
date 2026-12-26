@@ -30,10 +30,11 @@ export function advanceFeedback(world:WorldState){
       color:ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
   }
 }
-export function zoomImpact(ctx:Brush,cam:number){
+export function zoomImpact(ctx:Brush,cam:number,alpha=1){
   const i=impacts.at(-1)
   if(!i)return
-  const scale=1+.042*i.power*(1-i.age/16)**3
+  const age=Math.max(0,i.age-1+alpha)
+  const scale=1+.042*i.power*(1-Math.min(1,age/16))**3
   const x=Math.max(0,Math.min(960,i.x-cam))
   ctx.translate(x*(1-scale),i.y*(1-scale))
   ctx.scale(scale,scale)
@@ -42,9 +43,9 @@ function shard(ctx:Brush,x:number,y:number,len:number,width:number){
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len*.28,y+width)
   ctx.lineTo(x+len,y);ctx.lineTo(x+len*.32,y-width);ctx.closePath();ctx.fill()
 }
-export function paintImpact(ctx:Brush,cam:number){
+export function paintImpact(ctx:Brush,cam:number,alpha=1){
   for(const i of impacts){
-    const t=i.age/16, size=i.power
+    const t=Math.max(0,Math.min(0.999,(i.age-1+alpha)/16)), size=i.power
     ctx.save()
     ctx.translate(i.x-cam,i.y);ctx.scale(size*i.dir,size)
     ctx.globalCompositeOperation='lighter'

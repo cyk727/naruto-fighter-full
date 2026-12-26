@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
+import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
 
@@ -20,9 +20,9 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
   primaryColor: '#7c8194',
   accentColor: '#38bdf8',
   headbandColor: '#e0f2fe',
-  maxHp: DEFAULT_MAX_HP,
-  moveSpeedX: 5.7,
-  moveSpeedZ: 3.8,
+  maxHp: 20800, // 外挂冰控单伤害技能定位，厚实身板补偿输出真空
+  moveSpeedX: 5.8,
+  moveSpeedZ: 3.9,
   hurtbox: {
     width: 46,
     height: 60,
@@ -41,7 +41,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·外挂',
       totalFrames: 16,
-      cooldownFrames: 10 * FIXED_FPS,
+      cooldownFrames: 7 * FIXED_FPS,
       chakraCost: 0,
       visualStyle: 'WAIGUA_CHEAT',
       randomCheatEffect: true,
@@ -59,7 +59,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
       id: 'SKILL2',
       name: '二技能·寒冰哈气',
       totalFrames: 30,
-      cooldownFrames: 7 * FIXED_FPS,
+      cooldownFrames: Math.round(5.5 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'ICE_BREATH',
       cancelWindow: {
@@ -82,7 +82,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
           lifetimeFrames: 34,
           maxHits: 3,
           hitIntervalFrames: 7,
-          damage: 820,
+          damage: 1080,
           hitstunFrames: 20,
           hitstopFrames: 3,
           knockbackX: 3.2,
@@ -114,7 +114,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
           width: 150,
           height: 220,
           zHalfWidth: 92,
-          damage: 2450,
+          damage: 2700,
           hitstunFrames: 34,
           hitstopFrames: 6,
           knockbackX: 1.8,
@@ -132,7 +132,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
           width: 220,
           height: 170,
           zHalfWidth: 110,
-          damage: 3800,
+          damage: 4100,
           hitstunFrames: 42,
           hitstopFrames: 10,
           knockbackX: 10.5,

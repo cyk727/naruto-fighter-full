@@ -20,7 +20,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
   primaryColor: '#38bdf8',
   accentColor: '#60a5fa',
   headbandColor: '#f59e0b',
-  maxHp: 20200, // 雷霆战神硬汉定位（略高于 20000 基准线）
+  maxHp: 19600, // 雷霆觉醒爆发战神定位（平衡强化A+觉醒双倍CD滚雪球能力）
   moveSpeedX: 5.7,
   moveSpeedZ: 3.8,
   hurtbox: {
@@ -169,7 +169,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
       ],
     },
 
-    // 被动·天雷引强化普攻（每次放 1/2/3 技能后自动解锁 4 秒，大范围链式闪电爆发 + 起手霸体！）
+    // 被动·天雷引强化普攻（每次放 1/2/3 技能后自动解锁 4 秒，大范围链式闪电爆发）
     A_EMPOWERED: {
       id: 'A_EMPOWERED',
       name: '被动·天雷强化掌',
@@ -177,7 +177,6 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
       cooldownFrames: 0,
       chakraCost: 0,
       visualStyle: 'THUNDER_EMPOWERED',
-      superArmorWindow: { startFrame: 3, endFrame: 11 },
       cancelWindow: {
         startFrame: 12,
         endFrame: 20,
@@ -210,7 +209,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·奔雷疾',
       totalFrames: 26,
-      cooldownFrames: Math.round(6.5 * FIXED_FPS),
+      cooldownFrames: 8 * FIXED_FPS,
       chakraCost: 0,
       visualStyle: 'THUNDER_DASH',
       superArmorWindow: { startFrame: 3, endFrame: 13 },
@@ -234,7 +233,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           width: 96,
           height: 82,
           zHalfWidth: 36,
-          damage: 1780,
+          damage: 1280,
           hitstunFrames: 26,
           hitstopFrames: 6,
           knockbackX: 5.4,
@@ -250,7 +249,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
       id: 'SKILL2',
       name: '二技能·狂雷击',
       totalFrames: 26,
-      cooldownFrames: 7 * FIXED_FPS,
+      cooldownFrames: 8 * FIXED_FPS,
       chakraCost: 0,
       visualStyle: 'THUNDER_ORB_CAST',
       grantEmpoweredBasicFrames: 4 * FIXED_FPS,
@@ -274,7 +273,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           lifetimeFrames: 56,
           maxHits: 2,
           hitIntervalFrames: 7,
-          damage: 980,
+          damage: 700,
           hitstunFrames: 26,
           hitstopFrames: 4,
           knockbackX: 9.8,
@@ -294,7 +293,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
       chakraCost: 4,
       visualStyle: 'THUNDER_ASCEND',
       invulnWindow: { startFrame: 0, endFrame: 54 },
-      grantBerserkFrames: 7 * FIXED_FPS,
+      grantBerserkFrames: Math.round(5.5 * FIXED_FPS),
       grantEmpoweredBasicFrames: 5 * FIXED_FPS,
       motions: [
         { frame: 4, vx: 2.0, vy: 11.5 },
@@ -310,7 +309,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           width: 240,
           height: 285,
           zHalfWidth: 96,
-          damage: 1320,
+          damage: 1520,
           hitstunFrames: 30,
           hitstopFrames: 4,
           knockbackX: 2.0,
@@ -327,7 +326,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           width: 270,
           height: 295,
           zHalfWidth: 108,
-          damage: 1460,
+          damage: 1660,
           hitstunFrames: 32,
           hitstopFrames: 4,
           knockbackX: 2.4,
@@ -344,7 +343,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           width: 310,
           height: 195,
           zHalfWidth: 120,
-          damage: 1860,
+          damage: 2120,
           hitstunFrames: 36,
           hitstopFrames: 8,
           knockbackX: 13.5,

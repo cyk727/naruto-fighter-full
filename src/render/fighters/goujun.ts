@@ -97,15 +97,16 @@ function vortex(c:Brush,t:number){
   c.restore()
 }
 
-export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef){
+export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef,interp=1){
   const t=f.stateFrame
+  const tf=t>0?Math.max(0,t-1+interp):0
   let id=0,x=0,y=0,pose=-1,tilt=0,height=1,trail=false
   const style=m?.visualStyle
   const burrow=style==='BURROW_HIDE'||style==='BURROW_ERUPT'
   c.save()
   if(f.state==='MOVE'){
     const stride=t%14
-    const arc=Math.sin(stride*Math.PI/14)
+    const arc=Math.sin((tf%14)*Math.PI/14)
     id=stride<3?1:stride<8?2:stride<12?3:1
     y=-7*arc
     tilt=.06+.03*arc
@@ -114,7 +115,7 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     id=10;height=.93
   }else if(f.state==='AIRBORNE'||f.state==='HITSTUN'){
     id=9
-    const jolt=t<4?1-t/4:0
+    const jolt=tf<4?1-tf/4:0
     tilt=-.13-.07*jolt
     height=1-.09*jolt
   }else if(f.state==='WAKEUP'){
@@ -174,16 +175,16 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     height=t<14?1.08:1+.03*Math.sin(t*.4)
   }else if(m){
     const start=m.hitboxes[0]?.startFrame??4
-    const p=unit(t/start),q=unit((t-start)/(m.totalFrames-start))
+    const p=unit(tf/start),q=unit((tf-start)/(m.totalFrames-start))
     id=t<start-2?1:q>.78?1:m.id==='A1'?4:m.id==='A2'?5:6
     x=14*p*(1-q)-4.5*Math.sin(p*Math.PI)
     y=id===6?-9*Math.sin(q*Math.PI):0
-    tilt=t<start?-.09*Math.sin(p*Math.PI):(.13+(id===6?.05:0))*Math.sin(Math.PI*q)
-    height=t<start?1-.07*Math.sin(p*Math.PI):1+.08*Math.sin(Math.PI*q)
+    tilt=tf<start?-.09*Math.sin(p*Math.PI):(.13+(id===6?.05:0))*Math.sin(Math.PI*q)
+    height=tf<start?1-.07*Math.sin(p*Math.PI):1+.08*Math.sin(Math.PI*q)
     trail=id===6&&q<.65
   }else{
-    y=-1.8*(1-Math.cos(t*.095))
-    height=1+.018*Math.sin(t*.095)
+    y=-1.8*(1-Math.cos(tf*.095))
+    height=1+.018*Math.sin(tf*.095)
   }
   const useExtra=pose>=0 && extra.image.width>0
   const curTag=useExtra?100+pose:id

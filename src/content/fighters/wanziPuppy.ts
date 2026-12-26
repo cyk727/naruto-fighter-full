@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
+import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
 
@@ -20,9 +20,9 @@ export const WANZI_PUPPY_CONFIG: NinjaConfig = {
   primaryColor: '#76829e',
   accentColor: '#e0f2fe',
   headbandColor: '#f8fafc',
-  maxHp: DEFAULT_MAX_HP,
-  moveSpeedX: 5.7,
-  moveSpeedZ: 3.8,
+  maxHp: 20400, // 重推雪球混战战士
+  moveSpeedX: 5.8,
+  moveSpeedZ: 3.9,
   hurtbox: {
     width: 46,
     height: 60,
@@ -41,7 +41,7 @@ export const WANZI_PUPPY_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·推雪球',
       totalFrames: 28,
-      cooldownFrames: 7 * FIXED_FPS,
+      cooldownFrames: 6 * FIXED_FPS,
       chakraCost: 0,
       visualStyle: 'PUSH_SNOWBALL',
       cancelWindow: {
@@ -57,17 +57,17 @@ export const WANZI_PUPPY_CONFIG: NinjaConfig = {
           kind: 'SNOWBALL',
           offsetX: 46,
           offsetY: 0,
-          speedX: 7.4,
+          speedX: 8.4,
           width: 74,
           height: 68,
           zHalfWidth: 38,
           lifetimeFrames: 56,
           maxHits: 4,
           hitIntervalFrames: 8,
-          damage: 720,
+          damage: 840,
           hitstunFrames: 22,
           hitstopFrames: 3,
-          knockbackX: 5.4,
+          knockbackX: 3.6,
           launchY: 6.5,
           hitsGrounded: true,
           applySlowFrames: 2 * FIXED_FPS,

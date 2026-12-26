@@ -6,6 +6,8 @@ export class Camera25D {
   public prevX = 220;
   public shakeX = 0;
   public shakeY = 0;
+  private prevShakeX = 0;
+  private prevShakeY = 0;
   private shakeFrames = 0;
   private shakeIntensity = 0;
   private kickX = 0;
@@ -17,9 +19,19 @@ export class Camera25D {
     return this.prevX + (this.x - this.prevX) * alpha;
   }
 
+  public getRenderShakeX(alpha: number): number {
+    return this.prevShakeX + (this.shakeX - this.prevShakeX) * alpha;
+  }
+
+  public getRenderShakeY(alpha: number): number {
+    return this.prevShakeY + (this.shakeY - this.prevShakeY) * alpha;
+  }
+
   public update(world: WorldState, viewportWidth: number, events: GameEvent[]): void {
     this.prevX = this.x;
-    if(world.frame<=1){this.ultimateFlashFrames=0;this.kickX=0;this.prevX=this.x;}
+    this.prevShakeX = this.shakeX;
+    this.prevShakeY = this.shakeY;
+    if(world.frame<=1){this.ultimateFlashFrames=0;this.kickX=0;this.prevX=this.x;this.prevShakeX=0;this.prevShakeY=0;}
     for (const ev of events) {
       if (ev.type === 'HIT') {
         const heavy = Boolean(ev.heavyContact || ev.isUltimate);

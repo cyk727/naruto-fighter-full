@@ -64,8 +64,8 @@ export const GROUND_WEAPON_PICKUP_Z_FP = toFp(42);
 export const EMPOWERED_BASIC_DURATION_FRAMES = 5 * FIXED_FPS; // 捡刀后强化平A持续 5 秒
 
 /** 红眼狂暴 / 觉醒变身强化参数 */
-export const BERSERK_SPEED_PCT = 130; // 狂暴移速 130%
-export const BERSERK_DAMAGE_PCT = 135; // 狂暴伤害 135%
+export const BERSERK_SPEED_PCT = 122; // 狂暴移速 122%
+export const BERSERK_DAMAGE_PCT = 115; // 狂暴伤害 115%（搭配 2x 技能冷却与霸体，强而不超模）
 
 /** 外挂加速 / 寒冰哈气减速参数 */
 export const SPEED_BOOST_PCT = 145; // 加速 5s 移速 145%

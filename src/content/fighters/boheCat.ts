@@ -20,7 +20,7 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
   primaryColor: '#2dd4bf',
   accentColor: '#f472b6',
   headbandColor: '#1e293b',
-  maxHp: 19400, // 极速高机动前冲突进定位（20000 基准线略偏脆高机动）
+  maxHp: 19800, // 极速高机动前冲突进定位
   moveSpeedX: 6.2,
   moveSpeedZ: 4.1,
   hurtbox: {
@@ -201,7 +201,7 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           width: 82,
           height: 68,
           zHalfWidth: 34,
-          damage: 880,
+          damage: 960,
           hitstunFrames: 22,
           hitstopFrames: 3,
           knockbackX: 6.4,
@@ -218,7 +218,7 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           width: 90,
           height: 74,
           zHalfWidth: 36,
-          damage: 1220,
+          damage: 1340,
           hitstunFrames: 28,
           hitstopFrames: 6,
           knockbackX: 10.2,

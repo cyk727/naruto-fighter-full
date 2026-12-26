@@ -337,11 +337,14 @@ export class VfxSystem {
   public render(
     ctx: CanvasRenderingContext2D,
     cameraX: number,
-    groundBaseY: number
+    groundBaseY: number,
+    interp = 1
   ): void {
+    const back = 1 - interp;
     for (const b of this.scrollBursts) {
-      const progress = 1 - b.life / b.maxLife;
-      const alpha = Math.max(0, b.life / b.maxLife);
+      const life = Math.min(b.maxLife, b.life + back);
+      const progress = Math.max(0, 1 - life / b.maxLife);
+      const alpha = Math.max(0, life / b.maxLife);
       const sx = b.x - cameraX;
       const sy = groundBaseY + b.z;
       ctx.save();
@@ -421,20 +424,24 @@ export class VfxSystem {
       ctx.restore();
     }
     for (const p of this.particles) {
-      const alpha = p.life / p.maxLife;
+      const life = Math.min(p.maxLife, p.life + back);
+      const alpha = Math.max(0, life / p.maxLife);
+      const px = p.x - p.vx * back;
+      const py = p.y - p.vy * back;
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x - cameraX, groundBaseY + p.z - p.y, p.size * alpha, 0, Math.PI * 2);
+      ctx.arc(px - cameraX, groundBaseY + p.z - py, p.size * alpha, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
     for (const t of this.texts) {
-      const age = t.maxLife - t.life;
+      const life = Math.min(t.maxLife, t.life + back);
+      const age = Math.max(0, t.maxLife - life);
       const pop = age < 5 ? 1 + 0.45 * (1 - age / 5) : 1;
-      const alpha = Math.min(1, (t.life / t.maxLife) * 1.45);
+      const alpha = Math.min(1, (life / t.maxLife) * 1.45);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.font = `900 ${Math.round(18 * t.scale * pop)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
@@ -442,7 +449,7 @@ export class VfxSystem {
       ctx.lineWidth = 4.5;
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.94)';
       const sx = t.x - cameraX;
-      const sy = groundBaseY + t.z - t.y;
+      const sy = groundBaseY + t.z - (t.y - 1.1 * back);
       ctx.strokeText(t.text, sx, sy);
       ctx.fillStyle = t.color;
       ctx.fillText(t.text, sx, sy);

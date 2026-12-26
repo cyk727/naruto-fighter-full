@@ -89,29 +89,31 @@ const origins=new WeakMap<FighterEntity,{
 
 // Frame numbers follow the painted sheet, left to right in each row.
 // The active pose is anchored to the first hit or projectile release.
-export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef){
+export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef,interp=1){
   if(!urls[kind])return
   if(kind==='SIKONG_THUNDER' && f){
-    drawSikong(ctx,load(kind),f,m,time)
+    drawSikong(ctx,load(kind),f,m,time,interp)
     return
   }
   if((kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN') && f){
     const mint=kind==='BOHE_CAT'
-    paintMotion(ctx,load(kind),load('flowMINT_KUN'),mint?BOHE_FRAMES:XIAOHEIZI_FRAMES,f,m,time,mint)
+    paintMotion(ctx,load(kind),load('flowMINT_KUN'),mint?BOHE_FRAMES:XIAOHEIZI_FRAMES,f,m,time,mint,interp)
     return
   }
   if(kind==='NAIWA_FROG' && f){
     const main=load(kind)
-    if(main.image.width)drawNaiwa(ctx,main,load('plus'+kind),f,m)
+    if(main.image.width)drawNaiwa(ctx,main,load('plus'+kind),f,m,interp)
     return
   }
   if(kind==='GOUJUN_BEAR' && f){
     const {image,ratio}=load(kind)
     const extra=load('plusGOUJUN_BEAR')
-    if(image.width)drawGoujun(ctx,image,ratio,extra,f,m)
+    if(image.width)drawGoujun(ctx,image,ratio,extra,f,m,interp)
     return
   }
   const boy=kind==='SHIQI_YOUNG', t=f?.stateFrame??time, state=f?.state??'MOVE'
+  const tFrac=t>0?Math.max(0,t-1+interp):0
+  const timeFrac=time>0?Math.max(0,time-1+interp):time
   const style=m?.visualStyle
   const start=Math.max(1,m?.hitboxes[0]?.startFrame??m?.projectiles?.[0]?.frame??6)
   const end=Math.max(start+1,m?.hitboxes.at(-1)?.endFrame??start+6)
@@ -119,17 +121,17 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   const step=Math.floor(t/3)%4
   let id=idle, x=0, lift=0, tilt=0, stretch=1
   if(state==='KO'||state==='KNOCKDOWN')id=14
-  else if(state==='WAKEUP'){id=t<4?14:boy?24:21;stretch=.94+.06*Math.min(1,t/10)}
+  else if(state==='WAKEUP'){id=t<4?14:boy?24:21;stretch=.94+.06*Math.min(1,tFrac/10)}
   else if(state==='HITSTUN'||state==='AIRBORNE'){
     id=13
-    x=-7*Math.exp(-t/5)
-    tilt=-12*Math.exp(-t/6)
-    stretch=1+.05*Math.exp(-t/4)
+    x=-7*Math.exp(-tFrac/5)
+    tilt=-12*Math.exp(-tFrac/6)
+    stretch=1+.05*Math.exp(-tFrac/4)
   }else if(state==='MOVE'||style==='DASH'){
     id=boy?step:[32,0,33,3,34,1,35,2][Math.floor(t/2)%8]
-    // Match the vertical bounce to the actual stride, keeping contact poses grounded.
-    lift=boy ? 3-3*Math.cos((t-3)*Math.PI/6) : 4+4*Math.sin(t*Math.PI/8)
-    tilt=boy ? 4.5 : 3*Math.sin(t*Math.PI/8)
+    // Match the vertical bounce to the actual stride, keeping contact poses grounded (120Hz continuous curve).
+    lift=boy ? 3-3*Math.cos((tFrac-3)*Math.PI/6) : 4+4*Math.sin(tFrac*Math.PI/8)
+    tilt=boy ? 4.5 : 3*Math.sin(tFrac*Math.PI/8)
     if(style==='DASH'){id=!active?25:recovering?27:[42,26,43,3][step];tilt=9;stretch=.95}
     else if(boy&&f?.weaponDropped)id=[42,26,43,27][step]
   }else if(m){
@@ -174,11 +176,12 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
       default:id=sequence([17,44,28,45,29],[30,46,31,47,11],[31,46,29,21,16])
     }
     const ease=(u:number)=>u*u*(3-2*u)
-    x=!active?-4*Math.sin(a*Math.PI)+9*ease((a-.35)/.65):!recovering?10+4*Math.sin(Math.PI*b):10*(1-ease(c))
-    tilt=!active?-6*Math.sin(a*Math.PI):!recovering?7*Math.sin(Math.PI*Math.min(1,b+.25)):4*(1-ease(c))
-    stretch=!active?1-.065*Math.sin(a*Math.PI):!recovering?1+.045*Math.sin(Math.PI*b):1-.02*Math.sin(Math.PI*c)
+    const af=Math.max(0,Math.min(1,tFrac/start)),bf=Math.max(0,Math.min(1,(tFrac-start)/(end-start+1))),cf=Math.max(0,Math.min(1,(tFrac-end-1)/Math.max(1,m.totalFrames-end-1)))
+    x=!active?-4*Math.sin(af*Math.PI)+9*ease(Math.max(0,(af-.35)/.65)):!recovering?10+4*Math.sin(Math.PI*bf):10*(1-ease(cf))
+    tilt=!active?-6*Math.sin(af*Math.PI):!recovering?7*Math.sin(Math.PI*Math.min(1,bf+.25)):4*(1-ease(cf))
+    stretch=!active?1-.065*Math.sin(af*Math.PI):!recovering?1+.045*Math.sin(Math.PI*bf):1-.02*Math.sin(Math.PI*cf)
   }else{
-    stretch=1+.016*Math.sin(time*.095)
+    stretch=1+.016*Math.sin(timeFrac*.095)
     if(!boy&&(time+37*(f?.slot??0))%153<6)id=12
   }
   const isFlow=id>=32
@@ -249,7 +252,7 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   ctx.save()
   if(rolling){
     ctx.translate(0,-height/2)
-    ctx.rotate((t-5)*.42)
+    ctx.rotate((tFrac-5)*.42)
     ctx.translate(0,height/2)
   }
   ctx.imageSmoothingEnabled=true

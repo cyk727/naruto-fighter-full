@@ -261,11 +261,14 @@ export function drawSikong(
   base: Atlas,
   f: FighterEntity,
   m: MoveDef | undefined,
-  time: number
+  time: number,
+  interp = 1
 ): void {
   if (!base.image.width) return;
 
   const t = f.stateFrame;
+  const tFrac = t > 0 ? Math.max(0, t - 1 + interp) : 0;
+  const timeFrac = time > 0 ? Math.max(0, time - 1 + interp) : time;
   let pose = 4;
   let x = 0;
   let lift = 0;
@@ -274,15 +277,15 @@ export function drawSikong(
   let afterimage = false;
 
   if (m && f.state === 'ATTACK') {
-    ({ pose, x, lift, tilt, height } = sampleSikongMotion(m.id, t));
+    ({ pose, x, lift, tilt, height } = sampleSikongMotion(m.id, tFrac));
     afterimage =
       (m.visualStyle === 'THUNDER_DASH' && t >= 4 && t <= 16) ||
       (m.visualStyle === 'THUNDER_EMPOWERED' && t >= 4 && t <= 13) ||
       (m.visualStyle === 'THUNDER_ASCEND' && t >= 35 && t <= 46);
   } else if (f.state === 'MOVE') {
     const period = 14;
-    const phase = (t % period) / period;
-    pose = Math.floor(phase * 4);
+    const phase = (tFrac % period) / period;
+    pose = Math.floor(((t % period) / period) * 4);
     lift = 3.0 * (1 - Math.cos(phase * 4 * Math.PI));
     tilt = 4.2 * Math.sin(phase * 2 * Math.PI);
     height = 1 + 0.032 * Math.sin(phase * 4 * Math.PI);
@@ -293,11 +296,11 @@ export function drawSikong(
     height = t < 5 ? 0.92 : 1.04;
   } else if (f.state === 'HITSTUN' || f.state === 'AIRBORNE') {
     pose = 13;
-    x = -6 * Math.exp(-t / 5);
-    tilt = -12 * Math.exp(-t / 6);
-    height = 1 + 0.05 * Math.exp(-t / 4);
+    x = -6 * Math.exp(-tFrac / 5);
+    tilt = -12 * Math.exp(-tFrac / 6);
+    height = 1 + 0.05 * Math.exp(-tFrac / 4);
   } else {
-    height = 1 + 0.016 * Math.sin(time * 0.095);
+    height = 1 + 0.016 * Math.sin(timeFrac * 0.095);
   }
 
   // 全状态 4 通道平滑过渡（IDLE ↔ MOVE ↔ ATTACK ↔ WAKEUP）+ 2 帧姿态微溶图残影

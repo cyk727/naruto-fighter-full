@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
+import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
 
@@ -20,7 +20,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
   primaryColor: '#6b7280',
   accentColor: '#38bdf8',
   headbandColor: '#f59e0b',
-  maxHp: DEFAULT_MAX_HP,
+  maxHp: 20400, // 霸体二段反打战士
   moveSpeedX: 5.8,
   moveSpeedZ: 3.9,
   hurtbox: {
@@ -127,7 +127,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·吐口水',
       totalFrames: 24,
-      cooldownFrames: 6 * FIXED_FPS,
+      cooldownFrames: Math.round(5.5 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'SPIT_DROOL',
       cancelWindow: {
@@ -150,7 +150,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           lifetimeFrames: 40,
           maxHits: 2,
           hitIntervalFrames: 6,
-          damage: 960,
+          damage: 1120,
           hitstunFrames: 22,
           hitstopFrames: 4,
           knockbackX: 4.8,
@@ -167,7 +167,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
       id: 'SKILL2',
       name: '二技能·前扑抓取',
       totalFrames: 26,
-      cooldownFrames: 8 * FIXED_FPS,
+      cooldownFrames: 7 * FIXED_FPS,
       chakraCost: 0,
       visualStyle: 'POUNCE_GRAB',
       unlockStage2OnMissFrames: Math.round(3.5 * FIXED_FPS),
@@ -190,7 +190,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           width: 72,
           height: 56,
           zHalfWidth: 30,
-          damage: 1520,
+          damage: 1720,
           hitstunFrames: 50,
           hitstopFrames: 6,
           knockbackX: 0,
@@ -207,7 +207,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
       id: 'SKILL2_B',
       name: '二技能二段·大尾前扫',
       totalFrames: 26,
-      cooldownFrames: 7 * FIXED_FPS,
+      cooldownFrames: 6 * FIXED_FPS,
       chakraCost: 0,
       visualStyle: 'TAIL_SWEEP',
       cancelWindow: {
@@ -226,7 +226,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           width: 112,
           height: 62,
           zHalfWidth: 42,
-          damage: 1950,
+          damage: 2200,
           hitstunFrames: 28,
           hitstopFrames: 6,
           knockbackX: 7.6,

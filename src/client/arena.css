@@ -85,7 +85,7 @@ article,.choices{--tint:#ff8766;--wash:#ba301c}
 .face.waigua_puppy{clip-path:inset(0 0 0 4%)}
 .profile{background:radial-gradient(ellipse at left bottom,#031425b8,transparent 72%)}
 #two .profile{background:radial-gradient(ellipse at right bottom,#031425b8,transparent 72%)}
-#game-canvas{image-rendering:auto}
+#game-canvas{image-rendering:auto;will-change:transform;transform:translateZ(0);touch-action:none}
 #btn-toggle-boxes.active{background:#22527b}
 #btn-apply-roster:active{scale:.96}
 @container arena (orientation:portrait) and (max-aspect-ratio: 3/5){.duel{top:44%}}
