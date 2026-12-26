@@ -49,7 +49,8 @@ export type ProjectileKind =
   | 'SPIRIT_DAGGER'
   | 'PUPPY_WAIGUA'
   | 'PUPPY_WANZI'
-  | 'ICE_BREATH';
+  | 'ICE_BREATH'
+  | 'SNOWBALL';
 
 export type MoveVisualStyle =
   | 'PUNCH'
@@ -71,6 +72,8 @@ export type MoveVisualStyle =
   | 'WAIGUA_CHEAT'
   | 'ICE_BREATH'
   | 'ICE_PILLAR'
+  | 'PUSH_SNOWBALL'
+  | 'BROTHERS_BRAWL'
   | 'ULTIMATE';
 
 export interface HitboxDef {
@@ -172,7 +175,7 @@ export interface NinjaConfig {
   name: string;
   title: string;
   /** 角色专属外观样式标识 */
-  appearance?: 'PROTOTYPE' | 'SHIQI_YOUNG' | 'GOUDIE_PUPPY' | 'WAIGUA_PUPPY';
+  appearance?: 'PROTOTYPE' | 'SHIQI_YOUNG' | 'GOUDIE_PUPPY' | 'WAIGUA_PUPPY' | 'WANZI_PUPPY';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
   /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */

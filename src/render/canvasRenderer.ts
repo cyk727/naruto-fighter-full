@@ -21,6 +21,11 @@ import type {
 } from '../core/types';
 import type { SessionStatusInfo } from '../net/types';
 import { Camera25D } from './camera';
+import {
+  drawSnowballProjectile,
+  drawWanziMoveVisual,
+  drawWanziPuppyModel,
+} from './fighters/wanziRenderer';
 import { getPortraitImage, renderHud } from './hudRenderer';
 import { VfxSystem } from './vfxSystem';
 
@@ -297,6 +302,8 @@ export class CanvasRenderer {
       this.drawGoudiePuppyModel(ctx, f, worldFrame);
     } else if (cfg.appearance === 'WAIGUA_PUPPY') {
       this.drawWaiguaPuppyModel(ctx, f, worldFrame);
+    } else if (cfg.appearance === 'WANZI_PUPPY') {
+      drawWanziPuppyModel(ctx, f, worldFrame);
     } else {
       this.drawPrototypeModel(ctx, f, cfg);
     }
@@ -379,7 +386,10 @@ export class CanvasRenderer {
                   : f.empoweredBasicFrames > 0
                     ? `${f.state}[★强化A]`
                     : f.state;
-    const isPuppy = cfg.appearance === 'GOUDIE_PUPPY' || cfg.appearance === 'WAIGUA_PUPPY';
+    const isPuppy =
+      cfg.appearance === 'GOUDIE_PUPPY' ||
+      cfg.appearance === 'WAIGUA_PUPPY' ||
+      cfg.appearance === 'WANZI_PUPPY';
     ctx.fillText(`P${f.slot + 1} ${stateLabel}`, sx, sy - (isPuppy ? 76 : 98));
     ctx.restore();
 
@@ -899,6 +909,10 @@ export class CanvasRenderer {
     accentColor: string
   ): void {
     ctx.save();
+    if (drawWanziMoveVisual(ctx, style, frame)) {
+      ctx.restore();
+      return;
+    }
     if (style === 'DAGGER_THRUST') {
       // 平A ①：向前平刺锐利刀芒
       const grad = ctx.createLinearGradient(14, -46, 78, -46);
@@ -1213,7 +1227,9 @@ export class CanvasRenderer {
     ctx.ellipse(sx, groundY, 20, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (p.kind === 'ICE_BREATH') {
+    if (p.kind === 'SNOWBALL') {
+      drawSnowballProjectile(ctx, p, sx, groundY, worldFrame);
+    } else if (p.kind === 'ICE_BREATH') {
       // 2技能寒冰哈气冷雾团 + 冰晶颗粒
       const r = fromFp(p.width) / 2;
       const grad = ctx.createRadialGradient(sx, sy, 6, sx, sy, r);

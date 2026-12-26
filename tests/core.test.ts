@@ -3,6 +3,7 @@ import { PROTOTYPE_FIGHTER } from '../src/content/fighterTemplate';
 import { GOUDIE_PUPPY_CONFIG } from '../src/content/fighters/goudiePuppy';
 import { SHIQI_YOUNG_CONFIG } from '../src/content/fighters/shiqiYoung';
 import { WAIGUA_PUPPY_CONFIG } from '../src/content/fighters/waiguaPuppy';
+import { WANZI_PUPPY_CONFIG } from '../src/content/fighters/wanziPuppy';
 import {
   SUB_COOLDOWN_FRAMES,
   computeWorldHash,
@@ -377,5 +378,62 @@ describe('歪瓜（小时候）专属战斗机制', () => {
 
     expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2000);
     expect(world.fighters[1].slowFrames).toBeGreaterThan(100);
+  });
+});
+
+describe('丸子（小时候）专属战斗机制', () => {
+  const PAIR: [NinjaConfig, NinjaConfig] = [
+    WANZI_PUPPY_CONFIG,
+    SHIQI_YOUNG_CONFIG,
+  ];
+
+  it('1技能·推雪球生成滚动雪球飞行道具，多段碾压敌人并附加减速', () => {
+    const world = createInitialWorld(WANZI_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(460);
+    world.fighters[1].x = toFp(600);
+
+    let spawnedSnowball = false;
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 42; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+      if (world.events.some((e) => e.type === 'PROJECTILE_SPAWN' && e.kind === 'SNOWBALL')) {
+        spawnedSnowball = true;
+      }
+    }
+
+    expect(spawnedSnowball).toBe(true);
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp);
+    expect(world.fighters[1].slowFrames).toBeGreaterThan(0);
+  });
+
+  it('2技能复用狗爹尾巴缠绕，命中时强控敌人', () => {
+    const world = createInitialWorld(WANZI_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(500);
+    world.fighters[1].x = toFp(575);
+
+    stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 16; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(world.fighters[1].grabbedByTailFrames).toBeGreaterThan(20);
+  });
+
+  it('3技能·召唤狗爹歪瓜打成一团消耗4豆并造成多段爆发击飞', () => {
+    const world = createInitialWorld(WANZI_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].chakra = 4;
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(580);
+
+    let hits = 0;
+    stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].chakra).toBe(0);
+
+    for (let i = 0; i < 58; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+      hits += world.events.filter((e) => e.type === 'HIT').length;
+    }
+
+    expect(hits).toBeGreaterThanOrEqual(3);
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2000);
   });
 });
