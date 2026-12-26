@@ -1,3 +1,4 @@
+import type {MinionEntity} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
 import {drawGouyeMoveVisual,drawGroundCrackHazard} from './fighters/gouyeRenderer';
 import {advanceFeedback, paintImpact, zoomImpact, paintSkill} from './feedback';
@@ -95,6 +96,7 @@ export class CanvasRenderer {
       | { kind: 'fighter'; z: number; entity: FighterEntity; cfg: NinjaConfig }
       | { kind: 'decoy'; z: number; entity: DecoyEntity }
       | { kind: 'groundItem'; z: number; entity: GroundItemEntity }
+      | { kind: 'ally'; z:number; entity:MinionEntity }
       | { kind: 'projectile'; z: number; entity: ProjectileEntity };
 
     const items: RenderItem[] = [
@@ -102,6 +104,7 @@ export class CanvasRenderer {
       { kind: 'fighter', z: world.fighters[1].z, entity: world.fighters[1], cfg: configs[1] },
       ...world.decoys.map((d) => ({ kind: 'decoy' as const, z: d.z, entity: d })),
       ...world.groundItems.map((g) => ({ kind: 'groundItem' as const, z: g.z, entity: g })),
+      ...world.minions.map(m=>({kind:'ally' as const,z:m.z,entity:m})),
       ...world.projectiles.map((p) => ({ kind: 'projectile' as const, z: p.z, entity: p })),
     ];
     items.sort((a, b) => a.z - b.z);
@@ -109,6 +112,20 @@ export class CanvasRenderer {
     for (const item of items) {
       if (item.kind === 'fighter') {
         this.drawFighter(ctx, item.entity, item.cfg, this.camera.x, world.frame);
+      } else if(item.kind==='ally'){
+        const m=item.entity;
+        const x=fromFp(m.x)-this.camera.x,y=GROUND_BASE_Y+fromFp(m.z);
+        ctx.save();
+        ctx.fillStyle='#08112270';ctx.beginPath();ctx.ellipse(x,y,26,6,0,0,Math.PI*2);ctx.fill();
+        ctx.translate(x,y-fromFp(m.y));
+        ctx.fillStyle='#0d1729';ctx.fillRect(-16,-60,32,5);
+        ctx.fillStyle=m.ownerSlot?'#71d8ff':'#ffa266';ctx.fillRect(-15,-59,30*m.hp/m.maxHp,3);
+        if(m.hurtCooldownFrames>6)ctx.globalAlpha=.55;
+        const scale=m.aiState==='WINDUP'?.48:.57;
+        ctx.scale(m.facing*.57,scale);
+        drawActor(ctx,m.flankOffsetZ<0?'WANZI_PUPPY':m.flankOffsetZ?'WAIGUA_PUPPY':'GOUDIE_PUPPY',
+          m.aiState==='CHASE'||m.aiState==='POUNCE'?world.frame+m.id:0);
+        ctx.restore();
       } else if (item.kind === 'decoy') {
         this.drawDecoy(ctx, item.entity, this.camera.x);
       } else if (item.kind === 'groundItem') {
@@ -245,7 +262,8 @@ export class CanvasRenderer {
         const start = move.hitboxes[0]?.startFrame ?? move.projectiles?.[0]?.frame ?? 6;
         const end = move.hitboxes.at(-1)?.endFrame ?? start+5;
         const quick=/^DAGGER_|^PUPPY_|^CLAW_|^TAIL_SWEEP|^DASH/.test(move.visualStyle);
-        if (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3)) {
+        const bearFX=/^(BURROW_|CAP_|DOG_ARMY_)/.test(move.visualStyle);
+        if (!bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
           ctx.save();
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
           if (!paintSkill(ctx, move, f.stateFrame))
@@ -279,7 +297,7 @@ export class CanvasRenderer {
                     ? `${f.state}[★强化A]`
                     : f.state;
     const isPuppy =
-      cfg.appearance === 'GOUDIE_PUPPY' ||
+      cfg.appearance === 'GOUJUN_BEAR' || cfg.appearance === 'GOUDIE_PUPPY' ||
       cfg.appearance === 'WAIGUA_PUPPY' ||
       cfg.appearance === 'WANZI_PUPPY' || cfg.appearance === 'GOUYE_PUPPY' || cfg.appearance === 'HAHA_PUPPY';
     const ty=sy-(isPuppy?116:166);
@@ -581,7 +599,12 @@ export class CanvasRenderer {
     ctx.ellipse(sx, groundY, 20, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if(p.kind==='DROOL_SHOT'){
+    if(p.kind==='DOG_ARMY_PUPPY'){
+      ctx.translate(sx,groundY);ctx.scale(.61*p.facing,.61);
+      ctx.fillStyle='#85ddff88';
+      for(let i=0;i<3;i++)ctx.fillRect(-115+i*17,-20-i*13,77,3);
+      drawActor(ctx,['GOUDIE_PUPPY','WANZI_PUPPY','WAIGUA_PUPPY'][p.id%3],worldFrame+p.id);
+    }else if(p.kind==='DROOL_SHOT'){
       drawDroolProjectile(ctx,p,sx,groundY,sy,worldFrame);
     }else if (p.kind === 'SNOWBALL') {
       drawSnowballProjectile(ctx, p, sx, groundY, worldFrame);

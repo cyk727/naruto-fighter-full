@@ -1,3 +1,4 @@
+import { GOUJUN_BEAR_CONFIG } from '../src/content/fighters/goujunBear';
 import { GOUYE_PUPPY_CONFIG } from '../src/content/fighters/gouyePuppy';
 import { HAHA_PUPPY_CONFIG } from '../src/content/fighters/hahaPuppy';
 import { describe, expect, it } from 'vitest';
@@ -693,7 +694,7 @@ describe('movement and attack handoff', () => {
 describe('mobile held attack',()=>{
   const held=InputBit.HOLD_ATTACK;
   const roster=[SHIQI_YOUNG_CONFIG,GOUDIE_PUPPY_CONFIG,WAIGUA_PUPPY_CONFIG,
-    WANZI_PUPPY_CONFIG,HAHA_PUPPY_CONFIG,GOUYE_PUPPY_CONFIG];
+    WANZI_PUPPY_CONFIG,HAHA_PUPPY_CONFIG,GOUYE_PUPPY_CONFIG,GOUJUN_BEAR_CONFIG];
   function fight(cfg:NinjaConfig){
     const pair:[NinjaConfig,NinjaConfig]=[cfg,SHIQI_YOUNG_CONFIG];
     const w=createInitialWorld(...pair);

@@ -53,7 +53,8 @@ export type ProjectileKind =
   | 'PUPPY_WANZI'
   | 'ICE_BREATH'
   | 'SNOWBALL'
-  | 'DROOL_SHOT';
+  | 'DROOL_SHOT'
+  | 'DOG_ARMY_PUPPY';
 
 export type MoveVisualStyle =
   | 'PUNCH'
@@ -86,6 +87,11 @@ export type MoveVisualStyle =
   | 'GROUND_SLAM'
   | 'ROLL_BALL'
   | 'RIFT_BLAST'
+  | 'BURROW_HIDE'
+  | 'BURROW_ERUPT'
+  | 'CAP_SUCTION'
+  | 'CAP_GUARD'
+  | 'DOG_ARMY_CALL'
   | 'ULTIMATE';
 
 export interface HitboxDef {
@@ -114,6 +120,8 @@ export interface HitboxDef {
   isGrab?: boolean;
   /** 命中后给敌人施加的减速帧数（如歪瓜寒冰哈气 / 冰柱） */
   applySlowFrames?: number;
+  /** 命中后将敌人吸附拉向攻击者身前指定偏移（如狗狗君帽子吸入） */
+  pullToOffsetX?: number;
   /** 命中获得的奥义豆数量（同一技能释放最多加一次） */
   chakraGain: number;
 }
@@ -183,6 +191,20 @@ export interface HazardSpawnDef {
   damagePerTick: number;
 }
 
+export interface MinionSpawnDef {
+  frame: number;
+  kind: 'DOG_ARMY_ALLY';
+  offsetX: number;
+  offsetZ: number;
+  hp: number;
+  lifetimeFrames: number;
+  moveSpeedX: number;
+  moveSpeedZ: number;
+  damage: number;
+  /** Z 轴包抄偏移（像素），让多只驻场小狗自然分散夹击 */
+  flankOffsetZ: number;
+}
+
 export interface MoveDef {
   id: MoveSlot;
   name: string;
@@ -193,6 +215,8 @@ export interface MoveDef {
   cancelWindow?: CancelWindow;
   invulnWindow?: FrameWindow;
   superArmorWindow?: FrameWindow;
+  /** 格挡窗口（如狗狗君 2 技能用帽子格挡：免疫非抓取伤害并回豆反震） */
+  guardWindow?: FrameWindow;
   /** 施放招式时赋予角色红眼狂暴/觉醒变身帧数 */
   grantBerserkFrames?: number;
   /** 施放招式时触发确定性三选一外挂效果（无敌3s / 瞬身敌人身后 / 加速5s） */
@@ -203,6 +227,8 @@ export interface MoveDef {
   steerable?: SteerableWindow;
   /** 招式在指定帧于地面留下持续伤害区域（如狗爷 3 技能地面小裂痕） */
   spawnHazard?: HazardSpawnDef;
+  /** 招式在指定帧召唤驻场 AI 助战单位（如狗狗君 3 技能留场狗家军） */
+  spawnMinions?: MinionSpawnDef[];
   motions: MotionImpulseDef[];
   hitboxes: HitboxDef[];
   projectiles?: ProjectileSpawnDef[];
@@ -220,7 +246,8 @@ export interface NinjaConfig {
     | 'WAIGUA_PUPPY'
     | 'WANZI_PUPPY'
     | 'HAHA_PUPPY'
-    | 'GOUYE_PUPPY';
+    | 'GOUYE_PUPPY'
+    | 'GOUJUN_BEAR';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
   /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */
@@ -354,6 +381,33 @@ export interface HazardZoneEntity {
   damagePerTick: number;
 }
 
+export type MinionAiState = 'CHASE' | 'WINDUP' | 'POUNCE' | 'COOLDOWN';
+
+export interface MinionEntity {
+  id: number;
+  ownerSlot: PlayerSlot;
+  kind: 'DOG_ARMY_ALLY';
+  x: number;
+  z: number;
+  y: number;
+  vx: number;
+  vz: number;
+  vy: number;
+  facing: Facing;
+  hp: number;
+  maxHp: number;
+  remainingFrames: number;
+  maxLifetimeFrames: number;
+  moveSpeedX: number;
+  moveSpeedZ: number;
+  damage: number;
+  flankOffsetZ: number;
+  aiState: MinionAiState;
+  stateFrame: number;
+  hasHitCurrentPounce: boolean;
+  hurtCooldownFrames: number;
+}
+
 export interface DecoyEntity {
   id: number;
   ownerSlot: PlayerSlot;
@@ -438,6 +492,13 @@ export type GameEvent =
       z: number;
     }
   | {
+      type: 'GUARD_SUCCESS';
+      slot: PlayerSlot;
+      x: number;
+      z: number;
+      y: number;
+    }
+  | {
       type: 'KO';
       winnerSlot: PlayerSlot | -1;
     };
@@ -455,6 +516,7 @@ export interface WorldState {
   decoys: DecoyEntity[];
   groundItems: GroundItemEntity[];
   hazardZones: HazardZoneEntity[];
+  minions: MinionEntity[];
   /** 当前逻辑帧产生的表现层事件（每帧清空） */
   events: GameEvent[];
 }

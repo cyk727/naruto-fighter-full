@@ -1,4 +1,6 @@
 import {
+  ARENA_MAX_X,
+  ARENA_MIN_X,
   BERSERK_DAMAGE_PCT,
   KNOCKDOWN_BASE_FRAMES,
   MAX_CHAKRA,
@@ -7,11 +9,12 @@ import {
   PROTECTION_INVULN_FRAMES,
   toFp,
 } from './constants';
-import { boxesOverlap3D } from './physics';
+import { boxesOverlap3D, clampInt } from './physics';
 import type {
   Box3D,
   FighterEntity,
   HitboxDef,
+  MinionEntity,
   MoveDef,
   NinjaConfig,
   ProjectileEntity,
@@ -59,6 +62,19 @@ export function getProjectileHitbox3D(proj: ProjectileEntity): Box3D {
   };
 }
 
+export function getMinionHurtbox3D(m: MinionEntity): Box3D {
+  const halfW = toFp(26);
+  const zHalf = toFp(22);
+  return {
+    minX: m.x - halfW,
+    maxX: m.x + halfW,
+    minY: m.y,
+    maxY: m.y + toFp(52),
+    minZ: m.z - zHalf,
+    maxZ: m.z + zHalf,
+  };
+}
+
 export function isFighterInWindow(
   fighter: FighterEntity,
   move: MoveDef | null,
@@ -91,6 +107,14 @@ export function hasSuperArmor(fighter: FighterEntity, config: NinjaConfig): bool
   return false;
 }
 
+export function isFighterGuarding(fighter: FighterEntity, config: NinjaConfig): boolean {
+  if (fighter.state === 'ATTACK' && fighter.currentMove) {
+    const move = config.moves[fighter.currentMove];
+    return move ? isFighterInWindow(fighter, move, move.guardWindow) : false;
+  }
+  return false;
+}
+
 interface HitPayload {
   damage: number;
   hitstunFrames: number;
@@ -101,6 +125,7 @@ interface HitPayload {
   forceKnockdown: boolean;
   isGrab: boolean;
   applySlowFrames: number;
+  pullToOffsetX?: number;
   chakraGain: number;
   attackerFacing: 1 | -1;
   isUltimate: boolean;
@@ -114,6 +139,26 @@ function applyHitToDefender(
   payload: HitPayload,
   grantChakra: boolean
 ): void {
+  // 格挡窗口（如狗狗君 2 技能用帽子格挡）：免疫非抓取伤害、回 1 豆并轻微反震
+  if (!payload.isGrab && isFighterGuarding(defender, defenderConfig)) {
+    if (!defender.moveGrantedChakra) {
+      world.hitstopFrames = Math.max(world.hitstopFrames, 4);
+      defender.chakra = Math.min(MAX_CHAKRA, defender.chakra + 1);
+      defender.moveGrantedChakra = true;
+    }
+    // 近身攻击者被格挡弹开一点距离
+    if (Math.abs(attacker.x - defender.x) < toFp(120)) {
+      attacker.vx = -payload.attackerFacing * toFp(6);
+    }
+    world.events.push({
+      type: 'GUARD_SUCCESS',
+      slot: defender.slot,
+      x: defender.x,
+      z: defender.z,
+      y: defender.y + toFp(48),
+    });
+    return;
+  }
   // 抓取技（如狗爹 2 技能尾巴缠绕）可无视普通霸体
   const armored = payload.isGrab ? false : hasSuperArmor(defender, defenderConfig);
 
@@ -226,6 +271,17 @@ function applyHitToDefender(
     return;
   }
 
+  // 吸附拉扯（如狗狗君 1 技能用帽子将敌人吸进去）
+  if (payload.pullToOffsetX !== undefined) {
+    const targetX = clampInt(
+      attacker.x + payload.attackerFacing * toFp(payload.pullToOffsetX),
+      ARENA_MIN_X,
+      ARENA_MAX_X
+    );
+    defender.x = Math.trunc((defender.x + targetX * 2) / 3);
+    defender.z = Math.trunc((defender.z + attacker.z) / 2);
+  }
+
   defender.vx = payload.attackerFacing * toFp(payload.knockbackX);
   defender.vz = 0;
 
@@ -265,51 +321,84 @@ export function resolveCombatCollisions(
   // 1. 近战招式判定
   for (const [attacker, atkCfg, defender, defCfg] of pairs) {
     if (attacker.state !== 'ATTACK' || !attacker.currentMove) continue;
-    if (isFighterInvulnerable(defender, defCfg)) continue;
 
     const move = atkCfg.moves[attacker.currentMove];
     if (!move) continue;
-    const hurtbox = getFighterHurtbox(defender, defCfg);
 
-    for (const hb of move.hitboxes) {
-      if (attacker.stateFrame < hb.startFrame || attacker.stateFrame > hb.endFrame) {
+    if (!isFighterInvulnerable(defender, defCfg)) {
+      const hurtbox = getFighterHurtbox(defender, defCfg);
+
+      for (const hb of move.hitboxes) {
+        if (attacker.stateFrame < hb.startFrame || attacker.stateFrame > hb.endFrame) {
+          continue;
+        }
+        if (attacker.moveHitIds.includes(hb.id)) {
+          continue;
+        }
+        if (defender.state === 'KNOCKDOWN' && !hb.hitsGrounded) {
+          continue;
+        }
+
+        const hitbox3D = getMoveHitbox3D(attacker, hb);
+        if (boxesOverlap3D(hitbox3D, hurtbox)) {
+          attacker.moveHitIds.push(hb.id);
+          const shouldGrant = !attacker.moveGrantedChakra && hb.chakraGain > 0;
+          if (shouldGrant) attacker.moveGrantedChakra = true;
+
+          applyHitToDefender(
+            world,
+            attacker,
+            defender,
+            defCfg,
+            {
+              damage: hb.damage,
+              hitstunFrames: hb.hitstunFrames,
+              hitstopFrames: hb.hitstopFrames,
+              knockbackX: hb.knockbackX,
+              launchY: hb.launchY,
+              hitsGrounded: hb.hitsGrounded,
+              forceKnockdown: Boolean(hb.forceKnockdown),
+              isGrab: Boolean(hb.isGrab),
+              applySlowFrames: hb.applySlowFrames ?? 0,
+              pullToOffsetX: hb.pullToOffsetX,
+              chakraGain: hb.chakraGain,
+              attackerFacing: attacker.facing,
+              isUltimate: attacker.currentMove === 'ULTIMATE',
+            },
+            shouldGrant
+          );
+          break;
+        }
+      }
+    }
+
+    // 1.5 允许近战招式击伤并清理敌方驻场助战小狗（不受主人无敌影响）
+    for (const minion of world.minions) {
+      if (minion.ownerSlot === attacker.slot || minion.hp <= 0 || minion.hurtCooldownFrames > 0) {
         continue;
       }
-      if (attacker.moveHitIds.includes(hb.id)) {
-        continue;
-      }
-      if (defender.state === 'KNOCKDOWN' && !hb.hitsGrounded) {
-        continue;
-      }
-
-      const hitbox3D = getMoveHitbox3D(attacker, hb);
-      if (boxesOverlap3D(hitbox3D, hurtbox)) {
-        attacker.moveHitIds.push(hb.id);
-        const shouldGrant = !attacker.moveGrantedChakra && hb.chakraGain > 0;
-        if (shouldGrant) attacker.moveGrantedChakra = true;
-
-        applyHitToDefender(
-          world,
-          attacker,
-          defender,
-          defCfg,
-          {
+      const mBox = getMinionHurtbox3D(minion);
+      for (const hb of move.hitboxes) {
+        if (attacker.stateFrame < hb.startFrame || attacker.stateFrame > hb.endFrame) continue;
+        if (boxesOverlap3D(getMoveHitbox3D(attacker, hb), mBox)) {
+          minion.hp = Math.max(0, minion.hp - hb.damage);
+          minion.hurtCooldownFrames = 10;
+          minion.vx = attacker.facing * toFp(6);
+          world.events.push({
+            type: 'HIT',
+            attackerSlot: attacker.slot,
+            defenderSlot: minion.ownerSlot,
+            x: minion.x,
+            z: minion.z,
+            y: minion.y + toFp(28),
             damage: hb.damage,
-            hitstunFrames: hb.hitstunFrames,
-            hitstopFrames: hb.hitstopFrames,
-            knockbackX: hb.knockbackX,
-            launchY: hb.launchY,
-            hitsGrounded: hb.hitsGrounded,
-            forceKnockdown: Boolean(hb.forceKnockdown),
-            isGrab: Boolean(hb.isGrab),
-            applySlowFrames: hb.applySlowFrames ?? 0,
-            chakraGain: hb.chakraGain,
-            attackerFacing: attacker.facing,
-            isUltimate: attacker.currentMove === 'ULTIMATE',
-          },
-          shouldGrant
-        );
-        break;
+            comboCount: 0,
+            isAir: false,
+            isUltimate: false,
+            blockedByArmor: false,
+          });
+          break;
+        }
       }
     }
   }
@@ -324,45 +413,120 @@ export function resolveCombatCollisions(
     const defender = world.fighters[defenderSlot];
     const defCfg = configs[defenderSlot];
 
-    if (isFighterInvulnerable(defender, defCfg)) continue;
-    if (defender.state === 'KNOCKDOWN' && !proj.hitsGrounded) continue;
-
     const projBox = getProjectileHitbox3D(proj);
-    const hurtbox = getFighterHurtbox(defender, defCfg);
 
-    if (boxesOverlap3D(projBox, hurtbox)) {
-      proj.hitsRemaining -= 1;
-      proj.hitCooldownFrames = proj.hitIntervalFrames;
-      proj.hasHitAnyTarget = true;
-      const shouldGrant = !proj.grantedChakra && proj.chakraGain > 0;
-      if (shouldGrant) proj.grantedChakra = true;
+    if (
+      !isFighterInvulnerable(defender, defCfg) &&
+      (defender.state !== 'KNOCKDOWN' || proj.hitsGrounded)
+    ) {
+      const hurtbox = getFighterHurtbox(defender, defCfg);
 
-      // 投掷主武器命中敌人时：短刀直接收回手中，不进入无刀状态
-      if (proj.isWeaponThrow) {
-        attacker.weaponDropped = false;
-        world.groundItems = world.groundItems.filter((g) => g.ownerSlot !== attacker.slot);
+      if (boxesOverlap3D(projBox, hurtbox)) {
+        proj.hitsRemaining -= 1;
+        proj.hitCooldownFrames = proj.hitIntervalFrames;
+        proj.hasHitAnyTarget = true;
+        const shouldGrant = !proj.grantedChakra && proj.chakraGain > 0;
+        if (shouldGrant) proj.grantedChakra = true;
+
+        // 投掷主武器命中敌人时：短刀直接收回手中，不进入无刀状态
+        if (proj.isWeaponThrow) {
+          attacker.weaponDropped = false;
+          world.groundItems = world.groundItems.filter((g) => g.ownerSlot !== attacker.slot);
+        }
+
+        applyHitToDefender(
+          world,
+          attacker,
+          defender,
+          defCfg,
+          {
+            damage: proj.damage,
+            hitstunFrames: proj.hitstunFrames,
+            hitstopFrames: proj.hitstopFrames,
+            knockbackX: proj.knockbackX,
+            launchY: proj.launchY,
+            hitsGrounded: proj.hitsGrounded,
+            forceKnockdown: proj.forceKnockdown,
+            isGrab: false,
+            applySlowFrames: proj.applySlowFrames,
+            chakraGain: proj.chakraGain,
+            attackerFacing: proj.facing,
+            isUltimate: proj.isUltimate,
+          },
+          shouldGrant
+        );
       }
+    }
 
+    // 2.5 飞行道具也可以击伤敌方驻场小狗
+    for (const minion of world.minions) {
+      if (minion.ownerSlot === proj.ownerSlot || minion.hp <= 0 || minion.hurtCooldownFrames > 0) {
+        continue;
+      }
+      if (boxesOverlap3D(projBox, getMinionHurtbox3D(minion))) {
+        minion.hp = Math.max(0, minion.hp - proj.damage);
+        minion.hurtCooldownFrames = 10;
+        minion.vx = proj.facing * toFp(5);
+        world.events.push({
+          type: 'HIT',
+          attackerSlot: proj.ownerSlot,
+          defenderSlot: minion.ownerSlot,
+          x: minion.x,
+          z: minion.z,
+          y: minion.y + toFp(26),
+          damage: proj.damage,
+          comboCount: 0,
+          isAir: false,
+          isUltimate: false,
+          blockedByArmor: false,
+        });
+      }
+    }
+  }
+
+  // 3. 驻场 AI 助战小狗的扑咬攻击判定
+  for (const m of world.minions) {
+    if (m.hp <= 0 || m.aiState !== 'POUNCE' || m.hasHitCurrentPounce) continue;
+    if (m.stateFrame < 3 || m.stateFrame > 11) continue;
+
+    const defenderSlot = m.ownerSlot === 0 ? 1 : 0;
+    const attacker = world.fighters[m.ownerSlot];
+    const defender = world.fighters[defenderSlot];
+    const defCfg = configs[defenderSlot];
+
+    if (isFighterInvulnerable(defender, defCfg)) continue;
+
+    const biteBox: Box3D = {
+      minX: m.x + m.facing * toFp(16) - toFp(26),
+      maxX: m.x + m.facing * toFp(16) + toFp(26),
+      minY: m.y,
+      maxY: m.y + toFp(48),
+      minZ: m.z - toFp(26),
+      maxZ: m.z + toFp(26),
+    };
+
+    if (boxesOverlap3D(biteBox, getFighterHurtbox(defender, defCfg))) {
+      m.hasHitCurrentPounce = true;
       applyHitToDefender(
         world,
         attacker,
         defender,
         defCfg,
         {
-          damage: proj.damage,
-          hitstunFrames: proj.hitstunFrames,
-          hitstopFrames: proj.hitstopFrames,
-          knockbackX: proj.knockbackX,
-          launchY: proj.launchY,
-          hitsGrounded: proj.hitsGrounded,
-          forceKnockdown: proj.forceKnockdown,
+          damage: m.damage,
+          hitstunFrames: 14,
+          hitstopFrames: 2,
+          knockbackX: 2.6,
+          launchY: 0,
+          hitsGrounded: true,
+          forceKnockdown: false,
           isGrab: false,
-          applySlowFrames: proj.applySlowFrames,
-          chakraGain: proj.chakraGain,
-          attackerFacing: proj.facing,
-          isUltimate: proj.isUltimate,
+          applySlowFrames: 0,
+          chakraGain: 0,
+          attackerFacing: m.facing,
+          isUltimate: false,
         },
-        shouldGrant
+        false
       );
     }
   }

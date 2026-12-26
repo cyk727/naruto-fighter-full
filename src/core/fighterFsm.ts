@@ -447,6 +447,8 @@ export function stepFighterFSM(
         } else if (move.steerable.defaultForward) {
           fighter.vx = fighter.facing * toFp(move.steerable.speedX);
           fighter.vz = 0;
+        } else {
+          fighter.vx = fighter.vz = 0;
         }
       }
 
@@ -473,11 +475,60 @@ export function stepFighterFSM(
         });
       }
 
+      // 1.9 召唤驻场 AI 助战小队（单方最多同时存在 3 只，防止叠满场地）
+      if (move.spawnMinions) {
+        for (const m of move.spawnMinions) {
+          if (m.frame !== fighter.stateFrame) continue;
+          const ownedCount = world.minions.filter((x) => x.ownerSlot === fighter.slot).length;
+          if (ownedCount >= 3) {
+            const oldestIdx = world.minions.findIndex((x) => x.ownerSlot === fighter.slot);
+            if (oldestIdx >= 0) world.minions.splice(oldestIdx, 1);
+          }
+          const spawnX = clampInt(
+            fighter.x + fighter.facing * toFp(m.offsetX),
+            ARENA_MIN_X,
+            ARENA_MAX_X
+          );
+          const spawnZ = clampInt(
+            fighter.z + toFp(m.offsetZ),
+            ARENA_MIN_Z,
+            ARENA_MAX_Z
+          );
+          world.minions.push({
+            id: world.nextEntityId++,
+            ownerSlot: fighter.slot,
+            kind: m.kind,
+            x: spawnX,
+            z: spawnZ,
+            y: 0,
+            vx: 0,
+            vz: 0,
+            vy: 0,
+            facing: fighter.facing,
+            hp: m.hp,
+            maxHp: m.hp,
+            remainingFrames: m.lifetimeFrames,
+            maxLifetimeFrames: m.lifetimeFrames,
+            moveSpeedX: toFp(m.moveSpeedX),
+            moveSpeedZ: toFp(m.moveSpeedZ),
+            damage: m.damage,
+            flankOffsetZ: toFp(m.flankOffsetZ),
+            aiState: 'CHASE',
+            stateFrame: 0,
+            hasHitCurrentPounce: false,
+            hurtCooldownFrames: 0,
+          });
+        }
+      }
+
       // 2. 生成飞行道具
       if (move.projectiles) {
         for (const p of move.projectiles) {
           if (p.frame === fighter.stateFrame) {
-            const spawnX = fighter.x + fighter.facing * toFp(p.offsetX);
+            const origin = fighter.x + fighter.facing * toFp(p.offsetX);
+            // Runners enter from behind the caster, even with their back against a wall.
+            const spawnX = p.kind === 'DOG_ARMY_PUPPY'
+              ? clampInt(origin, ARENA_MIN_X, ARENA_MAX_X) : origin;
             const spawnZ = clampInt(
               fighter.z + toFp(p.offsetZ ?? 0),
               ARENA_MIN_Z,

@@ -1,9 +1,11 @@
+import {drawGoujun} from './fighters/goujun'
 import {flow} from './flow'
 import type {FighterEntity,MoveDef} from '../core/types'
 import {transitions} from './transitions'
 import {frames} from './frames'
 
 const urls:Record<string,string>={
+  GOUJUN_BEAR:'/assets/GOUJUN_BEAR.png',
   flowSHIQI_YOUNG:'/assets/flow-SHIQI_YOUNG.png',
   flowGOUDIE_PUPPY:'/assets/flow-GOUDIE_PUPPY.png',
   flowWAIGUA_PUPPY:'/assets/flow-WAIGUA_PUPPY.png',
@@ -56,9 +58,9 @@ export function prepareActors(kinds:string[]){
   const wanted=new Set<string>()
   for(const kind of kinds){
     if(!urls[kind])continue
-    for(const prefix of ['', 'flow', 'plus'])wanted.add(prefix+kind)
+    for(const prefix of ['', 'flow', 'plus'])if(urls[prefix+kind])wanted.add(prefix+kind)
   }
-  if(kinds.includes('GOUDIE_PUPPY')||kinds.includes('WANZI_PUPPY')){
+  if(kinds.includes('GOUJUN_BEAR')||kinds.includes('GOUDIE_PUPPY')||kinds.includes('WANZI_PUPPY')){
     for(const dog of ['GOUDIE_PUPPY','WAIGUA_PUPPY','WANZI_PUPPY']){
       wanted.add(dog);wanted.add('flow'+dog)
     }
@@ -73,6 +75,11 @@ const origins=new WeakMap<FighterEntity,{frame:number,x:number,y:number,face:num
 // The active pose is anchored to the first hit or projectile release.
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef){
   if(!urls[kind])return
+  if(kind==='GOUJUN_BEAR' && f){
+    const {image,ratio}=load(kind)
+    if(image.width)drawGoujun(ctx,image,ratio,f,m)
+    return
+  }
   const boy=kind==='SHIQI_YOUNG', t=f?.stateFrame??time, state=f?.state??'MOVE'
   const style=m?.visualStyle
   const start=Math.max(1,m?.hitboxes[0]?.startFrame??m?.projectiles?.[0]?.frame??6)

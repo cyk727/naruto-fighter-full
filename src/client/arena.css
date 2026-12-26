@@ -107,10 +107,15 @@ article,.choices{--tint:#ff8766;--wash:#ba301c}
 .gouye_puppy{background-image:url('/assets/gouye.png')}
 .art.haha_puppy,.art.gouye_puppy{background-size:contain;background-position:center}
 .face.haha_puppy,.face.gouye_puppy{background-size:145% auto;background-position:10% top}
-.choices>div{gap:.55cqw}
-#roster-modal .choices button{width:min(5cqw,11cqh);aspect-ratio:.84}
+.art.goujun_bear,.face.goujun_bear{background-image:url('/assets/GOUJUN_BEAR.png')}
+.art.goujun_bear{background-size:432% auto;background-position:2% 1%}
+.face.goujun_bear{background-size:620% auto;background-position:10% 1%}
+#one .art.goujun_bear{transform:none}
+#two .art.goujun_bear{transform:scaleX(-1)}
+.choices>div{gap:.42cqw}
+#roster-modal .choices button{width:min(4.35cqw,10.5cqh);aspect-ratio:.84}
 @container arena (orientation:portrait){
-  .choices>div{display:grid;grid-template-columns:repeat(3,1fr);gap:1cqw 2cqw}
+  .choices>div{display:grid;grid-template-columns:repeat(4,1fr);gap:1cqw}
   #roster-modal .choices button{width:min(11cqw,7cqh);aspect-ratio:1}
   .choices label{margin-bottom:.6cqh}
   .deck{grid-template-rows:65% 35%}

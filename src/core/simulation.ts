@@ -4,6 +4,7 @@ import {
   ARENA_MIN_X,
   ARENA_MIN_Z,
   EMPOWERED_BASIC_DURATION_FRAMES,
+  GRAVITY_FP,
   GROUND_WEAPON_LIFETIME_FRAMES,
   GROUND_WEAPON_PICKUP_X_FP,
   GROUND_WEAPON_PICKUP_Z_FP,
@@ -91,6 +92,7 @@ export function createInitialWorld(
     projectiles: [],
     decoys: [],
     groundItems: [],
+    minions: [],
     hazardZones: [],
     events: [],
   };
@@ -173,8 +175,103 @@ export function stepWorld(
   }
   world.decoys = world.decoys.filter((d) => d.remainingFrames > 0);
 
+  // 4.5 驻场 AI 助战小狗步进（确定性自主追击、包抄 Z 轴、前摇蓄力、飞扑撕咬与冷却调整）
+  for (const m of world.minions) {
+    m.remainingFrames -= 1;
+    m.stateFrame += 1;
+    if (m.hurtCooldownFrames > 0) m.hurtCooldownFrames -= 1;
+
+    const enemy = world.fighters[m.ownerSlot === 0 ? 1 : 0];
+    const targetZ = clampInt(enemy.z + m.flankOffsetZ, ARENA_MIN_Z, ARENA_MAX_Z);
+    const dx = enemy.x - m.x;
+    const dz = targetZ - m.z;
+
+    switch (m.aiState) {
+      case 'CHASE': {
+        m.facing = dx >= 0 ? 1 : -1;
+        const absDx = Math.abs(dx);
+        const absDz = Math.abs(enemy.z - m.z);
+
+        // 进入扑咬射程（X 距 <= 82px，Z 距 <= 28px）且对手存活 -> 进入前摇蓄力
+        if (absDx <= toFp(82) && absDz <= toFp(28) && enemy.state !== 'KO') {
+          m.aiState = 'WINDUP';
+          m.stateFrame = 0;
+          m.vx = 0;
+          m.vz = 0;
+        } else {
+          const moveX = absDx > toFp(50) ? (dx > 0 ? m.moveSpeedX : -m.moveSpeedX) : 0;
+          const moveZ =
+            Math.abs(dz) > toFp(12)
+              ? dz > 0
+                ? m.moveSpeedZ
+                : -m.moveSpeedZ
+              : Math.abs(enemy.z - m.z) > toFp(18)
+                ? enemy.z > m.z
+                  ? m.moveSpeedZ
+                  : -m.moveSpeedZ
+                : 0;
+          m.vx = moveX;
+          m.vz = moveZ;
+        }
+        break;
+      }
+
+      case 'WINDUP': {
+        m.facing = dx >= 0 ? 1 : -1;
+        m.vx = 0;
+        m.vz = 0;
+        if (m.stateFrame >= 10) {
+          m.aiState = 'POUNCE';
+          m.stateFrame = 0;
+          m.hasHitCurrentPounce = false;
+          m.vx = m.facing * toFp(8.6);
+          m.vy = toFp(4.6);
+          // 轻微朝敌人当前 Z 靠拢
+          m.vz = Math.abs(enemy.z - m.z) > toFp(10) ? (enemy.z > m.z ? toFp(1.8) : -toFp(1.8)) : 0;
+        }
+        break;
+      }
+
+      case 'POUNCE': {
+        m.vx = Math.trunc((m.vx * 90) / 100);
+        m.vz = Math.trunc((m.vz * 85) / 100);
+        if (m.stateFrame >= 14) {
+          m.aiState = 'COOLDOWN';
+          m.stateFrame = 0;
+          m.vx = -m.facing * toFp(2.2);
+          m.vz = 0;
+        }
+        break;
+      }
+
+      case 'COOLDOWN': {
+        m.vx = Math.trunc((m.vx * 84) / 100);
+        m.vz = 0;
+        if (m.stateFrame >= 28) {
+          m.aiState = 'CHASE';
+          m.stateFrame = 0;
+        }
+        break;
+      }
+    }
+
+    // 驻场小狗 2.5D 位移与小跳重力
+    m.x = clampInt(m.x + m.vx, ARENA_MIN_X, ARENA_MAX_X);
+    m.z = clampInt(m.z + m.vz, ARENA_MIN_Z, ARENA_MAX_Z);
+    if (m.y > 0 || m.vy !== 0) {
+      m.y += m.vy;
+      m.vy -= GRAVITY_FP;
+      if (m.y <= 0) {
+        m.y = 0;
+        m.vy = 0;
+      }
+    }
+  }
+
   // 5. 3D-AABB 战斗判定（先结算碰撞，确保最后 1 帧命中也算命中）
   resolveCombatCollisions(world, configs);
+
+  world.minions = world.minions.filter(m=>m.remainingFrames>0 && m.hp>0);
 
   // 6. 清理已结束的飞行道具，并将未命中的投掷短刀落地插在地面
   const survivingProjectiles = [];
@@ -312,6 +409,7 @@ export function cloneWorldState(world: WorldState): WorldState {
     projectiles: world.projectiles.map((p) => ({ ...p })),
     decoys: world.decoys.map((d) => ({ ...d })),
     groundItems: world.groundItems.map((g) => ({ ...g })),
+    minions: world.minions.map(m=>({...m})),
     hazardZones: world.hazardZones.map((h) => ({ ...h })),
     events: [],
   };
@@ -394,6 +492,22 @@ export function computeWorldHash(world: WorldState): number {
     mix(h.z);
     mix(h.remainingFrames);
     mix(h.tickCooldownFrames);
+  }
+
+  mix(world.minions.length);
+  for (const m of world.minions) {
+    mix(m.id);
+    mix(m.ownerSlot);
+    mix(m.vx); mix(m.vy); mix(m.vz); mix(m.facing);
+    mix(m.hurtCooldownFrames);
+    mix(m.hasHitCurrentPounce ? 1 : 0);
+    mix(['CHASE','WINDUP','POUNCE','COOLDOWN'].indexOf(m.aiState));
+    mix(m.x);
+    mix(m.z);
+    mix(m.y);
+    mix(m.hp);
+    mix(m.remainingFrames);
+    mix(m.stateFrame);
   }
 
   return hash >>> 0;

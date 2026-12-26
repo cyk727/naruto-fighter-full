@@ -5,7 +5,7 @@ import type {WorldState,PlayerSlot} from '../core/types'
 
 type C=CanvasRenderingContext2D
 const palette:Record<string,string>={
-  shiqi_young:'#ffe294',goudie_puppy:'#ff573c',waigua_puppy:'#79f4ff',
+  goujun_bear:'#64cbff',shiqi_young:'#ffe294',goudie_puppy:'#ff573c',waigua_puppy:'#79f4ff',
   wanzi_puppy:'#ffbc64',haha_puppy:'#48c6ff',gouye_puppy:'#d595ff'
 }
 const tau=Math.PI*2
@@ -80,6 +80,16 @@ export function finisher(c:C,w:WorldState,slot:PlayerSlot,cfg:NinjaConfig,cam:nu
     for(let j=0;j<5;j++){
       const x=45+clamp((t-18)/21)*j*102
       c.beginPath();c.ellipse(x,-58,10+2*j,26+j*11,0,0,tau);c.stroke()
+    }
+  }else if(id==='goujun_bear'){
+    for(let i=0;i<8;i++){
+      const u=clamp((t-4-i*2)/19)
+      const x=-110+690*u,y=-38+(i%4-1.5)*42
+      c.fillStyle=i%2?'#ffad52':color
+      c.save();c.globalAlpha*=Math.sin(u*Math.PI)
+      polygon(c,[x-230,y,x-22,y-4,x,y,x-22,y+4])
+      c.translate(x,y);c.rotate(1.9)
+      paw(c,0,0,.75+u*.45);c.restore()
     }
   }else if(id==='gouye_puppy'){
     for(let j=0;j<14;j++){
