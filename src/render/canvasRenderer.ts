@@ -1,3 +1,4 @@
+import {drawBoheMoveVisual} from './fighters/bohe';
 import {drawBasketballProjectile,drawXiaoheiziMoveVisual} from './fighters/xiaoheizi';
 import type {MinionEntity} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
@@ -262,12 +263,14 @@ export class CanvasRenderer {
       if (move) {
         const start = move.hitboxes[0]?.startFrame ?? move.projectiles?.[0]?.frame ?? 6;
         const end = move.hitboxes.at(-1)?.endFrame ?? start+5;
-        const quick=/^DAGGER_|^PUPPY_|^CLAW_|^TAIL_SWEEP|^DASH/.test(move.visualStyle);
+        const quick=/^MINT_CLAW|^MINT_DASH_RUSH|^DAGGER_|^PUPPY_|^CLAW_|^TAIL_SWEEP|^DASH/.test(move.visualStyle);
         const bearFX=/^(BURROW_|CAP_|DOG_ARMY_)/.test(move.visualStyle);
         if (cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
           ctx.save();
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
-          if(cfg.appearance==='XIAOHEIZI_KUN'){
+          if(cfg.appearance==='BOHE_CAT'){
+            drawBoheMoveVisual(ctx,move.visualStyle,f.stateFrame,f.facing);
+          }else if(cfg.appearance==='XIAOHEIZI_KUN'){
             drawXiaoheiziMoveVisual(ctx,move.visualStyle,f.stateFrame,f.facing);
           }else if (!paintSkill(ctx, move, f.stateFrame))
             this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
@@ -303,7 +306,7 @@ export class CanvasRenderer {
       cfg.appearance === 'GOUJUN_BEAR' || cfg.appearance === 'GOUDIE_PUPPY' ||
       cfg.appearance === 'WAIGUA_PUPPY' ||
       cfg.appearance === 'WANZI_PUPPY' || cfg.appearance === 'GOUYE_PUPPY' || cfg.appearance === 'HAHA_PUPPY';
-    const ty=sy-(isPuppy?116:cfg.appearance==='NAIWA_FROG'?139:cfg.appearance==='XIAOHEIZI_KUN'?(move?.id==='ULTIMATE'?155:130):166);
+    const ty=sy-(isPuppy?116:cfg.appearance==='BOHE_CAT'?118:cfg.appearance==='NAIWA_FROG'?139:cfg.appearance==='XIAOHEIZI_KUN'?(move?.id==='ULTIMATE'?155:130):166);
     ctx.shadowColor='#020d20';ctx.shadowBlur=5;
     ctx.fillText('P'+(f.slot+1)+(this.showDebugBoxes?' '+stateLabel:''),sx,ty);
     ctx.beginPath();ctx.moveTo(sx-4,ty+3);ctx.lineTo(sx+4,ty+3);ctx.lineTo(sx,ty+7);ctx.fill();

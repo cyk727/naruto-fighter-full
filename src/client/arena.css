@@ -201,3 +201,13 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
  .deck{padding:0 2%;grid-template-columns:1fr 21% 1fr}
  .choices button span{white-space:nowrap;font-size:clamp(8px,1.08cqw,16px);letter-spacing:-.05em}
 }
+.art.bohe_cat,.face.bohe_cat{background-image:url('/assets/BOHE_CAT.png')}
+.art.bohe_cat{background-size:450% auto;background-position:0% 35%}
+.face.bohe_cat{background-size:680% auto;background-position:6% 34%}
+#one .art.bohe_cat{transform:none}
+#two .art.bohe_cat{transform:scaleX(-1)}
+@container arena (orientation:landscape){
+ .choices>div{gap:.25cqw}
+ #roster-modal .choices button{width:min(3.48cqw,10cqh)}
+ .deck{padding:0 1%;grid-template-columns:1fr 20% 1fr}
+}

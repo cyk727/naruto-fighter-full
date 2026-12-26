@@ -441,7 +441,8 @@ export function stepFighterFSM(
         fighter.stateFrame >= move.steerable.startFrame &&
         fighter.stateFrame <= move.steerable.endFrame
       ) {
-        const sdx = getHorizontalAxis(bits);
+        // Keep Bohe charging when the player steers only along the depth axis.
+        const sdx = getHorizontalAxis(bits) || (config.appearance === 'BOHE_CAT' && move.steerable.defaultForward ? fighter.facing : 0);
         const sdz = getDepthAxis(bits);
         if (sdx !== 0) {
           fighter.facing = sdx;

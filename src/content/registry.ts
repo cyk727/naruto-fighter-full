@@ -1,3 +1,4 @@
+import { BOHE_CAT_CONFIG } from './fighters/boheCat';
 import { XIAOHEIZI_KUN_CONFIG } from './fighters/xiaoheiziKun';
 import { NAIWA_FROG_CONFIG } from './fighters/naiwaFrog';
 import { GOUJUN_BEAR_CONFIG } from './fighters/goujunBear';
@@ -12,7 +13,7 @@ import { WANZI_PUPPY_CONFIG } from './fighters/wanziPuppy';
 
 /**
  * 角色配置注册表（数据驱动扩展点）：
- * 已实装角色：拾柒、狗爹、歪瓜、丸子、哈哈、狗爷、狗狗君、奶蛙、小黑子，保留白盒测试体。
+ * 已实装角色：拾柒、狗爹、歪瓜、丸子、哈哈、狗爷、狗狗君、奶蛙、小黑子、薄荷，保留白盒测试体。
  */
 const REGISTRY = new Map<string, NinjaConfig>([
   [SHIQI_YOUNG_CONFIG.id, SHIQI_YOUNG_CONFIG],
@@ -24,6 +25,7 @@ const REGISTRY = new Map<string, NinjaConfig>([
   [GOUJUN_BEAR_CONFIG.id, GOUJUN_BEAR_CONFIG],
   [NAIWA_FROG_CONFIG.id, NAIWA_FROG_CONFIG],
   [XIAOHEIZI_KUN_CONFIG.id, XIAOHEIZI_KUN_CONFIG],
+  [BOHE_CAT_CONFIG.id, BOHE_CAT_CONFIG],
   [PROTOTYPE_FIGHTER.id, PROTOTYPE_FIGHTER],
 ]);
 

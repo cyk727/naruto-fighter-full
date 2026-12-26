@@ -1,3 +1,4 @@
+import { BOHE_CAT_CONFIG } from '../src/content/fighters/boheCat';
 import { XIAOHEIZI_KUN_CONFIG } from '../src/content/fighters/xiaoheiziKun';
 import { getFighterSkillCard } from '../src/content/fighterSkillCards';
 import { getNinjaConfig, listNinjas } from '../src/content/registry';
@@ -698,7 +699,7 @@ describe('movement and attack handoff', () => {
 describe('mobile held attack',()=>{
   const held=InputBit.HOLD_ATTACK;
   const roster=[SHIQI_YOUNG_CONFIG,GOUDIE_PUPPY_CONFIG,WAIGUA_PUPPY_CONFIG,
-    WANZI_PUPPY_CONFIG,HAHA_PUPPY_CONFIG,GOUYE_PUPPY_CONFIG,GOUJUN_BEAR_CONFIG,NAIWA_FROG_CONFIG,XIAOHEIZI_KUN_CONFIG];
+    WANZI_PUPPY_CONFIG,HAHA_PUPPY_CONFIG,GOUYE_PUPPY_CONFIG,GOUJUN_BEAR_CONFIG,NAIWA_FROG_CONFIG,XIAOHEIZI_KUN_CONFIG,BOHE_CAT_CONFIG];
   function fight(cfg:NinjaConfig){
     const pair:[NinjaConfig,NinjaConfig]=[cfg,SHIQI_YOUNG_CONFIG];
     const w=createInitialWorld(...pair);
@@ -712,7 +713,7 @@ describe('mobile held attack',()=>{
     it(cfg.id+' repeats the entire chain without a queued follow-up after release',()=>{
       const {f,step}=fight(cfg);
       const chain:string[]=[];
-      const expected=(cfg===XIAOHEIZI_KUN_CONFIG||cfg===NAIWA_FROG_CONFIG)?['A1','A2','A3','A4']:cfg===SHIQI_YOUNG_CONFIG?['A1','A2','A3']:['A1','A2','A3','A4','A5'];
+      const expected=(cfg===BOHE_CAT_CONFIG||cfg===XIAOHEIZI_KUN_CONFIG||cfg===NAIWA_FROG_CONFIG)?['A1','A2','A3','A4']:cfg===SHIQI_YOUNG_CONFIG?['A1','A2','A3']:['A1','A2','A3','A4','A5'];
       for(let t=0;t<150 && chain.length<=expected.length;t++){
         step(held);
         if(f.currentMove && !f.stateFrame)chain.push(f.currentMove);
@@ -773,7 +774,7 @@ describe('mobile held attack',()=>{
   });
 });
 
-describe('9 角色实战平衡调优与速查卡完整性', () => {
+describe('10 角色实战平衡调优与速查卡完整性', () => {
   it('单次格挡招式抵挡多段攻击时最多只回复1颗奥义豆', () => {
     const PAIR: [NinjaConfig, NinjaConfig] = [GOUJUN_BEAR_CONFIG, WAIGUA_PUPPY_CONFIG];
     const world = createInitialWorld(GOUJUN_BEAR_CONFIG, WAIGUA_PUPPY_CONFIG);
@@ -793,7 +794,7 @@ describe('9 角色实战平衡调优与速查卡完整性', () => {
 
   it('全部已注册角色均拥有完整的选角技能速查卡', () => {
     const fighters = listNinjas();
-    expect(fighters.length).toBeGreaterThanOrEqual(9);
+    expect(fighters.length).toBeGreaterThanOrEqual(10);
     for (const cfg of fighters) {
       const card = getFighterSkillCard(cfg.id);
       expect(card.id).toBe(cfg.id);
@@ -808,7 +809,7 @@ describe('9 角色实战平衡调优与速查卡完整性', () => {
 describe('耐打血量档位与火影决斗场 3v3 车轮生存战', () => {
   it('全部正式角色均处于 15500~16800 耐打血量档位', () => {
     const fighters = listNinjas().filter((c) => c.id !== 'prototype');
-    expect(fighters.length).toBe(9);
+    expect(fighters.length).toBe(10);
     for (const cfg of fighters) {
       expect(cfg.maxHp).toBeGreaterThanOrEqual(15500);
       expect(cfg.maxHp).toBeLessThanOrEqual(16800);
@@ -935,6 +936,81 @@ describe('小黑子（练习两年半）专属战斗机制', () => {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
     }
 
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2200);
+  });
+});
+
+describe('薄荷（疾风薄荷猫）前冲与龙卷风专属机制', () => {
+  const PAIR: [NinjaConfig, NinjaConfig] = [
+    BOHE_CAT_CONFIG,
+    SHIQI_YOUNG_CONFIG,
+  ];
+
+  it.each([
+    [InputBit.SKILL1, 130, 2],
+    [InputBit.SKILL2, 105, 3],
+    [InputBit.ULTIMATE, 160, 4],
+  ])('薄荷招式 %i 在距离 %i 命中 %i 段', (input, distance, count) => {
+    const world = createInitialWorld(...PAIR);
+    world.fighters[0].chakra = 4;
+    world.fighters[1].x = world.fighters[0].x + toFp(distance);
+    let hits = 0;
+    for (let i = 0; i < 90; i++) {
+      stepWorld(world, { p1: i ? InputBit.NONE : input, p2: InputBit.NONE }, PAIR);
+      hits += world.events.filter(event => event.type === 'HIT').length;
+    }
+    expect(hits).toBe(count);
+  });
+
+  it('1技能·薄荷飞弹冲锋高速前冲贯穿命中2段撞飞并回1豆', () => {
+    const world = createInitialWorld(BOHE_CAT_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(420);
+    world.fighters[1].x = toFp(550);
+    world.fighters[0].chakra = 0;
+
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 28; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.fighters[0].x).toBeGreaterThan(toFp(560));
+    expect(world.fighters[0].chakra).toBe(1);
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 500);
+  });
+
+  it('2技能·猫耳回旋斩自动向前冲且支持冲刺期间调整Z轴方向', () => {
+    const world = createInitialWorld(BOHE_CAT_CONFIG, SHIQI_YOUNG_CONFIG);
+    const startZ = world.fighters[0].z;
+    world.fighters[0].x = toFp(440);
+    world.fighters[1].x = toFp(545);
+    world.fighters[1].z = startZ + toFp(42);
+    world.fighters[0].chakra = 0;
+
+    stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 34; i++) {
+      // 冲刺期间按 DOWN 主动向下拐弯追击 Z 轴错位对手
+      stepWorld(world, { p1: InputBit.DOWN, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.fighters[0].x).toBeGreaterThan(toFp(540));
+    expect(world.fighters[0].z).toBeGreaterThan(startZ + toFp(25));
+    expect(world.fighters[0].chakra).toBe(1);
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 600);
+  });
+
+  it('3技能·薄荷龙卷风消耗4豆化身可控龙卷风一路往前狂卷4段高伤', () => {
+    const world = createInitialWorld(BOHE_CAT_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(400);
+    world.fighters[1].x = toFp(560);
+    world.fighters[0].chakra = 4;
+
+    stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].chakra).toBe(0);
+    for (let i = 0; i < 66; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.fighters[0].x).toBeGreaterThan(toFp(650));
     expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2200);
   });
 });

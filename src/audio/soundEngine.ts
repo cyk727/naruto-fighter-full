@@ -136,6 +136,8 @@ export class SoundEngine {
         else this.playSwingWhoosh(cfg.appearance === 'SHIQI_YOUNG' ? 'blade' : 'paw');
       } else if (cfg.appearance === 'NAIWA_FROG' && f.currentMove === 'SKILL1' && f.stateFrame === 16) {
         playNaiwaBellyLaugh(this.getContext());
+      } else if (cfg.appearance === 'BOHE_CAT' && (f.currentMove === 'SKILL1' || f.currentMove === 'SKILL2') && f.stateFrame === 4) {
+        this.playWindDash();
       }
     }
   }
@@ -189,6 +191,8 @@ export class SoundEngine {
           playNaiwaManiacalLaugh(this.getContext());
         } else if(configs[ev.slot].appearance==='XIAOHEIZI_KUN'){
           this.playKunStageBeat();
+        } else if(configs[ev.slot].appearance==='BOHE_CAT'){
+          this.playTornadoRoar();
         } else {
           this.playUltimateSurge();
         }
@@ -446,6 +450,69 @@ export class SoundEngine {
       kGain.connect(ctx.destination);
       kick.start(t);
       kick.stop(t + 0.13);
+    }
+  }
+
+  private playWindDash(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(700, now);
+    filter.frequency.exponentialRampToValueAtTime(2600, now + 0.14);
+    filter.Q.setValueAtTime(2.4, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.01, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.26);
+
+    // 可爱薄荷猫轻喵起手音
+    const meow = ctx.createOscillator();
+    const mGain = ctx.createGain();
+    meow.type = 'triangle';
+    meow.frequency.setValueAtTime(760, now);
+    meow.frequency.exponentialRampToValueAtTime(1080, now + 0.05);
+    meow.frequency.exponentialRampToValueAtTime(640, now + 0.12);
+    mGain.gain.setValueAtTime(0.08, now);
+    mGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    meow.connect(mGain);
+    mGain.connect(ctx.destination);
+    meow.start(now);
+    meow.stop(now + 0.14);
+  }
+
+  private playTornadoRoar(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // 持续呼啸龙卷风滤波扫频噪声
+    for (let i = 0; i < 3; i++) {
+      const start = now + i * 0.28;
+      const src = ctx.createBufferSource();
+      src.buffer = this.getNoiseBuffer(ctx);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(420 + i * 160, start);
+      filter.frequency.exponentialRampToValueAtTime(1950, start + 0.16);
+      filter.frequency.exponentialRampToValueAtTime(520, start + 0.34);
+      filter.Q.setValueAtTime(3.2, start);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.01, start);
+      gain.gain.linearRampToValueAtTime(0.22, start + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(start);
+      src.stop(start + 0.38);
     }
   }
 

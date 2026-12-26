@@ -1,3 +1,4 @@
+import {drawBohe} from './fighters/bohe'
 import {drawXiaoheizi} from './fighters/xiaoheizi'
 import {drawNaiwa} from './fighters/naiwa'
 import {drawGoujun} from './fighters/goujun'
@@ -7,6 +8,7 @@ import {transitions} from './transitions'
 import {frames} from './frames'
 
 const urls:Record<string,string>={
+  BOHE_CAT:'/assets/BOHE_CAT.png',
   XIAOHEIZI_KUN:'/assets/XIAOHEIZI_KUN.png',
   NAIWA_FROG:'/assets/NAIWA_FROG.png',
   plusNAIWA_FROG:'/assets/plus-NAIWA_FROG.png',
@@ -31,7 +33,7 @@ const urls:Record<string,string>={
   WAIGUA_PUPPY:'/assets/WAIGUA_PUPPY.png',
   WANZI_PUPPY:'/assets/WANZI_PUPPY.png'
 }
-type Atlas = {image:HTMLImageElement|HTMLCanvasElement; ratio:number}
+export type Atlas = {image:HTMLImageElement|HTMLCanvasElement; ratio:number}
 const sheets=new Map<string,Atlas>()
 const mobile=navigator.maxTouchPoints>0 && Math.min(screen.width,screen.height)<=960
 
@@ -81,6 +83,10 @@ const origins=new WeakMap<FighterEntity,{frame:number,x:number,y:number,face:num
 // The active pose is anchored to the first hit or projectile release.
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef){
   if(!urls[kind])return
+  if(kind==='BOHE_CAT' && f){
+    drawBohe(ctx,load(kind),time,f,m)
+    return
+  }
   if(kind==='XIAOHEIZI_KUN' && f){
     drawXiaoheizi(ctx,load(kind),time,f,m)
     return

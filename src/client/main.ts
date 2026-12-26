@@ -180,7 +180,7 @@ function showCard(id:string,button:HTMLButtonElement){
 let started = false;
 const byId = (id:string) => document.getElementById(id)!;
 const cast = listNinjas().filter(c => c.id !== 'prototype' || location.search.includes('debug=1'));
-const styles:Record<string,string> = {xiaoheizi_kun:'运球 · 突进',naiwa_frog:'太极 · 回复',goujun_bear:'遁地 · 召唤',haha_puppy:'水炮 · 连抓',gouye_puppy:'滚撞 · 裂地',wanzi_puppy:'雪球 · 抓取',shiqi_young:'短刃 · 突进',goudie_puppy:'近战 · 狂暴',waigua_puppy:'冰系 · 控制'};
+const styles:Record<string,string> = {bohe_cat:'疾风 · 追击',xiaoheizi_kun:'运球 · 突进',naiwa_frog:'太极 · 回复',goujun_bear:'遁地 · 召唤',haha_puppy:'水炮 · 连抓',gouye_puppy:'滚撞 · 裂地',wanzi_puppy:'雪球 · 抓取',shiqi_young:'短刃 · 突进',goudie_puppy:'近战 · 狂暴',waigua_puppy:'冰系 · 控制'};
 const modes = document.querySelectorAll<HTMLButtonElement>('[data-mode]');
 function refreshRosterModal(){
   const live = activeSession.mode === 'online';

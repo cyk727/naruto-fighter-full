@@ -5,7 +5,7 @@ import type {WorldState,PlayerSlot} from '../core/types'
 
 type C=CanvasRenderingContext2D
 const palette:Record<string,string>={
-  xiaoheizi_kun:'#ffad54',naiwa_frog:'#ffe683',goujun_bear:'#64cbff',shiqi_young:'#ffe294',goudie_puppy:'#ff573c',waigua_puppy:'#79f4ff',
+  bohe_cat:'#5eead4',xiaoheizi_kun:'#ffad54',naiwa_frog:'#ffe683',goujun_bear:'#64cbff',shiqi_young:'#ffe294',goudie_puppy:'#ff573c',waigua_puppy:'#79f4ff',
   wanzi_puppy:'#ffbc64',haha_puppy:'#48c6ff',gouye_puppy:'#d595ff'
 }
 const tau=Math.PI*2
@@ -151,7 +151,7 @@ export function cutIn(c:C,cfg:NinjaConfig,t:number,slot:PlayerSlot){
   c.save()
   const size=267+t*1.3
   c.translate(140+t*.9,82)
-  if(cfg.id!=='xiaoheizi_kun'&&cfg.id!=='shiqi_young'&&cfg.id!=='naiwa_frog'&&cfg.id!=='goujun_bear')c.scale(-1,1)
+  if(cfg.id!=='bohe_cat'&&cfg.id!=='xiaoheizi_kun'&&cfg.id!=='shiqi_young'&&cfg.id!=='naiwa_frog'&&cfg.id!=='goujun_bear')c.scale(-1,1)
   drawPortrait(c,cfg.id,-size/2,-size*.56,size)
   c.restore()
   c.fillStyle=color;polygon(c,[0,140,660,94,0,153])

@@ -97,6 +97,10 @@ export type MoveVisualStyle =
   | 'FROG_STOMP'
   | 'BELLY_BOUNCE'
   | 'TONGUE_PULL'
+  | 'MINT_CLAW'
+  | 'MINT_DASH_RUSH'
+  | 'CAT_SPIN_CHARGE'
+  | 'MINT_TORNADO'
   | 'KUN_DRIBBLE'
   | 'KUN_SPIN'
   | 'IRON_SHOULDER'
@@ -263,7 +267,8 @@ export interface NinjaConfig {
     | 'GOUYE_PUPPY'
     | 'GOUJUN_BEAR'
     | 'NAIWA_FROG'
-    | 'XIAOHEIZI_KUN';
+    | 'XIAOHEIZI_KUN'
+    | 'BOHE_CAT';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
   /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */
