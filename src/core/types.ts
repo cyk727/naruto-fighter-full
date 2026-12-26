@@ -227,7 +227,7 @@ export interface MoveDef {
   guardWindow?: FrameWindow;
   /** 施放招式时赋予角色红眼狂暴/觉醒变身帧数 */
   grantBerserkFrames?: number;
-  /** 施放招式时触发确定性三选一外挂效果（无敌3s / 瞬身敌人身后 / 加速5s） */
+  /** 施放招式时触发确定性三选一外挂效果（无敌2.2s / 瞬身敌人身后 / 加速5s） */
   randomCheatEffect?: boolean;
   /** 若该 SKILL2 未命中任何敌人，收招时解锁 SKILL2_B 二段技能的窗口帧数 */
   unlockStage2OnMissFrames?: number;
@@ -302,6 +302,7 @@ export interface FighterEntity {
   currentMove: MoveSlot | null;
   moveHitIds: string[];
   moveGrantedChakra: boolean;
+  moveGrantedGuardChakra: boolean;
   bufferedMove: MoveSlot | null;
   bufferedFacing: Facing | 0;
   stopFacing: Facing | 0;
@@ -511,18 +512,40 @@ export type GameEvent =
       y: number;
     }
   | {
+      type: 'ROUND_END';
+      winnerSlot: PlayerSlot | -1;
+      roundNumber: number;
+      nextP1NinjaId: string;
+      nextP2NinjaId: string;
+    }
+  | {
       type: 'KO';
       winnerSlot: PlayerSlot | -1;
     };
 
+export interface TeamRosterState {
+  /** 本方出战队列（1v1 为 1 人，火影决斗场 3v3 为 3 人） */
+  rosterIds: string[];
+  /** 当前正在场上战斗的角色索引（0 ~ rosterIds.length - 1） */
+  activeIndex: number;
+  /** 已被淘汰的人数 */
+  defeatedCount: number;
+}
+
 export interface WorldState {
   frame: number;
+  roundNumber: number;
   roundTimerFrames: number;
+  /** 3v3 决斗场小局换人过渡倒计时（> 0 时冻结战斗，结束后切换下位角色） */
+  roundTransitionFrames: number;
+  /** 刚刚结束的小局胜者（供换人结算与横幅展示使用） */
+  pendingRoundWinner: PlayerSlot | -1 | null;
   hitstopFrames: number;
   nextEntityId: number;
   /** 确定性 xorshift32 伪随机种子（保证联机双方随机技能结果完全一致） */
   rngState: number;
   winnerSlot: PlayerSlot | -1 | null;
+  teams: [TeamRosterState, TeamRosterState];
   fighters: [FighterEntity, FighterEntity];
   projectiles: ProjectileEntity[];
   decoys: DecoyEntity[];

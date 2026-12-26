@@ -17,7 +17,6 @@ export interface OnlineSessionCallbacks {
  */
 export class OnlineRoomSession implements ISession {
   public readonly mode = 'online' as const;
-  public configs: [NinjaConfig, NinjaConfig];
 
   private ws: WebSocket;
   private driver: LockstepDriver;
@@ -34,25 +33,28 @@ export class OnlineRoomSession implements ISession {
   private readonly maxRetries = 4;
   private readonly serverUrl: string;
   private readonly initialAction:
-    | { kind: 'create'; ninjaId: string }
-    | { kind: 'join'; roomCode: string; ninjaId: string };
+    | { kind: 'create'; ninjaId: string; team?: string[] }
+    | { kind: 'join'; roomCode: string; ninjaId: string; team?: string[] };
   private readonly callbacks: OnlineSessionCallbacks;
 
   constructor(
     serverUrl: string,
     initialAction:
-      | { kind: 'create'; ninjaId: string }
-      | { kind: 'join'; roomCode: string; ninjaId: string },
+      | { kind: 'create'; ninjaId: string; team?: string[] }
+      | { kind: 'join'; roomCode: string; ninjaId: string; team?: string[] },
     callbacks: OnlineSessionCallbacks
   ) {
     this.serverUrl = serverUrl;
     this.initialAction = initialAction;
     this.callbacks = callbacks;
-    const defaultNinja = getNinjaConfig(initialAction.ninjaId);
-    this.configs = [defaultNinja, defaultNinja];
-    this.driver = new LockstepDriver(this.configs, 2);
+    const defaultTeam = (initialAction.team ?? [initialAction.ninjaId]).map(getNinjaConfig);
+    this.driver = new LockstepDriver([defaultTeam, defaultTeam], 2);
 
     this.ws = this.connectSocket();
+  }
+
+  public get configs(): [NinjaConfig, NinjaConfig] {
+    return this.driver.configs;
   }
 
   private connectSocket(): WebSocket {
@@ -72,12 +74,17 @@ export class OnlineRoomSession implements ISession {
       this.connected = true;
       this.retryCount = 0;
       if (this.initialAction.kind === 'create') {
-        this.send({ type: 'CREATE_ROOM', ninjaId: this.initialAction.ninjaId });
+        this.send({
+          type: 'CREATE_ROOM',
+          ninjaId: this.initialAction.ninjaId,
+          team: this.initialAction.team,
+        });
       } else {
         this.send({
           type: 'JOIN_ROOM',
           roomCode: this.initialAction.roomCode.toUpperCase(),
           ninjaId: this.initialAction.ninjaId,
+          team: this.initialAction.team,
         });
       }
       if (this.pingTimer !== null) clearInterval(this.pingTimer);
@@ -145,20 +152,19 @@ export class OnlineRoomSession implements ISession {
         );
         break;
 
-      case 'MATCH_START':
+      case 'MATCH_START': {
         this.roomCode = msg.roomCode;
         this.localSlot = msg.slot;
-        this.configs = [
-          getNinjaConfig(msg.ninjas[0]),
-          getNinjaConfig(msg.ninjas[1]),
-        ];
-        this.driver = new LockstepDriver(this.configs, msg.inputDelay);
+        const p1Team = (msg.teams?.[0] ?? [msg.ninjas[0]]).map(getNinjaConfig);
+        const p2Team = (msg.teams?.[1] ?? [msg.ninjas[1]]).map(getNinjaConfig);
+        this.driver = new LockstepDriver([p1Team, p2Team], msg.inputDelay);
         this.desyncCount = 0;
         this.callbacks.onStatusText(
           `匹配成功！房间 [${msg.roomCode}] · 你是 ${msg.slot === 0 ? '1P' : '2P'}`
         );
         this.callbacks.onMatchStart(this);
         break;
+      }
 
       case 'FRAME_BUNDLE':
         this.driver.receiveBundle(msg.frame, { p1: msg.p1, p2: msg.p2 });

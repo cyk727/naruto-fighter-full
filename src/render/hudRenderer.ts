@@ -233,6 +233,44 @@ export function renderHud(
   ctx.fillText(String(seconds).padStart(2, '0'), canvasWidth / 2, 35);
   ctx.restore();
 
+  if(world.teams[0].rosterIds.length>1){
+    ctx.save();
+    for(const side of [0,1] as const){
+      const team=world.teams[side];
+      team.rosterIds.forEach((id,i)=>{
+        const x=side?canvasWidth-48-i*36:18+i*36;
+        const y=80;
+        const out=i<team.defeatedCount;
+        ctx.fillStyle='#071525eb';ctx.fillRect(x,y,30,30);
+        ctx.globalAlpha=out?.3:1;
+        drawPortrait(ctx,id,x,y,30);
+        ctx.globalAlpha=1;
+        ctx.strokeStyle=i===team.activeIndex&&!out?'#ffdb79':'#8294aa';
+        ctx.lineWidth=i===team.activeIndex?2:1;
+        ctx.strokeRect(x,y,30,30);
+        if(out){
+          ctx.strokeStyle='#ff614b';ctx.lineWidth=3;ctx.beginPath();
+          ctx.moveTo(x+6,y+6);ctx.lineTo(x+24,y+24);
+          ctx.moveTo(x+6,y+24);ctx.lineTo(x+24,y+6);ctx.stroke();
+        }
+      });
+    }
+    ctx.textAlign='center';ctx.fillStyle='#ffe9ba';ctx.font='bold 15px sans-serif';
+    ctx.fillText('第 '+world.roundNumber+' 局',canvasWidth/2,75);
+    if(world.roundTransitionFrames){
+      const winner=world.pendingRoundWinner;
+      const bg=ctx.createLinearGradient(120,0,840,0);
+      bg.addColorStop(0,'#06102000');bg.addColorStop(.24,'#061020ef');
+      bg.addColorStop(.76,'#061020ef');bg.addColorStop(1,'#06102000');
+      ctx.fillStyle=bg;ctx.fillRect(120,166,720,105);
+      ctx.fillStyle='#ffdd95';ctx.font='900 32px KaiTi,serif';
+      ctx.fillText(winner===-1?'本局平手':'P'+(Number(winner)+1)+' 拿下第 '+world.roundNumber+' 局',480,209);
+      ctx.font='bold 18px sans-serif';ctx.fillStyle='white';
+      ctx.fillText(winner===-1?'双方换人 · 下位登场':'胜者留场回复 15% 生命  ·  下位登场',480,247);
+    }
+    ctx.restore();
+  }
+
   // 连击大字
   const p2Combo = world.fighters[1].comboCount;
   if (p2Combo >= 2) {

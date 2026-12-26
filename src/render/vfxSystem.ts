@@ -199,7 +199,7 @@ export class VfxSystem {
           const z = fromFp(ev.z);
           const label =
             ev.effect === 'INVULN_3S'
-              ? '外挂: 无敌 3s!'
+              ? '外挂: 无敌 2.2s!'
               : ev.effect === 'TELEPORT_BEHIND'
                 ? '外挂: 瞬身背后!'
                 : '外挂: 加速 5s!';

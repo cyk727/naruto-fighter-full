@@ -19,7 +19,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
   primaryColor: '#facc15',
   accentColor: '#4ade80',
   headbandColor: '#ef4444',
-  maxHp: 10500,
+  maxHp: 16800, // 偏肉太极续航定位（相对 16000 基准多 800 血）
   moveSpeedX: 5.3,
   moveSpeedZ: 3.6,
   hurtbox: {

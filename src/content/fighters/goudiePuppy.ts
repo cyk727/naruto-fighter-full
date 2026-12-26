@@ -7,7 +7,7 @@ import type { NinjaConfig } from '../../core/types';
  * - 平A（5段）：① 前扑冲撞 → ② 尾巴横扫 → ③ 前爪狂挠 → ④ 扑倒压制 → ⑤ 强力击飞
  * - 1技能·召唤歪瓜丸子：召唤两只哈士奇兄弟「歪瓜」「丸子」上下双线冲锋撕咬，纵深范围极广
  * - 2技能·尾巴抓取：甩出蓬松大尾巴抓取敌人（可破霸体）；抓中则用尾巴紧紧缠住强控，没抓中则无后续
- * - 3技能（奥义）·红眼狂暴：消耗 4 豆爆发猩红冲击波，触发 10 秒红眼狂暴（移速+30%、伤害+35%、攻击霸体、技能CD加倍冷却）
+ * - 3技能（奥义）·红眼狂暴：消耗 4 豆爆发猩红冲击波，触发 9 秒红眼狂暴（移速+30%、伤害+35%、攻击霸体、技能CD加倍冷却）
  */
 export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
   id: 'goudie_puppy',
@@ -307,7 +307,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           height: 60,
           zHalfWidth: 34,
           damage: 680,
-          hitstunFrames: 54, // 抓中强控缠绕约 0.9 秒
+          hitstunFrames: 46, // 抓中强控缠绕约 0.77 秒（平衡反制窗口）
           hitstopFrames: 6,
           knockbackX: 0,
           launchY: 0,
@@ -318,7 +318,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
       ],
     },
 
-    // 3技能（奥义）：触发红眼并狂暴（爆发猩红冲击波 + 10 秒红眼狂暴变身）
+    // 3技能（奥义）：触发红眼并狂暴（爆发猩红冲击波 + 9 秒红眼狂暴变身）
     ULTIMATE: {
       id: 'ULTIMATE',
       name: '三技能·红眼狂暴',
@@ -327,7 +327,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
       chakraCost: 4,
       visualStyle: 'BERSERK_ROAR',
       invulnWindow: { startFrame: 0, endFrame: 38 },
-      grantBerserkFrames: 10 * FIXED_FPS,
+      grantBerserkFrames: 9 * FIXED_FPS,
       motions: [],
       hitboxes: [
         {

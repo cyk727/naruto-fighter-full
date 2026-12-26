@@ -86,7 +86,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
       ],
     },
 
-    // 平A ⑤：转晕了（期间全程霸体！摇晃撞击并可用技能随时取消）
+    // 平A ⑤：转晕了（期间霸体，最后 4 帧留精准抓后摇博弈点！）
     A5: {
       id: 'A5',
       name: '平A五段·晕了(霸体)',
@@ -94,7 +94,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
       cooldownFrames: 0,
       chakraCost: 0,
       visualStyle: 'DIZZY_ARMOR',
-      superArmorWindow: { startFrame: 0, endFrame: 34 },
+      superArmorWindow: { startFrame: 0, endFrame: 30 },
       cancelWindow: {
         startFrame: 12,
         endFrame: 32,
@@ -257,7 +257,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           width: 290,
           height: 115,
           zHalfWidth: 68,
-          damage: 980,
+          damage: 880,
           hitstunFrames: 30,
           hitstopFrames: 4,
           knockbackX: 3.5,
@@ -275,7 +275,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           width: 310,
           height: 120,
           zHalfWidth: 72,
-          damage: 1050,
+          damage: 960,
           hitstunFrames: 32,
           hitstopFrames: 5,
           knockbackX: 4.5,
@@ -293,7 +293,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           width: 330,
           height: 130,
           zHalfWidth: 76,
-          damage: 1450,
+          damage: 1360,
           hitstunFrames: 40,
           hitstopFrames: 9,
           knockbackX: 12.0,

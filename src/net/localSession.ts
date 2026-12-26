@@ -8,19 +8,34 @@ import { InputBit } from '../core/types';
 import type { ISession, SessionStatusInfo, SessionTickResult } from './types';
 
 /**
- * 本地对战会话：支持「本地双人同屏 2P」与「单人练习 / 简易对抗 AI」
+ * 本地对战会话：支持「本地双人同屏 2P」与「单人练习 / 简易对抗 AI」，原生支持 1v1 与 3v3 决斗场车轮战
  */
 export class LocalSession implements ISession {
   public readonly mode: 'training' | 'local2p';
-  public readonly configs: [NinjaConfig, NinjaConfig];
+  private readonly teams: [NinjaConfig[], NinjaConfig[]];
+  private readonly roster = new Map<string,NinjaConfig>();
+  private resolve = (id:string) => this.roster.get(id)!;
   private world: WorldState;
   private lastHash = 0;
 
-  constructor(mode: 'training' | 'local2p', configs: [NinjaConfig, NinjaConfig]) {
+  constructor(
+    mode: 'training' | 'local2p',
+    configs: [NinjaConfig | NinjaConfig[], NinjaConfig | NinjaConfig[]]
+  ) {
     this.mode = mode;
-    this.configs = configs;
-    this.world = createInitialWorld(configs[0], configs[1]);
+    const t0 = Array.isArray(configs[0]) ? configs[0] : [configs[0]];
+    const t1 = Array.isArray(configs[1]) ? configs[1] : [configs[1]];
+    this.teams = [t0, t1];
+    for(const c of [...t0,...t1])this.roster.set(c.id,c);
+    this.world = createInitialWorld(t0, t1);
     this.lastHash = computeWorldHash(this.world);
+  }
+
+  public get configs(): [NinjaConfig, NinjaConfig] {
+    return [
+      this.resolve(this.world.fighters[0].ninjaId),
+      this.resolve(this.world.fighters[1].ninjaId),
+    ];
   }
 
   public getWorld(): WorldState {
@@ -42,7 +57,7 @@ export class LocalSession implements ISession {
 
   public tick(localP1Bits: number, localP2Bits: number): SessionTickResult {
     const p2Bits = this.mode === 'training' ? this.computeTrainingAiBits() : localP2Bits;
-    stepWorld(this.world, { p1: localP1Bits, p2: p2Bits }, this.configs);
+    stepWorld(this.world, { p1: localP1Bits, p2: p2Bits }, this.configs, this.resolve);
     if (this.world.frame % 30 === 0) {
       this.lastHash = computeWorldHash(this.world);
     }
@@ -53,7 +68,7 @@ export class LocalSession implements ISession {
   }
 
   public requestRematch(): void {
-    this.world = createInitialWorld(this.configs[0], this.configs[1]);
+    this.world = createInitialWorld(this.teams[0], this.teams[1]);
     this.lastHash = computeWorldHash(this.world);
   }
 

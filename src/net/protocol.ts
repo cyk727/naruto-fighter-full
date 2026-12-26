@@ -1,8 +1,8 @@
 import type { PlayerSlot } from '../core/types';
 
 export type ClientMessage =
-  | { type: 'CREATE_ROOM'; ninjaId: string }
-  | { type: 'JOIN_ROOM'; roomCode: string; ninjaId: string }
+  | { type: 'CREATE_ROOM'; ninjaId: string; team?: string[] }
+  | { type: 'JOIN_ROOM'; roomCode: string; ninjaId: string; team?: string[] }
   | { type: 'INPUT_FRAME'; frame: number; bits: number; checksum?: number }
   | { type: 'PING'; sentAt: number }
   | { type: 'REMATCH_REQUEST' };
@@ -14,6 +14,8 @@ export type ServerMessage =
       roomCode: string;
       slot: PlayerSlot;
       ninjas: [string, string];
+      /** 3v3 决斗场双方完整出战队列（兼容旧版 1v1 客户端） */
+      teams?: [string[], string[]];
       inputDelay: number;
     }
   | { type: 'FRAME_BUNDLE'; frame: number; p1: number; p2: number }

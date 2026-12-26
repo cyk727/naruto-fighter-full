@@ -6,10 +6,18 @@ import { WebSocketServer, WebSocket } from 'ws';
 import type { ClientMessage, ServerMessage } from '../net/protocol';
 import type { PlayerSlot } from '../core/types';
 
+import { listNinjas } from '../content/registry';
+const roster = new Set(listNinjas().map(c=>c.id));
+function validTeam(team:string[]){
+  return Array.isArray(team) && (team.length===1 || team.length===3) &&
+    new Set(team).size===team.length && team.every(id=>roster.has(id));
+}
+
 interface RoomPlayer {
   ws: WebSocket;
   slot: PlayerSlot;
   ninjaId: string;
+  team: string[];
   rematchReady: boolean;
 }
 
@@ -70,11 +78,13 @@ function startMatch(room: RoomState): void {
   p1.rematchReady = false;
 
   const ninjas: [string, string] = [p0.ninjaId, p1.ninjaId];
+  const teams: [string[], string[]] = [p0.team, p1.team];
   sendJson(p0.ws, {
     type: 'MATCH_START',
     roomCode: room.code,
     slot: 0,
     ninjas,
+    teams,
     inputDelay: room.inputDelay,
   });
   sendJson(p1.ws, {
@@ -82,6 +92,7 @@ function startMatch(room: RoomState): void {
     roomCode: room.code,
     slot: 1,
     ninjas,
+    teams,
     inputDelay: room.inputDelay,
   });
 }
@@ -181,10 +192,15 @@ wss.on('connection', (ws) => {
       case 'CREATE_ROOM': {
         cleanupSocket(ws);
         const code = generateRoomCode();
+        const team = msg.team ?? [msg.ninjaId];
+        if(!validTeam(team)){
+          sendJson(ws,{type:'ERROR',message:'请选择一名或三名不同的角色'});return;
+        }
         const player: RoomPlayer = {
           ws,
           slot: 0,
-          ninjaId: msg.ninjaId,
+          ninjaId: team[0],
+          team,
           rematchReady: false,
         };
         const room: RoomState = {
@@ -213,10 +229,16 @@ wss.on('connection', (ws) => {
           sendJson(ws, { type: 'ERROR', message: `房间 ${code} 已满` });
           return;
         }
+        const guestTeam =
+          msg.team ?? [msg.ninjaId];
+        if(!validTeam(guestTeam) || guestTeam.length!==room.players[0]?.team.length){
+          sendJson(ws,{type:'ERROR',message:'双方赛制不一致，请返回选角切换 1v1 或 3v3'});return;
+        }
         const guest: RoomPlayer = {
           ws,
           slot: 1,
-          ninjaId: msg.ninjaId,
+          ninjaId: guestTeam[0],
+          team: guestTeam,
           rematchReady: false,
         };
         room.players[1] = guest;

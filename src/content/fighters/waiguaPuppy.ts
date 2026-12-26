@@ -6,7 +6,7 @@ import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
  * 第三位正式角色：歪瓜（小时候）
  * 严格还原手绘技能设计图：
  * - 平A（5段）：直接套用狗爹的 5 段小狗连招（①前扑 → ②甩尾 → ③狂挠 → ④扑倒 → ⑤击飞）
- * - 1技能·外挂：确定性随机触发 3 种效果之一（无敌 3s / 直接瞬身至敌人身后 / 加速 5s）
+ * - 1技能·外挂：确定性随机触发 3 种效果之一（无敌 2.2s / 直接瞬身至敌人身后 / 加速 5s）
  * - 2技能·寒冰哈气：向前方哈出寒冰冷气，造成多段伤害并使敌人减速 4 秒
  * - 3技能（奥义）·召唤冰柱：消耗 4 豆，从天而降召唤巨型冰柱轰然砸落并冰爆减速击飞
  */
@@ -36,12 +36,12 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
     A4: GOUDIE_PUPPY_CONFIG.moves.A4,
     A5: GOUDIE_PUPPY_CONFIG.moves.A5,
 
-    // 1技能：外挂（无敌3s / 直接瞬身至敌人身后 / 加速5s 三选一）
+    // 1技能：外挂（无敌2.2s / 直接瞬身至敌人身后 / 加速5s 三选一）
     SKILL1: {
       id: 'SKILL1',
       name: '一技能·外挂',
       totalFrames: 16,
-      cooldownFrames: 9 * FIXED_FPS,
+      cooldownFrames: 10 * FIXED_FPS,
       chakraCost: 0,
       visualStyle: 'WAIGUA_CHEAT',
       randomCheatEffect: true,
@@ -88,7 +88,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
           knockbackX: 3.2,
           launchY: 0,
           hitsGrounded: true,
-          applySlowFrames: 4 * FIXED_FPS,
+          applySlowFrames: Math.round(3.5 * FIXED_FPS),
           chakraGain: 1,
         },
       ],

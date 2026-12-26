@@ -1,0 +1,504 @@
+import type { GameEvent, NinjaConfig, ProjectileKind, WorldState } from '../core/types';
+import { playNaiwaBellyLaugh, playNaiwaManiacalLaugh } from '../render/fighters/naiwaSound';
+
+const STORAGE_KEY = 'naruto_fighter_muted';
+
+/**
+ * 全游戏零依赖 Web Audio 战斗音效引擎 + 移动端轻震打击反馈
+ * - 纯表现层：只读消费 WorldState 与 GameEvent，绝不影响确定性内核
+ * - 零外部音频文件：全部采用 Web Audio 程序化合成，首屏加载 0 额外体积
+ * - 方便 Codex 无缝接入：在每帧渲染或步进后调用 soundEngine.consumeFrame(world, configs) 即可
+ */
+export class SoundEngine {
+  private ctx: AudioContext | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private muted = false;
+  private hapticsEnabled = true;
+  private lastPlayedFrame = -1;
+  private lastHitSoundTime = -1;
+  private lastWorld?: WorldState;
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      try {
+        this.muted = window.localStorage.getItem(STORAGE_KEY) === '1';
+      } catch {
+        this.muted = false;
+      }
+    }
+  }
+
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
+  public setMuted(muted: boolean): void {
+    this.muted = muted;
+    if(muted && this.ctx){
+      void this.ctx.close().catch(()=>undefined);
+      this.ctx=null;
+      this.noiseBuffer=null;
+      this.lastHitSoundTime=-1;
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, muted ? '1' : '0');
+      } catch {
+        // 忽略隐私模式存储限制
+      }
+    }
+  }
+
+  public toggleMuted(): boolean {
+    this.setMuted(!this.muted);
+    if (!this.muted) {
+      this.playUiClick();
+    }
+    return this.muted;
+  }
+
+  public setHapticsEnabled(enabled: boolean): void {
+    this.hapticsEnabled = enabled;
+  }
+
+  /**
+   * 在首次用户交互（点击/按键）时解锁浏览器音频上下文
+   */
+  public unlock(): void {
+    this.getContext();
+  }
+
+  private getContext(): AudioContext | null {
+    if (this.muted || typeof window === 'undefined') return null;
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return null;
+
+    if (!this.ctx) {
+      try {
+        this.ctx = new Ctor();
+      } catch {
+        return null;
+      }
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => undefined);
+    }
+    return this.ctx;
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const length = Math.floor(ctx.sampleRate * 0.45);
+    const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buf;
+    return buf;
+  }
+
+  private vibrate(pattern: number | number[]): void {
+    if (!this.hapticsEnabled || this.muted || typeof navigator === 'undefined') return;
+    try {
+      navigator.vibrate?.(pattern);
+    } catch {
+      // 桌面端或不支持震动的浏览器静默忽略
+    }
+  }
+
+  /**
+   * 每逻辑帧/渲染帧调用一次（内置按 world.frame 去重，多次调用不会重复播放）
+   */
+  public consumeFrame(world: WorldState, configs: [NinjaConfig, NinjaConfig]): void {
+    if (world===this.lastWorld && world.frame === this.lastPlayedFrame) return;
+    this.lastWorld=world;
+    this.lastPlayedFrame = world.frame;
+    if (this.muted) return;
+
+    // 1. 消费领域战斗事件
+    for (const ev of world.events) {
+      this.handleEvent(ev, configs);
+    }
+
+    if(world.roundTransitionFrames || world.winnerSlot!==null) return;
+    if(world.hitstopFrames && !world.events.length)return;
+    // 2. 消费角色招式关键起手帧音效
+    for (const f of world.fighters) {
+      if (f.state !== 'ATTACK' || !f.currentMove) continue;
+      const cfg = configs[f.slot];
+      if (f.stateFrame === 2 && (f.currentMove === 'A1' || f.currentMove === 'A2' || f.currentMove === 'A3')) {
+        this.playSwingWhoosh(cfg.appearance === 'SHIQI_YOUNG' ? 'blade' : 'paw');
+      } else if (cfg.appearance === 'NAIWA_FROG' && f.currentMove === 'SKILL1' && f.stateFrame === 16) {
+        playNaiwaBellyLaugh(this.getContext());
+      }
+    }
+  }
+
+  private handleEvent(ev: GameEvent, configs: [NinjaConfig, NinjaConfig]): void {
+    switch (ev.type) {
+      case 'HIT':
+        this.playHit(ev.isUltimate, ev.blockedByArmor, ev.isAir, !!ev.chargeFacing);
+        this.vibrate(ev.isUltimate ? 28 : 12);
+        break;
+      case 'SUBSTITUTION':
+        this.playSubstitution();
+        this.vibrate(18);
+        break;
+      case 'GUARD_SUCCESS':
+        this.playGuardDing();
+        this.vibrate(16);
+        break;
+      case 'PROTECTION_TRIGGERED':
+        this.playProtectionAlert();
+        break;
+      case 'WEAPON_DROP':
+        this.playMetalClink(620, 0.14);
+        break;
+      case 'WEAPON_PICKUP':
+        if (ev.empowered) {
+          this.playChime([660, 880, 1175], 0.06, 0.14);
+        } else {
+          this.playMetalClink(820, 0.1);
+        }
+        break;
+      case 'TAIL_GRAB_HIT':
+        this.playWhipGrab();
+        this.vibrate(20);
+        break;
+      case 'BERSERK_START':
+        this.playBerserkRoar();
+        this.vibrate([25, 30, 40]);
+        break;
+      case 'CHEAT_TRIGGERED':
+        this.playCheatGlitch();
+        break;
+      case 'HEAL':
+        this.playChime([523, 659, 784, 1046], 0.045, 0.12);
+        break;
+      case 'PROJECTILE_SPAWN':
+        this.playProjectileCue(ev.kind);
+        break;
+      case 'ULTIMATE_CAST':
+        if (configs[ev.slot].appearance === 'NAIWA_FROG') {
+          playNaiwaManiacalLaugh(this.getContext());
+        } else {
+          this.playUltimateSurge();
+        }
+        this.vibrate([30, 25, 45]);
+        break;
+      case 'ROUND_END':
+        this.playChime([523, 659, 784, 1046], 0.06, 0.16);
+        this.vibrate([25, 30, 35]);
+        break;
+      case 'KO':
+        this.playKoGong();
+        this.vibrate([45, 40, 80]);
+        break;
+    }
+  }
+
+  public playUiClick(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.05);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  }
+
+  private playSwingWhoosh(kind: 'blade' | 'paw'): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(kind === 'blade' ? 2400 : 1100, now);
+    filter.frequency.exponentialRampToValueAtTime(kind === 'blade' ? 750 : 420, now + 0.08);
+    filter.Q.setValueAtTime(1.8, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(kind === 'blade' ? 0.08 : 0.06, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.1);
+  }
+
+  private playHit(isUltimate: boolean, armored: boolean, isAir: boolean, charge: boolean): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (now - this.lastHitSoundTime < 0.035) return;
+    this.lastHitSoundTime = now;
+
+    // 低频拳脚冲击
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = armored ? 'square' : 'triangle';
+    const baseFreq = charge ? 128 : isUltimate ? 190 : isAir ? 240 : 165;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(charge ? 34 : 42, now + (isUltimate ? 0.18 : 0.09));
+    gain.gain.setValueAtTime(isUltimate ? 0.24 : 0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (isUltimate ? 0.2 : 0.1));
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.22);
+
+    // 清脆打击噪声爆裂
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = armored ? 'highpass' : 'bandpass';
+    filter.frequency.setValueAtTime(armored ? 1800 : 1200, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(isUltimate ? 0.18 : 0.11, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + (isUltimate ? 0.14 : 0.06));
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.16);
+  }
+
+  private playSubstitution(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // 木桩「咔哒」声
+    const wood = ctx.createOscillator();
+    const wGain = ctx.createGain();
+    wood.type = 'sine';
+    wood.frequency.setValueAtTime(520, now);
+    wood.frequency.exponentialRampToValueAtTime(210, now + 0.06);
+    wGain.gain.setValueAtTime(0.2, now);
+    wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    wood.connect(wGain);
+    wGain.connect(ctx.destination);
+    wood.start(now);
+    wood.stop(now + 0.08);
+
+    // 替身烟雾「嘭」
+    const smoke = ctx.createBufferSource();
+    smoke.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1400, now);
+    filter.frequency.exponentialRampToValueAtTime(280, now + 0.18);
+    const sGain = ctx.createGain();
+    sGain.gain.setValueAtTime(0.16, now);
+    sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    smoke.connect(filter);
+    filter.connect(sGain);
+    sGain.connect(ctx.destination);
+    smoke.start(now);
+    smoke.stop(now + 0.22);
+  }
+
+  private playGuardDing(): void {
+    this.playChime([988, 1480], 0.015, 0.16);
+  }
+
+  private playProtectionAlert(): void {
+    this.playChime([880, 620], 0.07, 0.14);
+  }
+
+  private playMetalClink(freq: number, volume: number): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.09);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
+  private playWhipGrab(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(480, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
+
+  private playBerserkRoar(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.linearRampToValueAtTime(280, now + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(68, now + 0.45);
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.5);
+  }
+
+  private playCheatGlitch(): void {
+    this.playChime([523, 784, 1046, 1568], 0.04, 0.12);
+  }
+
+  private playProjectileCue(kind: ProjectileKind): void {
+    if (kind === 'DAGGER' || kind === 'SPIRIT_DAGGER') {
+      this.playSwingWhoosh('blade');
+    } else if (kind === 'PUPPY_WAIGUA' || kind === 'PUPPY_WANZI' || kind === 'DOG_ARMY_PUPPY') {
+      this.playPuppyBark();
+    } else if (kind === 'ICE_BREATH' || kind === 'SNOWBALL') {
+      this.playFrostWhoosh();
+    } else if (kind === 'DROOL_SHOT') {
+      this.playWaterBloop();
+    }
+  }
+
+  private playPuppyBark(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(680, now + 0.04);
+    osc.frequency.exponentialRampToValueAtTime(290, now + 0.1);
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  private playFrostWhoosh(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(2200, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.2);
+  }
+
+  private playWaterBloop(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  private playUltimateSurge(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(440, now + 0.26);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.2, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+
+  private playKoGong(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (const freq of [130, 195, 261]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.6);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.68);
+    }
+  }
+
+  private playChime(freqs: number[], stepSec: number, vol: number): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    freqs.forEach((f, idx) => {
+      const start = now + idx * stepSec;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, start);
+      gain.gain.setValueAtTime(vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.15);
+    });
+  }
+}
+
+export const soundEngine = new SoundEngine();

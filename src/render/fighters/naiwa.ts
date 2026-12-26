@@ -88,7 +88,7 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
     case 'BELLY_BOUNCE':
       id=t<4?16:t<9?17:t<16?18:t<24?19:t<27?18:t<30?16:1
       if(t>=2&&t<16){
-        c.strokeStyle=f.moveGrantedChakra?'#fffdeb':'#99ffc7'
+        c.strokeStyle=f.moveGrantedGuardChakra?'#fffdeb':'#99ffc7'
         c.lineWidth=3;c.beginPath();c.arc(10,-54,41+t,0,tau);c.stroke()
       }
       pulse(c,(t-16)/16,10,-48,104,.84)

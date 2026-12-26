@@ -131,6 +131,7 @@ function startMove(
   fighter.currentMove = slot;
   fighter.moveHitIds = [];
   fighter.moveGrantedChakra = false;
+  fighter.moveGrantedGuardChakra = false;
   fighter.bufferedMove = null;
   fighter.bufferedFacing = 0;
   fighter.vx = 0;
@@ -164,7 +165,7 @@ function startMove(
     });
   }
 
-  // 歪瓜 1 技能·外挂：确定性随机三选一（无敌3s / 直接瞬身至敌人身后 / 加速5s）
+  // 歪瓜 1 技能·外挂：确定性随机三选一（无敌2.2s / 直接瞬身至敌人身后 / 加速5s）
   if (move.randomCheatEffect) {
     const roll = nextWorldRandomInt(world, 3);
     if (roll === 0) {

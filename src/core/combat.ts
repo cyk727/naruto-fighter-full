@@ -7,6 +7,7 @@ import {
   PROTECTION_DAMAGE_THRESHOLD,
   PROTECTION_HIT_THRESHOLD,
   PROTECTION_INVULN_FRAMES,
+  ROUND_TRANSITION_FRAMES,
   toFp,
 } from './constants';
 import { boxesOverlap3D, clampInt } from './physics';
@@ -134,6 +135,48 @@ interface HitPayload {
   chargeFacing?: ProjectileEntity['facing'];
 }
 
+export function handleRoundElimination(
+  world: WorldState,
+  roundWinner: 0 | 1 | -1
+): void {
+  if (world.winnerSlot !== null || world.roundTransitionFrames > 0) return;
+
+  const t0 = world.teams[0];
+  const t1 = world.teams[1];
+
+  if (roundWinner === 0) {
+    t1.defeatedCount += 1;
+  } else if (roundWinner === 1) {
+    t0.defeatedCount += 1;
+  } else {
+    // 极少数时间到血量百分比完全相同平局：双方当前角色同归于尽
+    t0.defeatedCount += 1;
+    t1.defeatedCount += 1;
+  }
+
+  const p0Out = t0.defeatedCount >= t0.rosterIds.length;
+  const p1Out = t1.defeatedCount >= t1.rosterIds.length;
+
+  if (p0Out || p1Out) {
+    world.winnerSlot = p0Out && p1Out ? -1 : p1Out ? 0 : 1;
+    world.events.push({ type: 'KO', winnerSlot: world.winnerSlot });
+    return;
+  }
+
+  // 仍有存活队员：进入 1.5 秒换人过渡期，随后胜者继续留场、败者派出下一位角色！
+  world.pendingRoundWinner = roundWinner;
+  world.roundTransitionFrames = ROUND_TRANSITION_FRAMES;
+  const nextP1Id = t0.rosterIds[Math.min(t0.defeatedCount, t0.rosterIds.length - 1)];
+  const nextP2Id = t1.rosterIds[Math.min(t1.defeatedCount, t1.rosterIds.length - 1)];
+  world.events.push({
+    type: 'ROUND_END',
+    winnerSlot: roundWinner,
+    roundNumber: world.roundNumber,
+    nextP1NinjaId: nextP1Id,
+    nextP2NinjaId: nextP2Id,
+  });
+}
+
 function applyHitToDefender(
   world: WorldState,
   attacker: FighterEntity,
@@ -144,10 +187,10 @@ function applyHitToDefender(
 ): void {
   // 格挡窗口（如狗狗君 2 技能用帽子格挡）：免疫非抓取伤害、回 1 豆并轻微反震
   if (!payload.isGrab && isFighterGuarding(defender, defenderConfig)) {
-    if (!defender.moveGrantedChakra) {
+    if (!defender.moveGrantedGuardChakra) {
       world.hitstopFrames = Math.max(world.hitstopFrames, 4);
       defender.chakra = Math.min(MAX_CHAKRA, defender.chakra + 1);
-      defender.moveGrantedChakra = true;
+      defender.moveGrantedGuardChakra = true;
     }
     // 近身攻击者被格挡弹开一点距离
     if (Math.abs(attacker.x - defender.x) < toFp(120)) {
@@ -165,9 +208,9 @@ function applyHitToDefender(
   // 抓取技（如狗爹 2 技能尾巴缠绕）可无视普通霸体
   const armored = payload.isGrab || payload.breaksArmor ? false : hasSuperArmor(defender, defenderConfig);
 
-  // 连击伤害补正（每多 1 Hit 衰减 7%，保底 45%）+ 红眼狂暴增伤
+  // 连击伤害补正（每多 1 Hit 衰减 8%，保底 40%）+ 红眼狂暴增伤
   const nextCombo = armored ? defender.comboCount : defender.comboCount + 1;
-  const scalePct = Math.max(45, 100 - Math.max(0, nextCombo - 1) * 7);
+  const scalePct = Math.max(40, 100 - Math.max(0, nextCombo - 1) * 8);
   const armorPct = armored ? 75 : 100;
   const berserkPct = attacker.berserkFrames > 0 ? BERSERK_DAMAGE_PCT : 100;
   const finalDamage = Math.max(
@@ -224,8 +267,7 @@ function applyHitToDefender(
     defender.currentMove = null;
     defender.vx = payload.attackerFacing * toFp(6);
     defender.vy = toFp(9);
-    world.winnerSlot = attacker.slot;
-    world.events.push({ type: 'KO', winnerSlot: attacker.slot });
+    handleRoundElimination(world, attacker.slot);
     return;
   }
 
@@ -338,6 +380,7 @@ export function resolveCombatCollisions(
 
   // 1. 近战招式判定
   for (const [attacker, atkCfg, defender, defCfg] of pairs) {
+    if (world.winnerSlot !== null || world.roundTransitionFrames) return;
     if (attacker.state !== 'ATTACK' || !attacker.currentMove) continue;
 
     const move = atkCfg.moves[attacker.currentMove];
@@ -426,6 +469,7 @@ export function resolveCombatCollisions(
 
   // 2. 飞行道具判定（如豪火球、风遁手里剑）
   for (const proj of world.projectiles) {
+    if (world.winnerSlot !== null || world.roundTransitionFrames) return;
     if (proj.remainingFrames <= 0 || proj.hitsRemaining <= 0) continue;
     if (proj.hitCooldownFrames > 0) continue;
 
@@ -508,6 +552,7 @@ export function resolveCombatCollisions(
 
   // 3. 驻场 AI 助战小狗的扑咬攻击判定
   for (const m of world.minions) {
+    if (world.winnerSlot !== null || world.roundTransitionFrames) return;
     if (m.hp <= 0 || m.aiState !== 'POUNCE' || m.hasHitCurrentPounce) continue;
     if (m.stateFrame < 3 || m.stateFrame > 11) continue;
 

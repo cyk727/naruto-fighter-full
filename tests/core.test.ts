@@ -1,3 +1,5 @@
+import { getFighterSkillCard } from '../src/content/fighterSkillCards';
+import { getNinjaConfig, listNinjas } from '../src/content/registry';
 import { NAIWA_FROG_CONFIG } from '../src/content/fighters/naiwaFrog';
 import { GOUJUN_BEAR_CONFIG } from '../src/content/fighters/goujunBear';
 import { GOUYE_PUPPY_CONFIG } from '../src/content/fighters/gouyePuppy';
@@ -94,7 +96,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     world.fighters[0].x = toFp(500);
     world.fighters[1].x = toFp(540);
     world.fighters[1].comboCount = 6;
-    world.fighters[1].comboDamage = 3300;
+    world.fighters[1].comboDamage = 4400;
     world.fighters[1].state = 'HITSTUN';
     world.fighters[1].hitstunFrames = 30;
 
@@ -279,13 +281,13 @@ describe('狗爹（小时候）专属战斗机制', () => {
     expect(wMiss.fighters[0].state).toBe('IDLE');
   });
 
-  it('3技能触发红眼狂暴：赋予600帧狂暴、移速与伤害提升且技能CD翻倍冷却', () => {
+  it('3技能触发红眼狂暴：赋予540帧狂暴、移速与伤害提升且技能CD翻倍冷却', () => {
     const world = createInitialWorld(GOUDIE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
     world.fighters[0].chakra = 4;
     world.fighters[0].skill1CooldownFrames = 200;
 
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
-    expect(world.fighters[0].berserkFrames).toBe(600);
+    expect(world.fighters[0].berserkFrames).toBe(540);
     expect(world.events.some((e) => e.type === 'BERSERK_START')).toBe(true);
 
     // 推进 10 帧，狂暴期间技能 CD 应减少 20 帧（2x 冷却加速）
@@ -767,5 +769,110 @@ describe('mobile held attack',()=>{
       expect(f.currentMove).toBe('A1');
       if(slot==='SKILL2')expect(f.skill2Stage2Frames).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('8 角色实战平衡调优与速查卡完整性', () => {
+  it('单次格挡招式抵挡多段攻击时最多只回复1颗奥义豆', () => {
+    const PAIR: [NinjaConfig, NinjaConfig] = [GOUJUN_BEAR_CONFIG, WAIGUA_PUPPY_CONFIG];
+    const world = createInitialWorld(GOUJUN_BEAR_CONFIG, WAIGUA_PUPPY_CONFIG);
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(570);
+    world.fighters[0].chakra = 0;
+
+    // 歪瓜释放 3 段寒冰哈气，狗狗君持续用帽子格挡
+    stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.SKILL2 }, PAIR);
+    for (let i = 0; i < 34; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.fighters[0].hp).toBe(GOUJUN_BEAR_CONFIG.maxHp);
+    expect(world.fighters[0].chakra).toBeLessThanOrEqual(1);
+  });
+
+  it('全部已注册角色均拥有完整的选角技能速查卡', () => {
+    const fighters = listNinjas();
+    expect(fighters.length).toBeGreaterThanOrEqual(8);
+    for (const cfg of fighters) {
+      const card = getFighterSkillCard(cfg.id);
+      expect(card.id).toBe(cfg.id);
+      expect(card.roleTag.length).toBeGreaterThan(0);
+      expect(card.skill1.length).toBeGreaterThan(4);
+      expect(card.skill2.length).toBeGreaterThan(4);
+      expect(card.skill3.length).toBeGreaterThan(4);
+    }
+  });
+});
+
+describe('耐打血量档位与火影决斗场 3v3 车轮生存战', () => {
+  it('全部正式角色均处于 15500~16800 耐打血量档位', () => {
+    const fighters = listNinjas().filter((c) => c.id !== 'prototype');
+    expect(fighters.length).toBe(8);
+    for (const cfg of fighters) {
+      expect(cfg.maxHp).toBeGreaterThanOrEqual(15500);
+      expect(cfg.maxHp).toBeLessThanOrEqual(16800);
+    }
+  });
+
+  it('3v3 车轮战：击倒对手前2名角色时胜者留场回15%血并换下位，击倒全部3人后才决出整场胜负', () => {
+    const p1Team = [SHIQI_YOUNG_CONFIG, GOUDIE_PUPPY_CONFIG, NAIWA_FROG_CONFIG];
+    const p2Team = [GOUYE_PUPPY_CONFIG, WAIGUA_PUPPY_CONFIG, GOUJUN_BEAR_CONFIG];
+    const world = createInitialWorld(p1Team, p2Team);
+
+    // 第 1 局：让 P1 处于残血 8000、3 豆，一刀补掉残血 P2 第 1 人
+    world.fighters[0].hp = 8000;
+    world.fighters[0].chakra = 3;
+    world.fighters[0].x = toFp(500);
+    world.fighters[1].x = toFp(545);
+    world.fighters[1].hp = 100;
+
+    let sawRoundEnd = false;
+    stepWorld(world, { p1: InputBit.ATTACK, p2: InputBit.NONE }, [p1Team[0], p2Team[0]], getNinjaConfig);
+    for (let i = 0; i < 12; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, [p1Team[0], p2Team[0]], getNinjaConfig);
+      if (world.events.some((e) => e.type === 'ROUND_END')) {
+        sawRoundEnd = true;
+      }
+    }
+
+    // 第 1 人倒下后未结束整场，进入 90 帧换人过渡
+    expect(sawRoundEnd).toBe(true);
+    expect(world.winnerSlot).toBeNull();
+    expect(world.teams[1].defeatedCount).toBe(1);
+    expect(world.roundTransitionFrames).toBeGreaterThan(0);
+
+    // 跑完换人过渡期：进入第 2 局，P1 拾柒留场且回复 15% 最大血量 + 保留 3 豆，P2 换上满血歪瓜！
+    for (let i = 0; i < 95; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, [p1Team[0], p2Team[0]], getNinjaConfig);
+    }
+    expect(world.roundNumber).toBe(2);
+    expect(world.fighters[0].ninjaId).toBe(SHIQI_YOUNG_CONFIG.id);
+    expect(world.fighters[0].hp).toBe(8000 + Math.trunc((SHIQI_YOUNG_CONFIG.maxHp * 15) / 100));
+    expect(world.fighters[0].chakra).toBe(3);
+    expect(world.fighters[1].ninjaId).toBe(WAIGUA_PUPPY_CONFIG.id);
+    expect(world.fighters[1].hp).toBe(WAIGUA_PUPPY_CONFIG.maxHp);
+
+    // 继续击倒 P2 第 2 人（歪瓜）→ 换上第 3 人（狗狗君）
+    world.fighters[0].x = toFp(500);
+    world.fighters[1].x = toFp(545);
+    world.fighters[1].hp = 100;
+    stepWorld(world, { p1: InputBit.ATTACK, p2: InputBit.NONE }, [p1Team[0], p2Team[1]], getNinjaConfig);
+    for (let i = 0; i < 110; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, [p1Team[0], p2Team[1]], getNinjaConfig);
+    }
+    expect(world.roundNumber).toBe(3);
+    expect(world.winnerSlot).toBeNull();
+    expect(world.fighters[1].ninjaId).toBe(GOUJUN_BEAR_CONFIG.id);
+
+    // 击倒 P2 最后第 3 人（狗狗君）→ P1 达成一穿三，整场胜利！
+    world.fighters[0].x = toFp(500);
+    world.fighters[1].x = toFp(545);
+    world.fighters[1].hp = 100;
+    stepWorld(world, { p1: InputBit.ATTACK, p2: InputBit.NONE }, [p1Team[0], p2Team[2]], getNinjaConfig);
+    for (let i = 0; i < 12; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, [p1Team[0], p2Team[2]], getNinjaConfig);
+    }
+    expect(world.teams[1].defeatedCount).toBe(3);
+    expect(world.winnerSlot).toBe(0);
   });
 });

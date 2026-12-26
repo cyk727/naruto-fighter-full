@@ -4,80 +4,10 @@ import type {WorldState,MoveDef} from '../core/types'
 type Brush=CanvasRenderingContext2D
 type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean}
 let impacts:Impact[]=[]
-let audio:AudioContext|undefined
-let noise:AudioBuffer|undefined
-let muted=false
-export function toggleSound(){
-  muted=!muted
-  return muted
-}
-function unlock(){
-  if(muted||!window.AudioContext)return
-  audio??=new AudioContext()
-  if(audio.state==='suspended')void audio.resume().catch(()=>{})
-}
-window.addEventListener('pointerdown',unlock)
-window.addEventListener('keydown',unlock)
-
-function sound(power:number,whoosh=false,charge=false){
-  const a=audio
-  if(!a||a.state!=='running'||muted)return
-  const t=a.currentTime
-  if(!noise){
-    noise=a.createBuffer(1,Math.floor(a.sampleRate*.3),a.sampleRate)
-    const samples=noise.getChannelData(0)
-    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
-  }
-  const src=a.createBufferSource(),filter=a.createBiquadFilter(),volume=a.createGain()
-  src.buffer=noise
-  filter.type='bandpass'
-  filter.frequency.setValueAtTime(whoosh?650:4500,t)
-  filter.frequency.exponentialRampToValueAtTime(whoosh?2600:300,t+.1)
-  volume.gain.setValueAtTime(.001,t)
-  volume.gain.linearRampToValueAtTime(whoosh?.095:.22*power,t+(whoosh?.055:.003))
-  volume.gain.exponentialRampToValueAtTime(.001,t+(whoosh?.16:.115*power))
-  src.connect(filter).connect(volume).connect(a.destination)
-  src.start(t);src.stop(t+.28)
-  if(whoosh)return
-  const thump=a.createOscillator(),gain=a.createGain()
-  thump.frequency.setValueAtTime(charge?128:195,t)
-  thump.frequency.exponentialRampToValueAtTime(charge?34:42,t+(charge?.175:.085))
-  gain.gain.setValueAtTime(.16*power,t)
-  gain.gain.exponentialRampToValueAtTime(.001,t+.13*power)
-  thump.connect(gain).connect(a.destination)
-  thump.start(t);thump.stop(t+.29)
-}
-// Three short breathy vowel bursts, synchronized with the combat clock.
-function laughBurst(wave:number){
-  const a=audio
-  if(!a||muted||a.state!=='running')return
-  const t=a.currentTime
-  const voice=a.createOscillator()
-  voice.type='sawtooth'
-  voice.frequency.setValueAtTime(152+wave*22,t)
-  voice.frequency.exponentialRampToValueAtTime(242+wave*28,t+.045)
-  voice.frequency.exponentialRampToValueAtTime(112+wave*10,t+.18)
-  const env=a.createGain()
-  env.gain.setValueAtTime(.001,t)
-  env.gain.linearRampToValueAtTime(.26,t+.032)
-  env.gain.exponentialRampToValueAtTime(.001,t+.205)
-  for(const hz of [780,1180,2580]){
-    const band=a.createBiquadFilter()
-    band.type='bandpass';band.frequency.value=hz;band.Q.value=5
-    voice.connect(band).connect(env)
-  }
-  env.connect(a.destination)
-  voice.start(t);voice.stop(t+.21)
-}
 export function advanceFeedback(world:WorldState){
   if(world.frame<=1)impacts=[]
   impacts=impacts.filter(i=>++i.age<15)
   for(const ev of world.events){
-    if(ev.type==='LAUGH_WAVE')laughBurst(ev.wave)
-  }
-  let chargePower=0
-  for(const ev of world.events){
-    if(ev.type==='ULTIMATE_CAST')sound(1.6,true)
     if(ev.type!=='HIT')continue
     const owner=world.fighters[ev.attackerSlot]
     const finisher=owner.currentMove==='A5'||owner.currentMove==='A_EMPOWERED'||ev.isAir
@@ -85,12 +15,7 @@ export function advanceFeedback(world:WorldState){
     const power=ev.blockedByArmor?.7:charge?2.12:ev.isUltimate?1.9:finisher?1.48:1.05
     impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.chargeFacing??owner.facing,age:0,power,charge,
       color:ev.blockedByArmor?'#a6cfff':ev.isUltimate?'#77eeff':'#ffae46'})
-    if(charge)chargePower=Math.max(chargePower,power)
-    else sound(power)
   }
-  // Simultaneous runners share a single bass transient.
-  if(chargePower)sound(chargePower,false,true)
-  if(!world.hitstopFrames&&world.fighters.some(f=>f.state==='ATTACK'&&f.stateFrame===1))sound(1,true)
 }
 export function zoomImpact(ctx:Brush,cam:number){
   const i=impacts.at(-1)

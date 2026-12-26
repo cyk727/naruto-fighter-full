@@ -28,6 +28,17 @@ const REGISTRY = new Map<string, NinjaConfig>([
 export const DEFAULT_P1_FIGHTER_ID = SHIQI_YOUNG_CONFIG.id;
 export const DEFAULT_P2_FIGHTER_ID = GOUDIE_PUPPY_CONFIG.id;
 
+export const DEFAULT_P1_TEAM_IDS: [string, string, string] = [
+  SHIQI_YOUNG_CONFIG.id,
+  GOUDIE_PUPPY_CONFIG.id,
+  NAIWA_FROG_CONFIG.id,
+];
+export const DEFAULT_P2_TEAM_IDS: [string, string, string] = [
+  GOUYE_PUPPY_CONFIG.id,
+  WAIGUA_PUPPY_CONFIG.id,
+  GOUJUN_BEAR_CONFIG.id,
+];
+
 export function registerFighter(config: NinjaConfig): void {
   REGISTRY.set(config.id, config);
 }

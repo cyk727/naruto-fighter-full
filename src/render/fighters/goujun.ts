@@ -117,7 +117,7 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
       x=t<24?2*Math.sin(t*.55):-6*Math.sin(Math.PI*unit((t-23)/9))
     }else{
       pose=t<8||remaining<=7?10:11
-      x=f.moveGrantedChakra?-3:0
+      x=f.moveGrantedGuardChakra?-3:0
     }
   }else if(style==='DOG_ARMY_CALL'){
     id=t<6?1:t<14?11:t<37?13:t<46?11:0
@@ -142,7 +142,7 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     c.restore()
   }
   if(style==='CAP_GUARD'&&t>=2&&t<=34){
-    const flash=f.moveGrantedChakra
+    const flash=f.moveGrantedGuardChakra
     // The shield follows the lifted cap down to the blocking position.
     const lift=pose===8?1:pose===9?.38:pose===10?.26:0
     c.translate(x-6,-3-28*lift)

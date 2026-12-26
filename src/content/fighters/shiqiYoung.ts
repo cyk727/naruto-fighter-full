@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
+import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
 /**
@@ -20,7 +20,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
   primaryColor: '#243b6b', // 深靛蓝云纹袍
   accentColor: '#d4af37', // 鎏金云纹与刀芒
   headbandColor: '#4b3621', // 深棕皮具护腕
-  maxHp: DEFAULT_MAX_HP,
+  maxHp: 15500, // 高风险拾刀爆发定位，略微轻盈但足够耐打
   moveSpeedX: 5.7,
   moveSpeedZ: 3.7,
   hurtbox: {
@@ -134,7 +134,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
       ],
     },
 
-    // 捡起地上短刀后触发的【强化平A】：高速远距突刺
+    // 捡起地上短刀后触发的【强化平A】：高速远距贯穿突刺（带起手短暂霸体，回报高风险丢刀！）
     A_EMPOWERED: {
       id: 'A_EMPOWERED',
       name: '强化平A·瞬刺',
@@ -142,6 +142,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
       cooldownFrames: 0,
       chakraCost: 0,
       visualStyle: 'DAGGER_EMPOWERED',
+      superArmorWindow: { startFrame: 3, endFrame: 12 },
       cancelWindow: {
         startFrame: 13,
         endFrame: 22,
@@ -161,7 +162,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           width: 92,
           height: 50,
           zHalfWidth: 32,
-          damage: 820,
+          damage: 920,
           hitstunFrames: 28,
           hitstopFrames: 6,
           knockbackX: 5.2,
@@ -177,7 +178,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·掷刃',
       totalFrames: 24,
-      cooldownFrames: 6 * FIXED_FPS,
+      cooldownFrames: Math.round(5.5 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'DAGGER_THROW',
       cancelWindow: {

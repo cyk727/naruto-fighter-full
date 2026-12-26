@@ -71,7 +71,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
     A2: GOUDIE_PUPPY_CONFIG.moves.A2,
     A3: GOUDIE_PUPPY_CONFIG.moves.A3,
 
-    // 平A ④：遁地（最多 2 秒 = 120 帧，潜地无敌 + 地下自由潜行，随时按平A立刻破土出 5A！）
+    // 平A ④：遁地（最多 2 秒 = 120 帧，8f 起无敌潜行，随时按平A立刻破土出 5A！）
     A4: {
       id: 'A4',
       name: '平A四段·遁地(2s)',
@@ -79,7 +79,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
       cooldownFrames: 0,
       chakraCost: 0,
       visualStyle: 'BURROW_HIDE',
-      invulnWindow: { startFrame: 6, endFrame: 118 },
+      invulnWindow: { startFrame: 8, endFrame: 118 },
       steerable: {
         startFrame: 6,
         endFrame: 118,
@@ -100,7 +100,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
     A5: {
       id: 'A5',
       name: '平A五段·破土而出',
-      totalFrames: 26,
+      totalFrames: 28,
       cooldownFrames: 0,
       chakraCost: 0,
       visualStyle: 'BURROW_ERUPT',
@@ -202,12 +202,12 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
       ],
     },
 
-    // 2技能：用帽子格挡（免疫非抓取伤害 + 格挡成功回 1 豆弹开对手，随时可取消反打）
+    // 2技能：用帽子格挡（免疫非抓取伤害 + 单次施放最多回 1 豆反震，随时可取消反打）
     SKILL2: {
       id: 'SKILL2',
       name: '二技能·帽子格挡',
       totalFrames: 38,
-      cooldownFrames: 6 * FIXED_FPS,
+      cooldownFrames: 7 * FIXED_FPS,
       chakraCost: 0,
       visualStyle: 'CAP_GUARD',
       guardWindow: { startFrame: 2, endFrame: 34 },
@@ -220,7 +220,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
       hitboxes: [],
     },
 
-    // 3技能（奥义）：召唤狗家军 — 8 只小狗全纵深波次冲锋 + 3 只 AI 精锐小狗留场持续作战 10 秒！
+    // 3技能（奥义）：召唤狗家军 — 8 只小狗全纵深波次冲锋 + 3 只 AI 精锐小狗留场持续作战 9 秒！
     ULTIMATE: {
       id: 'ULTIMATE',
       name: '三技能·召唤狗家军',
@@ -238,11 +238,11 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           kind: 'DOG_ARMY_ALLY',
           offsetX: 48,
           offsetZ: -38,
-          hp: 800,
-          lifetimeFrames: 10 * FIXED_FPS,
+          hp: 720,
+          lifetimeFrames: 9 * FIXED_FPS,
           moveSpeedX: 4.4,
           moveSpeedZ: 3.0,
-          damage: 210,
+          damage: 205,
           flankOffsetZ: -20,
         },
         {
@@ -250,11 +250,11 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           kind: 'DOG_ARMY_ALLY',
           offsetX: 64,
           offsetZ: 0,
-          hp: 800,
-          lifetimeFrames: 10 * FIXED_FPS,
+          hp: 720,
+          lifetimeFrames: 9 * FIXED_FPS,
           moveSpeedX: 4.6,
           moveSpeedZ: 3.1,
-          damage: 220,
+          damage: 215,
           flankOffsetZ: 0,
         },
         {
@@ -262,11 +262,11 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           kind: 'DOG_ARMY_ALLY',
           offsetX: 48,
           offsetZ: 38,
-          hp: 800,
-          lifetimeFrames: 10 * FIXED_FPS,
+          hp: 720,
+          lifetimeFrames: 9 * FIXED_FPS,
           moveSpeedX: 4.2,
           moveSpeedZ: 2.9,
-          damage: 210,
+          damage: 205,
           flankOffsetZ: 20,
         },
       ],

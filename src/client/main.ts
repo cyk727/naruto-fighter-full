@@ -1,20 +1,29 @@
 import { prepareActors } from '../render/actors';
-import { toggleSound } from '../render/feedback';
+import {soundEngine} from '../audio/soundEngine';
 const soundButton = document.getElementById('sound-toggle')!;
-soundButton.addEventListener('click', () => {
-  const muted = toggleSound();
-  soundButton.textContent = muted ? '音效关' : '音效开';
-  soundButton.setAttribute('aria-pressed', String(!muted));
+function syncSound(){
+  const muted=soundEngine.isMuted();
+  soundButton.textContent=muted?'音效关':'音效开';
+  soundButton.setAttribute('aria-pressed',String(!muted));
+}
+syncSound();
+soundButton.onclick=()=>{soundEngine.toggleMuted();syncSound()};
+for(const event of ['pointerdown','keydown']){
+  window.addEventListener(event,()=>soundEngine.unlock(),{once:true,capture:true});
+}
+document.addEventListener('click',e=>{
+  if(e.target instanceof Element && e.target.closest('button:not(#sound-toggle):not(.action-btn)'))soundEngine.playUiClick();
 });
 import './style.css';
 import './arena.css';
 import {
-  DEFAULT_P1_FIGHTER_ID,
-  DEFAULT_P2_FIGHTER_ID,
+  DEFAULT_P1_TEAM_IDS,
+  DEFAULT_P2_TEAM_IDS,
   getNinjaConfig,
   listNinjas,
 } from '../content/registry';
-import { FIXED_DT_MS } from '../core/constants';
+import {getFighterSkillCard,formatDifficultyStars} from '../content/fighterSkillCards';
+import { FIXED_DT_MS, ROUND_TIME_FRAMES } from '../core/constants';
 import { LocalSession } from '../net/localSession';
 import { OnlineRoomSession } from '../net/onlineSession';
 import type { ISession } from '../net/types';
@@ -57,8 +66,10 @@ const renderer = new CanvasRenderer(canvas);
 const touchControls = new TouchControls(touchLayer);
 const inputManager = new InputManager(touchControls);
 
-let selectedP1Id:string = DEFAULT_P1_FIGHTER_ID;
-let selectedP2Id:string = DEFAULT_P2_FIGHTER_ID;
+let teams:string[][] = [[...DEFAULT_P1_TEAM_IDS],[...DEFAULT_P2_TEAM_IDS]];
+const urlParams=new URLSearchParams(location.search);
+let teamSize=urlParams.has('room') && urlParams.get('format')!=='3' ? 1 : 3;
+const lineup=(side:number)=>teams[side].slice(0,teamSize).map(getNinjaConfig);
 let activeSession: ISession;
 let pendingOnline: OnlineRoomSession | null = null;
 let accumulatorMs = 0;
@@ -74,9 +85,10 @@ function resolveDefaultWsUrl(): string {
   return `${proto}//${window.location.host}/ws`;
 }
 
-function buildInviteUrl(roomCode: string): string {
+function buildInviteUrl(roomCode: string, size:number): string {
   const url = new URL(window.location.href);
   url.searchParams.set('room', roomCode);
+  url.searchParams.set('format',String(size));
   return url.toString();
 }
 
@@ -133,16 +145,38 @@ function startLocal(mode: 'training' | 'local2p'): void {
     pendingOnline = null;
   }
   activateSession(
-    new LocalSession(mode, [
-      getNinjaConfig(selectedP1Id),
-      getNinjaConfig(selectedP2Id),
-    ])
+    new LocalSession(mode,[lineup(0),lineup(1)])
   );
 }
 
 type Mode = 'training' | 'local2p';
 let mode: Mode = 'training';
-let draft:string[] = [selectedP1Id,selectedP2Id];
+let draft=teams.map(ids=>ids.slice());
+let size=teamSize;
+const positions=[0,0];
+const skillCard=document.getElementById('roster-skill-card')!;
+function choose(side:number,id:string){
+  const ids=draft[side], index=positions[side], old=ids.indexOf(id);
+  if(old>=0)ids[old]=ids[index];
+  ids[index]=id;
+  refreshRosterModal();
+}
+function showCard(id:string,button:HTMLButtonElement){
+  const c=getFighterSkillCard(id);
+  skillCard.innerHTML='<header><strong>'+getNinjaConfig(id).name+'</strong>　'+c.roleTag+'　'+formatDifficultyStars(c.difficulty)+
+    '<button aria-label="关闭技能速查">关闭 ×</button></header>'+
+    [c.normal,c.skill1,c.skill2,c.skill3,c.tip].map((text,i)=>'<p><b>'+['普攻','一技','二技','奥义','技巧'][i]+'</b>'+text.replace(/^(?:[123]技·|[345]A：)/,'')+'</p>').join('');
+  skillCard.hidden=false;
+  skillCard.scrollTop=0;
+  for(const node of rosterModal.querySelectorAll<HTMLElement>('.select-top,article,.deck'))node.inert=true;
+  const close=skillCard.querySelector('button')!;
+  close.onclick=()=>{
+    skillCard.hidden=true;
+    for(const node of rosterModal.querySelectorAll<HTMLElement>('.select-top,article,.deck'))node.inert=false;
+    button.focus();
+  };
+  close.focus();
+}
 let started = false;
 const byId = (id:string) => document.getElementById(id)!;
 const cast = listNinjas().filter(c => c.id !== 'prototype' || location.search.includes('debug=1'));
@@ -150,7 +184,13 @@ const styles:Record<string,string> = {naiwa_frog:'太极 · 回复',goujun_bear:
 const modes = document.querySelectorAll<HTMLButtonElement>('[data-mode]');
 function refreshRosterModal(){
   const live = activeSession.mode === 'online';
-  if(!live)prepareActors(draft.map(id=>getNinjaConfig(id).appearance??''));
+  if(!skillCard.hidden)skillCard.querySelector('button')?.click();
+  for(const n of [1,3]){
+    const format=byId('btn-format-'+n+'v'+n);
+    format.setAttribute('aria-pressed',String(size===n));
+    format.onclick=()=>{size=n;positions.fill(0);refreshRosterModal()};
+  }
+  if(!live)prepareActors(draft.map((ids,i)=>getNinjaConfig(ids[positions[i]]).appearance??''));
   for(const b of modes){
     b.disabled = live;
     b.setAttribute('aria-pressed',String(b.dataset.mode===mode && !live));
@@ -160,7 +200,7 @@ function refreshRosterModal(){
   btnApplyRoster.textContent = live?'保存选择':'开始对战';
   byId('room-entry').hidden = live || location.protocol === 'file:';
   [p1RosterList,p2RosterList].forEach((list,side)=>{
-    const c=getNinjaConfig(draft[side]);
+    const c=getNinjaConfig(draft[side][positions[side]]);
     const panel=byId(side?'two':'one');
     if(panel.dataset.id!==c.id){
       panel.dataset.id=c.id;
@@ -168,13 +208,29 @@ function refreshRosterModal(){
       panel.innerHTML = '<div class="art '+c.id+'"></div><div class="profile"><small>'+ (styles[c.id]??c.title)+'</small><h2>'+c.name+'</h2><div class="skills">'+moves.map((m,i)=>'<span><b>'+['一技','二技','奥义'][i]+'</b>'+ (m?.name.split('·').pop()??'—')+'</span>').join('')+'</div></div>';
       if(!styles[c.id] && c.portraitUrl) panel.querySelector<HTMLElement>('.art')!.style.background='center / contain no-repeat url('+c.portraitUrl+')';
     }
+    let slots=panel.querySelector<HTMLElement>('.lineup');
+    if(!slots){
+      slots=document.createElement('div');slots.className='lineup';panel.append(slots);
+    }
+    slots.replaceChildren();
+    if(size===3)draft[side].forEach((id,pos)=>{
+      const b=document.createElement('button');
+      b.innerHTML='<small>'+['首发','中坚','压轴'][pos]+'</small>'+getNinjaConfig(id).name;
+      b.setAttribute('aria-pressed',String(positions[side]===pos));
+      b.onclick=()=>{positions[side]=pos;refreshRosterModal()};
+      slots.append(b);
+    });
+    const card=document.createElement('button');
+    card.className='details';card.textContent='技能速查';
+    card.onclick=()=>showCard(c.id,card);
+    slots.append(card);
     if(!list.childElementCount){
       for(const n of cast){
         const b=document.createElement('button');
         b.title=n.name;
         b.setAttribute('aria-label',(side?'对手':'我方')+'选择'+n.name);
         b.innerHTML='<i class="face '+n.id+'"></i><span>'+n.name+'</span>';
-        b.onclick=()=>{draft[side]=n.id;refreshRosterModal()};
+        b.onclick=()=>choose(side,n.id);
         list.append(b);
       }
     }
@@ -184,7 +240,7 @@ function refreshRosterModal(){
 function openRoster(){
   touchControls.resetAllInputs();
   mode=activeSession.mode==='local2p'?'local2p':'training';
-  draft=[selectedP1Id,selectedP2Id];
+  draft=teams.map(ids=>ids.slice());size=teamSize;positions.fill(0);
   btnCloseRoster.style.visibility=started?'visible':'hidden';
   rosterModal.classList.remove('hidden');
   document.querySelectorAll<HTMLElement>('.floating-toolbar,main').forEach(el=>el.inert=true);
@@ -223,16 +279,16 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
     return;
   }
 
-  const action =
-    kind === 'create'
-      ? ({ kind: 'create', ninjaId: rosterModal.classList.contains("hidden")?selectedP1Id:draft[0] } as const)
-      : ({ kind: 'join', roomCode, ninjaId: rosterModal.classList.contains("hidden")?selectedP1Id:draft[0] } as const);
+  const picking=!rosterModal.classList.contains('hidden');
+  const team=picking?draft[0].slice(0,size):teams[0].slice(0,teamSize);
+  const ninjaId=team[0];
+  const action=kind==='create'?{kind,ninjaId,team} as const:{kind,ninjaId,team,roomCode} as const;
 
   pendingOnline = new OnlineRoomSession(serverUrl, action, {
     onStatusText: (text) => setOnlineStatus(text, false),
     onRoomCreated: async (code) => {
       roomCodeInput.value = code;
-      const inviteUrl = buildInviteUrl(code);
+      const inviteUrl = buildInviteUrl(code,team.length);
       inviteLinkInput.value = inviteUrl;
       inviteBox.classList.remove('hidden');
       if (typeof navigator.share === 'function') {
@@ -250,6 +306,7 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
       const cleanUrl = new URL(window.location.href);
       if (cleanUrl.searchParams.has('room')) {
         cleanUrl.searchParams.delete('room');
+        cleanUrl.searchParams.delete('format');
         window.history.replaceState({}, '', cleanUrl.toString());
       }
       activateSession(session);
@@ -267,11 +324,8 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
   });
 }
 
-// 1. 即开即玩：打开页面立刻进入「拾柒（小时候） vs 狗爹（小时候）」实战！
-activeSession = new LocalSession('training', [
-  getNinjaConfig(selectedP1Id),
-  getNinjaConfig(selectedP2Id),
-]);
+// 初始阵容与选角页保持一致。
+activeSession = new LocalSession('training',[lineup(0),lineup(1)]);
 syncToolbarState();
 refreshRosterModal();
 if(location.protocol==='file:')btnOpenOnline.hidden=true;
@@ -325,7 +379,7 @@ async function enterLandscape(){
 }
 btnApplyRoster.onclick=()=>{
   void enterLandscape();
-  [selectedP1Id,selectedP2Id]=draft;
+  teams=draft.map(ids=>ids.slice());teamSize=size;
   closeRoster();
   if(activeSession.mode==='online') showToast('下次建房或加入时使用新角色');
   else startLocal(mode);
@@ -336,11 +390,15 @@ byId('room-entry').onclick=()=>{
 };
 window.addEventListener('keydown',e=>{
   if(rosterModal.classList.contains('hidden')||!onlineModal.classList.contains('hidden'))return;
+  if(!skillCard.hidden){
+    if(e.key==='Escape')skillCard.querySelector('button')!.click();
+    return;
+  }
   const side=e.code.startsWith('Arrow')?1:0;
   if(['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)){
     const shift=e.code==='KeyA'||e.code==='ArrowLeft'?-1:1;
-    draft[side]=cast[(cast.findIndex(c=>c.id===draft[side])+shift+cast.length)%cast.length].id;
-    refreshRosterModal();
+    const index=cast.findIndex(c=>c.id===draft[side][positions[side]]);
+    choose(side,cast[(index+shift+cast.length)%cast.length].id);
     btnApplyRoster.focus();
   }else if(e.code==='Escape'&&started) closeRoster();
   else if(e.key==='Enter'&&!(e.target instanceof HTMLButtonElement))btnApplyRoster.click();
@@ -425,6 +483,19 @@ document.getElementById('btn-result-solo')?.addEventListener('click', () => {
 });
 
 // ================= 60Hz 固定步长主循环 =================
+function advanceMatch(session:ISession){
+  const world=session.getWorld();
+  if(world.roundTransitionFrames && world.events.some(e=>e.type==='ROUND_END')){
+    const ids=world.teams.flatMap(t=>[t.rosterIds[t.activeIndex],t.rosterIds[t.defeatedCount]]);
+    prepareActors(ids.map(id=>getNinjaConfig(id).appearance??''));
+    touchControls.resetAllInputs();
+  }
+  if(world.frame===1 || (world.roundTimerFrames===ROUND_TIME_FRAMES && world.roundNumber>1)){
+    prepareActors(session.configs.map(c=>c.appearance??''));
+  }
+  soundEngine.consumeFrame(world,session.configs);
+  renderer.advance(world);
+}
 function loop(now: number): void {
   const deltaMs = Math.min(100, now - lastTimestamp);
   lastTimestamp = now;
@@ -447,10 +518,10 @@ function loop(now: number): void {
     const step = online && !online.canSample()
       ? online.consumeFrame()
       : activeSession.tick(inputManager.sampleP1Bits(),inputManager.sampleP2Bits());
-    if (step.stepped) renderer.advance(activeSession.getWorld());
+    if (step.stepped) advanceMatch(activeSession);
     // Drain at most one extra confirmed frame. Preserve both frames' hit effects.
     if (online?.canCatchUp() && online.consumeFrame().stepped) {
-      renderer.advance(online.getWorld());
+      advanceMatch(online);
     }
     accumulatorMs -= FIXED_DT_MS;
   }

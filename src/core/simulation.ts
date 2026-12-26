@@ -9,9 +9,10 @@ import {
   GROUND_WEAPON_PICKUP_X_FP,
   GROUND_WEAPON_PICKUP_Z_FP,
   ROUND_TIME_FRAMES,
+  ROUND_WIN_HEAL_PCT,
   toFp,
 } from './constants';
-import { isFighterInvulnerable, resolveCombatCollisions } from './combat';
+import { handleRoundElimination, isFighterInvulnerable, resolveCombatCollisions } from './combat';
 import { InputBit } from './types';
 import { getHorizontalAxis } from './input';
 import { stepFighterFSM } from './fighterFsm';
@@ -49,6 +50,7 @@ function createFighter(
     currentMove: null,
     moveHitIds: [],
     moveGrantedChakra: false,
+    moveGrantedGuardChakra: false,
     bufferedMove: null,
     bufferedFacing: 0,
     stopFacing: 0,
@@ -75,27 +77,96 @@ function createFighter(
 }
 
 export function createInitialWorld(
-  p1Config: NinjaConfig,
-  p2Config: NinjaConfig
+  p1Input: NinjaConfig | NinjaConfig[],
+  p2Input: NinjaConfig | NinjaConfig[]
 ): WorldState {
+  const p1Team = Array.isArray(p1Input) ? p1Input : [p1Input];
+  const p2Team = Array.isArray(p2Input) ? p2Input : [p2Input];
+  if(!p1Team.length || !p2Team.length)throw new Error('出战队列不能为空');
+  const p1First = p1Team[0];
+  const p2First = p2Team[0];
+
   return {
     frame: 0,
+    roundNumber: 1,
     roundTimerFrames: ROUND_TIME_FRAMES,
+    roundTransitionFrames: 0,
+    pendingRoundWinner: null,
     hitstopFrames: 0,
     nextEntityId: 1,
     rngState: 0x5f5bdded,
     winnerSlot: null,
+    teams: [
+      {
+        rosterIds: p1Team.map((c) => c.id),
+        activeIndex: 0,
+        defeatedCount: 0,
+      },
+      {
+        rosterIds: p2Team.map((c) => c.id),
+        activeIndex: 0,
+        defeatedCount: 0,
+      },
+    ],
     fighters: [
-      createFighter(0, p1Config, 470, 125, 1),
-      createFighter(1, p2Config, 930, 125, -1),
+      createFighter(0, p1First, 470, 125, 1),
+      createFighter(1, p2First, 930, 125, -1),
     ],
     projectiles: [],
     decoys: [],
     groundItems: [],
-    minions: [],
     hazardZones: [],
+    minions: [],
     events: [],
   };
+}
+
+/**
+ * 3v3 决斗场车轮战小局切换：
+ * - 胜方存活角色继续留场：保留剩余血量 + 回复 15% 最大血量 + 保留奥义豆，重置技能/替身 CD 与站位
+ * - 败方换上下一位满血角色上阵
+ */
+function advanceNextTeamRound(
+  world: WorldState,
+  configs: [NinjaConfig, NinjaConfig],
+  resolveConfig?: (id: string) => NinjaConfig
+): void {
+  const winner = world.pendingRoundWinner;
+  world.pendingRoundWinner = null;
+  world.roundNumber += 1;
+  world.roundTimerFrames = ROUND_TIME_FRAMES;
+  world.hitstopFrames = 0;
+
+  // 清空上一小局残留物（飞行道具、木桩、掉落刀、地面裂痕、驻场小狗）
+  world.projectiles = [];
+  world.decoys = [];
+  world.groundItems = [];
+  world.hazardZones = [];
+  world.minions = [];
+
+  for (const slot of [0, 1] as const) {
+    const team = world.teams[slot];
+    const startX = slot === 0 ? 470 : 930;
+    const facing: 1 | -1 = slot === 0 ? 1 : -1;
+    const survived = winner === slot;
+
+    if (survived) {
+      const current = world.fighters[slot];
+      const currentCfg = resolveConfig ? resolveConfig(current.ninjaId) : configs[slot];
+      const healAmount = Math.trunc((current.maxHp * ROUND_WIN_HEAL_PCT) / 100);
+      const nextHp = Math.min(current.maxHp, Math.max(1, current.hp) + healAmount);
+      const savedChakra = current.chakra;
+      const fresh = createFighter(slot, currentCfg, startX, 125, facing);
+      fresh.hp = nextHp;
+      fresh.chakra = savedChakra;
+      world.fighters[slot] = fresh;
+    } else {
+      team.activeIndex = Math.min(team.defeatedCount, team.rosterIds.length - 1);
+      const nextId = team.rosterIds[team.activeIndex];
+      const nextCfg = resolveConfig ? resolveConfig(nextId) : configs[slot];
+      world.fighters[slot] = createFighter(slot, nextCfg, startX, 125, facing);
+    }
+  }
 }
 
 /**
@@ -105,7 +176,8 @@ export function createInitialWorld(
 export function stepWorld(
   world: WorldState,
   inputs: FrameInputs,
-  configs: [NinjaConfig, NinjaConfig]
+  configs: [NinjaConfig, NinjaConfig],
+  resolveConfig?: (id: string) => NinjaConfig
 ): void {
   world.events = [];
   world.frame += 1;
@@ -114,6 +186,17 @@ export function stepWorld(
     // 决出胜负后仍允许慢速落地物理结算，但不响应新输入
     stepFighterPhysics(world.fighters[0]);
     stepFighterPhysics(world.fighters[1]);
+    return;
+  }
+
+  // 3v3 决斗场换人过渡期：冻结新输入，待倒计时结束自动切换下位角色开打！
+  if (world.roundTransitionFrames > 0) {
+    stepFighterPhysics(world.fighters[0]);
+    stepFighterPhysics(world.fighters[1]);
+    world.roundTransitionFrames -= 1;
+    if (world.roundTransitionFrames === 0) {
+      advanceNextTeamRound(world, configs, resolveConfig);
+    }
     return;
   }
 
@@ -140,14 +223,16 @@ export function stepWorld(
       const [f0, f1] = world.fighters;
       const ratio0 = Math.trunc((f0.hp * 10000) / f0.maxHp);
       const ratio1 = Math.trunc((f1.hp * 10000) / f1.maxHp);
-      world.winnerSlot = ratio0 > ratio1 ? 0 : ratio1 > ratio0 ? 1 : -1;
-      world.events.push({ type: 'KO', winnerSlot: world.winnerSlot });
+      handleRoundElimination(world, ratio0 > ratio1 ? 0 : ratio1 > ratio0 ? 1 : -1);
       return;
     }
   }
 
   const [f0, f1] = world.fighters;
 
+  if(resolveConfig && (configs[0].id!==f0.ninjaId || configs[1].id!==f1.ninjaId)){
+    configs = [resolveConfig(f0.ninjaId),resolveConfig(f1.ninjaId)];
+  }
   // 1. 状态机推进
   for (const f of [f0, f1]) {
     const bits = f.slot === 0 ? inputs.p1 : inputs.p2;
@@ -348,7 +433,7 @@ export function stepWorld(
     hz.remainingFrames -= 1;
     if (hz.tickCooldownFrames > 0) hz.tickCooldownFrames -= 1;
 
-    if (hz.remainingFrames > 0 && world.winnerSlot === null) {
+    if (hz.remainingFrames > 0 && world.winnerSlot === null && !world.roundTransitionFrames) {
       const enemySlot = hz.ownerSlot === 0 ? 1 : 0;
       const enemy = world.fighters[enemySlot];
       const enemyCfg = configs[enemySlot];
@@ -380,8 +465,7 @@ export function stepWorld(
           enemy.state = 'KO';
           enemy.stateFrame = 0;
           enemy.currentMove = null;
-          world.winnerSlot = hz.ownerSlot;
-          world.events.push({ type: 'KO', winnerSlot: hz.ownerSlot });
+          handleRoundElimination(world,hz.ownerSlot);
         }
       }
 
@@ -397,11 +481,18 @@ export function stepWorld(
 export function cloneWorldState(world: WorldState): WorldState {
   return {
     frame: world.frame,
+    roundNumber: world.roundNumber,
     roundTimerFrames: world.roundTimerFrames,
+    roundTransitionFrames: world.roundTransitionFrames,
+    pendingRoundWinner: world.pendingRoundWinner,
     hitstopFrames: world.hitstopFrames,
     nextEntityId: world.nextEntityId,
     rngState: world.rngState,
     winnerSlot: world.winnerSlot,
+    teams: [
+      { ...world.teams[0], rosterIds: [...world.teams[0].rosterIds] },
+      { ...world.teams[1], rosterIds: [...world.teams[1].rosterIds] },
+    ],
     fighters: [
       { ...world.fighters[0], moveHitIds: [...world.fighters[0].moveHitIds] },
       { ...world.fighters[1], moveHitIds: [...world.fighters[1].moveHitIds] },
@@ -432,10 +523,22 @@ export function computeWorldHash(world: WorldState): number {
   };
 
   mix(world.frame);
+  mix(world.roundNumber);
   mix(world.roundTimerFrames);
+  mix(world.roundTransitionFrames);
+  mix(world.pendingRoundWinner ?? 99);
   mix(world.hitstopFrames);
   mix(world.rngState);
   mix(world.winnerSlot ?? 99);
+  for (const t of world.teams) {
+    mix(t.activeIndex);
+    mix(t.defeatedCount);
+    mix(t.rosterIds.length);
+    for(const id of t.rosterIds){
+      mix(id.length);
+      for(const char of id)mix(char.charCodeAt(0));
+    }
+  }
 
   for (const f of world.fighters) {
     mix(f.x);
@@ -448,6 +551,7 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.hp);
     mix(f.chakra);
     mix(f.stateFrame);
+    mix(f.moveGrantedGuardChakra ? 1 : 0);
     mix(f.prevInputBits);
     mix(f.stopPresses);
     mix(f.stopFacing);
