@@ -1,3 +1,4 @@
+import {advanceFeedback, paintImpact, zoomImpact, paintSkill} from './feedback';
 import {drawActor} from './actors';
 import { paintGarden } from './garden';
 import {
@@ -45,6 +46,13 @@ export class CanvasRenderer {
     this.ctx = ctx;
   }
 
+  public advance(world: WorldState): void {
+    this.camera.update(world, 960, world.events);
+    this.vfx.update();
+    this.vfx.ingestEvents(world.events);
+    advanceFeedback(world);
+  }
+
   public render(
     world: WorldState,
     configs: [NinjaConfig, NinjaConfig],
@@ -57,11 +65,10 @@ export class CanvasRenderer {
     if(this.canvas.width!==w*scale){this.canvas.width=w*scale;this.canvas.height=h*scale}
     ctx.setTransform(scale,0,0,scale,0,0);
 
-    this.camera.update(world, w, world.events);
-    this.vfx.ingestEvents(world.events);
-    this.vfx.update();
+
 
     ctx.save();
+    zoomImpact(ctx,this.camera.x);
     ctx.translate(this.camera.shakeX, this.camera.shakeY);
 
     // 1. 决斗场背景与 2.5D 透视地面
@@ -102,6 +109,7 @@ export class CanvasRenderer {
     }
 
     // 3. 粒子与飘字特效
+    paintImpact(ctx,this.camera.x);
     this.vfx.render(ctx, this.camera.x, GROUND_BASE_Y);
 
     // 4. 奥义横幅演出（带立绘特写）
@@ -253,7 +261,8 @@ export class CanvasRenderer {
         if (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3)) {
           ctx.save();
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
-          this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
+          if (!paintSkill(ctx, move, f.stateFrame))
+            this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
           ctx.restore();
         }
       }
@@ -361,29 +370,7 @@ export class CanvasRenderer {
       ctx.restore();
       return;
     }
-    if (style === 'DAGGER_THRUST' || style === 'DAGGER_EMPOWERED') {
-      const reach=style==='DAGGER_THRUST'?103:135;
-      const glow=ctx.createLinearGradient(14,0,reach,0);
-      glow.addColorStop(0,'#76baff00');
-      glow.addColorStop(.55,'#c6faff');
-      glow.addColorStop(1,'#fffde6');
-      ctx.shadowColor='#49caff';ctx.shadowBlur=12;
-      ctx.fillStyle=glow;
-      ctx.beginPath();ctx.moveTo(14,-91);ctx.lineTo(reach,-87);ctx.lineTo(14,-82);ctx.fill();
-    } else if (style==='DAGGER_UPSLASH'||style==='DAGGER_DOWNSLASH') {
-      const up=style==='DAGGER_UPSLASH';
-      ctx.translate(0,-83);
-      ctx.scale(1,up?1:-1);
-      const glow=ctx.createLinearGradient(0,75,0,-75);
-      glow.addColorStop(0,'#fff2b000');
-      glow.addColorStop(.65,up?'#ffcf5f':'#63dbff');
-      glow.addColorStop(1,'#ffffff');
-      ctx.shadowColor=up?'#ff9328':'#309cff';ctx.shadowBlur=14;
-      ctx.fillStyle=glow;
-      ctx.beginPath();ctx.moveTo(8,72);
-      ctx.bezierCurveTo(100,44,110,-38,52,-85);
-      ctx.bezierCurveTo(89,-39,81,33,8,72);ctx.fill();
-    } else if (style === 'ULTIMATE') {
+    if (style === 'ULTIMATE') {
       // 3技能·刀分裂：蓄力悬浮 5 把灵光短刀阵列
       if (frame < 24) {
         for (let i = 0; i < 5; i++) {
@@ -402,15 +389,6 @@ export class CanvasRenderer {
           ctx.fill();
           ctx.restore();
         }
-      }
-    } else if (style==='CLAW_FLURRY'||style==='TAIL_SWEEP'||style==='PUPPY_POUNCE') {
-      ctx.shadowColor='#a8daff';ctx.shadowBlur=9;
-      ctx.fillStyle='#fffcebd9';
-      for(let i=0;i<(style==='CLAW_FLURRY'?3:1);i++){
-        const y=-74+12*i;
-        ctx.beginPath();ctx.moveTo(45,y-12);
-        ctx.quadraticCurveTo(98,y+10,43,y+48);
-        ctx.quadraticCurveTo(87,y+11,45,y-12);ctx.fill();
       }
     } else if (style === 'TAIL_GRAB') {
       // 2技能：向前甩出长长的毛茸茸大尾巴抓取
@@ -634,7 +612,13 @@ export class CanvasRenderer {
       for (let i = 0; i < 4; i++) {
         const ox = Math.cos(worldFrame * 0.2 + i * 1.6) * (r * 0.55);
         const oy = Math.sin(worldFrame * 0.25 + i * 1.4) * (r * 0.4);
-        ctx.fillRect(sx + ox - 3, sy + oy - 3, 6, 6);
+        ctx.save();
+          ctx.translate(sx+ox,sy+oy);
+          ctx.rotate(i+worldFrame*.09);
+          ctx.beginPath();
+          ctx.moveTo(-3,0);ctx.lineTo(0,-9);ctx.lineTo(3,0);ctx.lineTo(0,9);
+          ctx.fill();
+          ctx.restore();
       }
     } else if (p.kind === 'PUPPY_WAIGUA' || p.kind === 'PUPPY_WANZI') {
       // 召唤出来的兄弟：歪瓜 & 丸子（两只萌萌冲锋小哈士奇）

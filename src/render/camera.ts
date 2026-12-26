@@ -39,6 +39,7 @@ export class Camera25D {
       this.shakeX = (Math.random() * 2 - 1) * this.shakeIntensity * Math.min(1, decay + 0.25);
       this.shakeY = (Math.random() * 2 - 1) * this.shakeIntensity * Math.min(1, decay + 0.25);
     } else {
+      this.shakeIntensity = 0;
       this.shakeX = 0;
       this.shakeY = 0;
     }

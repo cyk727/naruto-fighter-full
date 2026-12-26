@@ -246,6 +246,7 @@ export interface FighterEntity {
   comboDamage: number;
   airHitsTaken: number;
   prevInputBits: number;
+  stopPresses: number;
 }
 
 export interface ProjectileEntity {

@@ -1,3 +1,10 @@
+import { toggleSound } from '../render/feedback';
+const soundButton = document.getElementById('sound-toggle')!;
+soundButton.addEventListener('click', () => {
+  const muted = toggleSound();
+  soundButton.textContent = muted ? '音效关' : '音效开';
+  soundButton.setAttribute('aria-pressed', String(!muted));
+});
 import './style.css';
 import './arena.css';
 import {
@@ -415,7 +422,8 @@ function loop(now: number): void {
   while (accumulatorMs >= FIXED_DT_MS) {
     const p1Bits = inputManager.sampleP1Bits();
     const p2Bits = inputManager.sampleP2Bits();
-    activeSession.tick(p1Bits, p2Bits);
+    const step = activeSession.tick(p1Bits, p2Bits);
+    if (step.stepped) renderer.advance(activeSession.getWorld());
     accumulatorMs -= FIXED_DT_MS;
   }
 

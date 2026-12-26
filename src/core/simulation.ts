@@ -64,6 +64,7 @@ function createFighter(
     comboDamage: 0,
     airHitsTaken: 0,
     prevInputBits: 0,
+    stopPresses: 0,
   };
 }
 
@@ -110,6 +111,12 @@ export function stepWorld(
 
   // 命中顿帧（Hitstop）：冻结逻辑步进以强化打击感
   if (world.hitstopFrames > 0) {
+    // Preserve button edges during hitstop without buffering movement or auto-repeating held buttons.
+    for (const f of world.fighters) {
+      const bits = f.slot === 0 ? inputs.p1 : inputs.p2;
+      f.stopPresses |= bits & ~f.prevInputBits & ~15;
+      f.prevInputBits = bits;
+    }
     world.hitstopFrames -= 1;
     return;
   }
@@ -130,8 +137,13 @@ export function stepWorld(
   const [f0, f1] = world.fighters;
 
   // 1. 状态机推进
-  stepFighterFSM(world, f0, f1, configs[0], inputs.p1);
-  stepFighterFSM(world, f1, f0, configs[1], inputs.p2);
+  for (const f of [f0, f1]) {
+    const bits = f.slot === 0 ? inputs.p1 : inputs.p2;
+    f.prevInputBits &= ~f.stopPresses;
+    stepFighterFSM(world, f, f.slot === 0 ? f1 : f0, configs[f.slot], bits | f.stopPresses);
+    f.stopPresses = 0;
+    f.prevInputBits = bits;
+  }
 
   // 2. 2.5D 定点物理推进
   stepFighterPhysics(f0);
@@ -278,6 +290,8 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.hp);
     mix(f.chakra);
     mix(f.stateFrame);
+    mix(f.prevInputBits);
+    mix(f.stopPresses);
     mix(f.comboCount);
     mix(f.comboDamage);
     mix(f.invulnFrames);

@@ -150,6 +150,26 @@ export function drawSnowballProjectile(
   ctx.fill();
   ctx.stroke();
 
+  // Rotating ice facets and spray along the ground.
+  ctx.save();
+  ctx.scale(p.facing,1);
+  for(let j=0;j<20;j++){
+    const t=((worldFrame*2+j*7)%37)/37;
+    ctx.fillStyle='rgba(221,250,255,'+(1-t)+')';
+    ctx.beginPath();
+    ctx.arc(-r*(.45+1.4*t),r*(.86-.48*Math.sin(Math.PI*t)*(1+j%3)),1+j%4,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.rotate(p.facing*worldFrame*.14);
+  for(let n=0;n<12;n++){
+    ctx.rotate(Math.PI/6);
+    ctx.fillStyle=n%2?'#ffffffa0':'#4ca4ee60';
+    ctx.beginPath();
+    ctx.moveTo(r*.28,0);ctx.lineTo(r*.87,-r*.16);ctx.lineTo(r*.96,r*.06);
+    ctx.lineTo(r*.65,r*.2);ctx.fill();
+  }
+
   // 随滚动旋转的螺旋雪纹
   ctx.rotate(p.facing * worldFrame * 0.22);
   ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';

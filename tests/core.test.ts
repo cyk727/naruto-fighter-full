@@ -437,3 +437,24 @@ describe('丸子（小时候）专属战斗机制', () => {
     expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2000);
   });
 });
+
+describe('hitstop button buffering', () => {
+  const pair: [NinjaConfig,NinjaConfig] = [SHIQI_YOUNG_CONFIG, GOUDIE_PUPPY_CONFIG];
+  for (const tap of [true,false]) it(tap?'queues a short attack press during freeze':'does not repeat held attack',()=>{
+    const w=createInitialWorld(...pair);
+    w.fighters[1].x=w.fighters[0].x+toFp(48);
+    const tick=(p1:number)=>stepWorld(w,{p1,p2:0},pair);
+    tick(InputBit.ATTACK);
+    for(let i=0;i<10&&!w.hitstopFrames;i++)tick(tap?0:InputBit.ATTACK);
+    expect(w.hitstopFrames).toBeGreaterThan(1);
+    const freeze=w.fighters[0].stateFrame;
+    tick(InputBit.ATTACK);
+    expect(w.fighters[0].stateFrame).toBe(freeze);
+    let chained=false;
+    for(let i=0;i<16;i++){
+      tick(tap?0:InputBit.ATTACK);
+      chained ||= w.fighters[0].currentMove==='A2';
+    }
+    expect(chained).toBe(tap);
+  });
+});

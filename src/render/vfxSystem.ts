@@ -58,7 +58,7 @@ export class VfxSystem {
           this.texts.push({
             x,
             z,
-            y: y + 26,
+            y: y + 72 + (ev.comboCount % 2) * 16,
             text: ev.blockedByArmor ? `霸体 -${ev.damage}` : `-${ev.damage}`,
             color: ev.blockedByArmor ? '#fde047' : ev.isUltimate ? '#38bdf8' : '#ffffff',
             life: 32,
