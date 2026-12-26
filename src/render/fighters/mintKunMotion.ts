@@ -53,7 +53,10 @@ export function sampleMotion(mint:boolean, move:MoveDef['id'], t:number) {
   return {pose,x,lift,tilt,height};
 }
 
-const smoothState = new WeakMap<FighterEntity,{frame:number,x:number,lift:number,tilt:number,height:number,face:number}>();
+const smoothState = new WeakMap<FighterEntity,{
+  frame:number,x:number,lift:number,tilt:number,height:number,face:number,pose:number,
+  ghost?:{pose:number,x:number,lift:number,tilt:number,height:number,ttl:number}
+}>();
 
 export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, frames:readonly Rect[],
   f:FighterEntity, m:MoveDef|undefined, time:number, mint:boolean) {
@@ -70,56 +73,71 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     const period=mint?12:16;
     const phase=t%period/period;
     pose=mint ? Math.floor(phase*4) : [0,25,1,2,2,1,25,3][Math.floor(phase*8)];
-    lift=2.6*(1-Math.cos(phase*4*Math.PI));
-    tilt=3.5*Math.sin(phase*2*Math.PI);
+    lift=2.8*(1-Math.cos(phase*4*Math.PI));
+    tilt=3.8*Math.sin(phase*2*Math.PI);
+    height=1+.034*Math.sin(phase*4*Math.PI);
   } else if (f.state==='KO'||f.state==='KNOCKDOWN') pose=14;
-  else if (f.state==='WAKEUP') pose=t<5?14:t<8?(mint?23:31):t<11?5:4;
+  else if (f.state==='WAKEUP') { pose=t<5?14:t<8?(mint?23:31):t<11?5:4; height=t<5?.92:1.04; }
   else if (f.state==='HITSTUN'||f.state==='AIRBORNE') {
     pose=13; x=-7*Math.exp(-t/5); tilt=-13*Math.exp(-t/6); height=1+.06*Math.exp(-t/4);
   } else height=1+.018*Math.sin(time*.095);
 
-  // 普攻连招与技能取消瞬切 4 通道平滑过渡（x / lift / tilt / height）
+  // 全状态 4 通道平滑过渡（IDLE ↔ MOVE ↔ ATTACK ↔ WAKEUP）+ 2 帧微溶图过渡残影
   const prev=smoothState.get(f);
-  if (prev && prev.face===f.facing && time>=prev.frame && time-prev.frame<5 && f.state==='ATTACK') {
-    const w=1-Math.pow(.42,time-prev.frame);
+  let ghost:NonNullable<ReturnType<typeof smoothState.get>>['ghost'];
+  if (prev && prev.face===f.facing && time>=prev.frame && time-prev.frame<5 && f.state!=='KO' && f.state!=='KNOCKDOWN') {
+    const dt=Math.max(0,time-prev.frame);
+    const w=dt===0?1:1-Math.pow(.42,dt);
     x=prev.x+(x-prev.x)*w;
     lift=prev.lift+(lift-prev.lift)*w;
     tilt=prev.tilt+(tilt-prev.tilt)*w;
     height=prev.height+(height-prev.height)*w;
+    ghost=prev.ghost;
+    if (dt>0 && ghost) ghost=ghost.ttl>dt?{...ghost,ttl:ghost.ttl-dt}:undefined;
+    if (dt>0 && dt<=2 && prev.pose!==pose && (f.state==='ATTACK'||f.state==='MOVE')) {
+      ghost={pose:prev.pose,x:prev.x,lift:prev.lift,tilt:prev.tilt,height:prev.height,ttl:2};
+    }
   }
-  smoothState.set(f,{frame:time,x,lift,tilt,height,face:f.facing});
+  smoothState.set(f,{frame:time,x,lift,tilt,height,face:f.facing,pose,ghost});
 
-  const flip=pose<0;
-  let id=Math.abs(pose);
-  if (id>=16 && !plus.image.width) id=mint?9:5;
-  const {image,ratio}=id>=16?plus:base;
-  const [sx,sy,w,h]=id>=16?extra[id-16]:frames[id];
-  const scale=id>=16 ? .4 : .5;
-  const dw=(w+6)*scale, dh=(h+6)*scale;
+  const drawPose=(pVal:number,px:number,plift:number,ptilt:number,pheight:number)=>{
+    const pflip=pVal<0;
+    let pid=Math.abs(pVal);
+    if (pid>=16 && !plus.image.width) pid=mint?9:5;
+    const {image,ratio}=pid>=16?plus:base;
+    const [sx,sy,w,h]=pid>=16?extra[pid-16]:frames[pid];
+    const scale=pid>=16 ? .4 : .5;
+    const dw=(w+6)*scale, dh=(h+6)*scale;
+    c.save();
+    c.imageSmoothingEnabled=true;
+    c.imageSmoothingQuality=ratio===1 ? "high" : "low";
+    c.translate(px,-plift);
+    c.scale((pflip?-1:1)/Math.sqrt(pheight),pheight);
+    c.translate(0,-dh*.5);
+    c.rotate(ptilt*Math.PI/180);
+    c.drawImage(image,(sx-3)*ratio,(sy-3)*ratio,(w+6)*ratio,(h+6)*ratio,-dw/2,-dh/2+3*scale,dw,dh);
+    c.restore();
+  };
+
   c.save();
   if (f.slot===1) {
     c.strokeStyle=mint?'#f472b699':'#38bdf899';c.lineWidth=2;
     c.beginPath();c.ellipse(0,-2,26,8,0,0,Math.PI*2);c.stroke();
   }
-  c.imageSmoothingEnabled=true;
-  c.imageSmoothingQuality=ratio===1 ? "high" : "low";
-  const drawAt=(dx:number)=>{
+  if (ghost) {
     c.save();
-    c.translate(x+dx,-lift);
-    c.scale((flip?-1:1)*(2-height),height);
-    c.translate(0,-dh*.5);
-    c.rotate(tilt*Math.PI/180);
-    c.drawImage(image,(sx-3)*ratio,(sy-3)*ratio,(w+6)*ratio,(h+6)*ratio,-dw/2,-dh/2+3*scale,dw,dh);
+    c.globalAlpha*=ghost.ttl===2?.24:.11;
+    drawPose(ghost.pose,ghost.x,ghost.lift,ghost.tilt,ghost.height);
     c.restore();
-  };
+  }
   if (afterimage) {
     c.save();
     c.globalAlpha*=.16;
-    drawAt(-32);
+    drawPose(pose,x-32,lift,tilt,height);
     c.globalAlpha*=1.85;
-    drawAt(-15);
+    drawPose(pose,x-15,lift,tilt,height);
     c.restore();
   }
-  drawAt(0);
+  drawPose(pose,x,lift,tilt,height);
   c.restore();
 }

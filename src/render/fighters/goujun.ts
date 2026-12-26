@@ -17,30 +17,39 @@ const extraRects=[
   [36,965,213,277],[322,968,243,270],[618,976,311,263],[975,966,225,277]
 ]
 const unit=(n:number)=>Math.min(1,Math.max(0,n))
-type Smooth={key:string;frame:number;x:number;y:number;tilt:number;height:number;bx:number;by:number;bt:number;bh:number;blend:number}
+type Smooth={
+  key:string;frame:number;x:number;y:number;tilt:number;height:number;
+  bx:number;by:number;bt:number;bh:number;blend:number;
+  poseTag:number;ghost?:{tag:number;x:number;y:number;tilt:number;height:number;ttl:number}
+}
 const smoothers=new WeakMap<FighterEntity,Smooth>()
 const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
-function smoothPose(f:FighterEntity,x:number,y:number,tilt:number,height:number,bypass:boolean){
+function smoothPose(f:FighterEntity,poseTag:number,x:number,y:number,tilt:number,height:number,bypass:boolean){
   const key=f.state==='ATTACK'?`A:${f.currentMove??''}`:f.state
   if(bypass){
-    smoothers.set(f,{key,frame:f.stateFrame,x,y,tilt,height,bx:0,by:0,bt:0,bh:0,blend:0})
-    return {x,y,tilt,height}
+    smoothers.set(f,{key,frame:f.stateFrame,x,y,tilt,height,bx:0,by:0,bt:0,bh:0,blend:0,poseTag})
+    return {x,y,tilt,height,ghost:undefined}
   }
   const prev=smoothers.get(f)
   let bx=0,by=0,bt=0,bh=0,blend=0
+  let ghost=prev?.ghost
+  const advanced=!prev||f.stateFrame!==prev.frame||prev.key!==key
   if(prev&&prev.key!==key){
     bx=clamp(prev.x-x,-24,24);by=clamp(prev.y-y,-16,16)
     bt=clamp(prev.tilt-tilt,-.24,.24);bh=clamp(prev.height-height,-.18,.18)
     blend=4
   }else if(prev&&prev.blend>0){
-    const step=f.stateFrame!==prev.frame?1:0
-    blend=Math.max(0,prev.blend-step)
+    blend=Math.max(0,prev.blend-(advanced?1:0))
     bx=prev.bx;by=prev.by;bt=prev.bt;bh=prev.bh
+  }
+  if(advanced&&ghost)ghost=ghost.ttl>1?{...ghost,ttl:ghost.ttl-1}:undefined
+  if(prev&&advanced&&prev.poseTag!==poseTag&&(f.state==='ATTACK'||f.state==='MOVE')){
+    ghost={tag:prev.poseTag,x:prev.x,y:prev.y,tilt:prev.tilt,height:prev.height,ttl:2}
   }
   const w=blend>0?(blend/4)*(blend/4):0
   const ox=x+bx*w,oy=y+by*w,ot=tilt+bt*w,oh=height+bh*w
-  smoothers.set(f,{key,frame:f.stateFrame,x:ox,y:oy,tilt:ot,height:oh,bx,by,bt,bh,blend})
-  return {x:ox,y:oy,tilt:ot,height:oh}
+  smoothers.set(f,{key,frame:f.stateFrame,x:ox,y:oy,tilt:ot,height:oh,bx,by,bt,bh,blend,poseTag,ghost})
+  return {x:ox,y:oy,tilt:ot,height:oh,ghost}
 }
 function ring(c:Brush,x:number,y:number,w:number,h:number,color:string,width=2){
   c.strokeStyle=color
@@ -176,24 +185,28 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     y=-1.8*(1-Math.cos(t*.095))
     height=1+.018*Math.sin(t*.095)
   }
-  const sp=smoothPose(f,x,y,tilt,height,burrow)
-  x=sp.x;y=sp.y;tilt=sp.tilt;height=sp.height
   const useExtra=pose>=0 && extra.image.width>0
-  const [sx,sy,w,h]=useExtra?extraRects[pose]:rects[id]
-  if(useExtra){sheet=extra.image;ratio=extra.ratio}
+  const curTag=useExtra?100+pose:id
+  const sp=smoothPose(f,curTag,x,y,tilt,height,burrow)
+  x=sp.x;y=sp.y;tilt=sp.tilt;height=sp.height
   const scale=.36
-  const drawSprite=(ox:number,oy:number,alpha:number)=>{
+  const drawSprite=(tag:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
+    const isEx=tag>=100 && extra.image.width>0
+    const [sx,sy,w,h]=isEx?extraRects[tag-100]:rects[tag%100]
+    const img=isEx?extra.image:sheet
+    const rt=isEx?extra.ratio:ratio
     c.save()
     c.globalAlpha*=alpha
     c.translate(ox,oy)
-    c.rotate(tilt)
-    c.scale(1/Math.sqrt(height),height)
-    c.drawImage(sheet,(sx-3)*ratio,(sy-3)*ratio,(w+6)*ratio,(h+6)*ratio,
+    c.rotate(ot)
+    c.scale(1/Math.sqrt(oh),oh)
+    c.drawImage(img,(sx-3)*rt,(sy-3)*rt,(w+6)*rt,(h+6)*rt,
       -(w+6)*scale/2,-(h+3)*scale,(w+6)*scale,(h+6)*scale)
     c.restore()
   }
-  if(trail)drawSprite(x-12,y+(style==='BURROW_ERUPT'?14:0),.26)
-  drawSprite(x,y,1)
+  if(sp.ghost&&!burrow)drawSprite(sp.ghost.tag,sp.ghost.x,sp.ghost.y,sp.ghost.tilt,sp.ghost.height,sp.ghost.ttl===2?.24:.11)
+  if(trail)drawSprite(curTag,x-12,y+(style==='BURROW_ERUPT'?14:0),tilt,height,.26)
+  drawSprite(curTag,x,y,tilt,height,1)
   if(style==='CAP_SUCTION'){
     c.save()
     c.translate(x+(pose===14?-3:-16),-1)

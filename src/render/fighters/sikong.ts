@@ -239,10 +239,22 @@ function drawPalmPlasma(
   ctx.restore();
 }
 
-const origins = new WeakMap<FighterEntity, { frame: number; x: number; y: number; tilt: number; height: number; face: number }>();
+const origins = new WeakMap<
+  FighterEntity,
+  {
+    frame: number;
+    x: number;
+    y: number;
+    tilt: number;
+    height: number;
+    face: number;
+    pose: number;
+    ghost?: { pose: number; x: number; y: number; tilt: number; height: number; ttl: number };
+  }
+>();
 
 /**
- * Codex `src/render/actors.ts` 丝滑渲染入口（关键帧缓动 + 挤压拉伸 + 残影 + 雷霆觉醒电弧）
+ * Codex `src/render/actors.ts` 丝滑渲染入口（全状态平滑过渡 + 2帧微溶图残影 + 挤压拉伸 + 雷霆觉醒电弧）
  */
 export function drawSikong(
   c: CanvasRenderingContext2D,
@@ -271,37 +283,43 @@ export function drawSikong(
     const period = 14;
     const phase = (t % period) / period;
     pose = Math.floor(phase * 4);
-    lift = 2.8 * (1 - Math.cos(phase * 4 * Math.PI));
-    tilt = 3.5 * Math.sin(phase * 2 * Math.PI);
+    lift = 3.0 * (1 - Math.cos(phase * 4 * Math.PI));
+    tilt = 4.2 * Math.sin(phase * 2 * Math.PI);
+    height = 1 + 0.032 * Math.sin(phase * 4 * Math.PI);
   } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
     pose = 14;
   } else if (f.state === 'WAKEUP') {
     pose = t < 5 ? 14 : t < 10 ? 15 : 4;
+    height = t < 5 ? 0.92 : 1.04;
   } else if (f.state === 'HITSTUN' || f.state === 'AIRBORNE') {
     pose = 13;
     x = -6 * Math.exp(-t / 5);
     tilt = -12 * Math.exp(-t / 6);
+    height = 1 + 0.05 * Math.exp(-t / 4);
   } else {
     height = 1 + 0.016 * Math.sin(time * 0.095);
   }
 
-  // 取消派生的 4 通道瞬切平滑过渡（x / lift / tilt / height，普攻接技能丝滑无缝！）
+  // 全状态 4 通道平滑过渡（IDLE ↔ MOVE ↔ ATTACK ↔ WAKEUP）+ 2 帧姿态微溶图残影
   const prev = origins.get(f);
-  if (prev && prev.face === f.facing && time >= prev.frame && time - prev.frame < 5 && f.state === 'ATTACK') {
-    const weight = 1 - Math.pow(0.42, time - prev.frame);
+  let ghost: NonNullable<ReturnType<typeof origins.get>>['ghost'];
+  if (prev && prev.face === f.facing && time >= prev.frame && time - prev.frame < 5 && f.state !== 'KO' && f.state !== 'KNOCKDOWN') {
+    const dt = Math.max(0, time - prev.frame);
+    const weight = dt === 0 ? 1 : 1 - Math.pow(0.42, dt);
     x = prev.x + (x - prev.x) * weight;
     lift = prev.y + (lift - prev.y) * weight;
     tilt = prev.tilt + (tilt - prev.tilt) * weight;
     height = prev.height + (height - prev.height) * weight;
+    ghost = prev.ghost;
+    if (dt > 0 && ghost) ghost = ghost.ttl > dt ? { ...ghost, ttl: ghost.ttl - dt } : undefined;
+    if (dt > 0 && dt <= 2 && prev.pose !== pose && (f.state === 'ATTACK' || f.state === 'MOVE')) {
+      ghost = { pose: prev.pose, x: prev.x, y: prev.y, tilt: prev.tilt, height: prev.height, ttl: 2 };
+    }
   }
-  origins.set(f, { frame: time, x, y: lift, tilt, height, face: f.facing });
+  origins.set(f, { frame: time, x, y: lift, tilt, height, face: f.facing, pose, ghost });
 
-  const [sx, sy, w, h] = SIKONG_FRAMES[pose];
   const { image, ratio } = base;
   const scale = 0.62;
-  const pad = Math.min(3, sx, sy, image.width / ratio - sx - w, image.height / ratio - sy - h);
-  const dw = (w + pad * 2) * scale;
-  const dh = (h + pad * 2) * scale;
 
   c.save();
 
@@ -338,12 +356,16 @@ export function drawSikong(
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = ratio === 1 ? 'high' : 'low';
 
-  const paint = (dx: number) => {
+  const paintPose = (pId: number, px: number, plift: number, ptilt: number, pheight: number) => {
+    const [sx, sy, w, h] = SIKONG_FRAMES[pId];
+    const pad = Math.min(3, sx, sy, image.width / ratio - sx - w, image.height / ratio - sy - h);
+    const dw = (w + pad * 2) * scale;
+    const dh = (h + pad * 2) * scale;
     c.save();
-    c.translate(x + dx, -lift);
-    c.scale(2 - height, height);
+    c.translate(px, -plift);
+    c.scale(1 / Math.sqrt(pheight), pheight);
     c.translate(0, -dh * 0.5);
-    c.rotate((tilt * Math.PI) / 180);
+    c.rotate((ptilt * Math.PI) / 180);
     c.drawImage(
       image,
       (sx - pad) * ratio,
@@ -358,19 +380,26 @@ export function drawSikong(
     c.restore();
   };
 
+  if (ghost) {
+    c.save();
+    c.globalAlpha *= ghost.ttl === 2 ? 0.24 : 0.11;
+    paintPose(ghost.pose, ghost.x, ghost.y, ghost.tilt, ghost.height);
+    c.restore();
+  }
+
   if (afterimage) {
     c.save();
     c.globalAlpha *= 0.16;
-    paint(-38);
+    paintPose(pose, x - 38, lift, tilt, height);
     c.globalAlpha *= 1.85;
-    paint(-18);
+    paintPose(pose, x - 18, lift, tilt, height);
     c.restore();
   }
 
   c.shadowColor = f.berserkFrames > 0 ? 'rgba(56, 189, 248, 0.9)' : 'rgba(6, 12, 30, 0.75)';
   c.shadowOffsetY = 2;
   c.shadowBlur = ratio === 1 ? 7 : 0;
-  paint(0);
+  paintPose(pose, x, lift, tilt, height);
   c.restore();
 }
 

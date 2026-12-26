@@ -661,32 +661,32 @@ function loop(now: number): void {
     return;
   }
   accumulatorMs += deltaMs;
-  // Browser frame timestamps are rounded. Carry any fractional debt forward
-  // instead of alternating a skipped draw with a double simulation step.
-  const due = Math.floor((accumulatorMs + 0.5) / FIXED_DT_MS);
-  if(due<1){
-    requestAnimationFrame(loop);
-    return;
-  }
+  // 固定 60Hz 确定性步进（严格满足 0 <= accumulatorMs < FIXED_DT_MS，保证 60/90/120/144Hz 亚帧插值严格连续无回跳！）
+  const due = Math.floor(accumulatorMs / FIXED_DT_MS);
   for(let stepIndex=0; stepIndex<due; stepIndex++){
+    renderer.captureSnapshot(activeSession.getWorld());
     const online = activeSession instanceof OnlineRoomSession ? activeSession : null;
     const step = online && !online.canSample()
       ? online.consumeFrame()
       : activeSession.tick(inputManager.sampleP1Bits(),inputManager.sampleP2Bits());
     if (step.stepped) advanceMatch(activeSession);
     // Drain at most one extra confirmed frame. Preserve both frames' hit effects.
-    if (online?.canCatchUp() && online.consumeFrame().stepped) {
-      advanceMatch(online);
+    if (online?.canCatchUp()) {
+      renderer.captureSnapshot(online.getWorld());
+      if (online.consumeFrame().stepped) advanceMatch(online);
     }
     accumulatorMs -= FIXED_DT_MS;
   }
 
   const world = activeSession.getWorld();
   const status = activeSession.getStatus();
-  renderer.render(world, activeSession.configs, status);
+  const renderAlpha = Math.max(0, Math.min(1, accumulatorMs / FIXED_DT_MS));
+  renderer.render(world, activeSession.configs, status, renderAlpha);
 
-  // 实时同步手机端按键 CD / 奥义豆 / 受击替身高亮状态
-  touchControls.syncFighterUi(world.fighters[status.localSlot]);
+  if (due > 0) {
+    // 实时同步手机端按键 CD / 奥义豆 / 受击替身高亮状态
+    touchControls.syncFighterUi(world.fighters[status.localSlot]);
+  }
 
   if (world.winnerSlot !== null && !resultShown) {
     resultShown = true;

@@ -14,26 +14,35 @@ const frames=[
 ]
 const unit=(x:number)=>Math.min(1,Math.max(0,x))
 const tau=Math.PI*2
-type Smooth={key:string;frame:number;x:number;y:number;tilt:number;height:number;bx:number;by:number;bt:number;bh:number;blend:number}
+type Smooth={
+  key:string;frame:number;x:number;y:number;tilt:number;height:number;
+  bx:number;by:number;bt:number;bh:number;blend:number;
+  poseId:number;ghost?:{id:number;x:number;y:number;tilt:number;height:number;ttl:number}
+}
 const smoothers=new WeakMap<FighterEntity,Smooth>()
 const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
-function smoothPose(f:FighterEntity,x:number,y:number,tilt:number,height:number){
+function smoothPose(f:FighterEntity,id:number,x:number,y:number,tilt:number,height:number){
   const key=f.state==='ATTACK'?`A:${f.currentMove??''}`:f.state
   const prev=smoothers.get(f)
   let bx=0,by=0,bt=0,bh=0,blend=0
+  let ghost=prev?.ghost
+  const advanced=!prev||f.stateFrame!==prev.frame||prev.key!==key
   if(prev&&prev.key!==key){
     bx=clamp(prev.x-x,-24,24);by=clamp(prev.y-y,-18,18)
     bt=clamp(prev.tilt-tilt,-.24,.24);bh=clamp(prev.height-height,-.18,.18)
     blend=4
   }else if(prev&&prev.blend>0){
-    const step=f.stateFrame!==prev.frame?1:0
-    blend=Math.max(0,prev.blend-step)
+    blend=Math.max(0,prev.blend-(advanced?1:0))
     bx=prev.bx;by=prev.by;bt=prev.bt;bh=prev.bh
+  }
+  if(advanced&&ghost)ghost=ghost.ttl>1?{...ghost,ttl:ghost.ttl-1}:undefined
+  if(prev&&advanced&&prev.poseId!==id&&(f.state==='ATTACK'||f.state==='MOVE')){
+    ghost={id:prev.poseId,x:prev.x,y:prev.y,tilt:prev.tilt,height:prev.height,ttl:2}
   }
   const w=blend>0?(blend/4)*(blend/4):0
   const ox=x+bx*w,oy=y+by*w,ot=tilt+bt*w,oh=height+bh*w
-  smoothers.set(f,{key,frame:f.stateFrame,x:ox,y:oy,tilt:ot,height:oh,bx,by,bt,bh,blend})
-  return {x:ox,y:oy,tilt:ot,height:oh}
+  smoothers.set(f,{key,frame:f.stateFrame,x:ox,y:oy,tilt:ot,height:oh,bx,by,bt,bh,blend,poseId:id,ghost})
+  return {x:ox,y:oy,tilt:ot,height:oh,ghost}
 }
 function pulse(c:Brush,u:number,x:number,y:number,r:number,aspect:number){
   if(u<0||u>=1)return
@@ -154,24 +163,25 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       y=-1.8*(1-Math.cos(t*.1))
       height=1+.018*Math.sin(t*.1)
   }
-  const pose=smoothPose(f,x,y,tilt,height)
-  x=pose.x;y=pose.y;tilt=pose.tilt;height=pose.height
   if(id>=16&&!plus.image.width)id=0
-  const {image,ratio}=id>=16?plus:base
-  const [sx,sy,w,h]=frames[id]
+  const pose=smoothPose(f,id,x,y,tilt,height)
+  x=pose.x;y=pose.y;tilt=pose.tilt;height=pose.height
   const s=.405
-  const drawSprite=(ox:number,oy:number,alpha:number)=>{
+  const drawSprite=(pid:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
+    const {image,ratio}=pid>=16?plus:base
+    const [sx,sy,w,h]=frames[pid]
     c.save()
     c.globalAlpha*=alpha
     c.translate(ox,oy)
-    c.rotate(tilt)
-    c.scale(1/Math.sqrt(height),height)
+    c.rotate(ot)
+    c.scale(1/Math.sqrt(oh),oh)
     c.drawImage(image,(sx-3)*ratio,(sy-3)*ratio,(w+6)*ratio,(h+6)*ratio,
       -(w+6)*s/2,-(h+3)*s,(w+6)*s,(h+6)*s)
     c.restore()
   }
-  if(trail)drawSprite(x-13,y,.26)
-  drawSprite(x,y,1)
+  if(pose.ghost)drawSprite(pose.ghost.id,pose.ghost.x,pose.ghost.y,pose.ghost.tilt,pose.ghost.height,pose.ghost.ttl===2?.24:.11)
+  if(trail)drawSprite(id,x-13,y,tilt,height,.26)
+  drawSprite(id,x,y,tilt,height,1)
   if(m?.visualStyle==='TONGUE_PULL')tongue(c,t,m.id==='SKILL2')
   if(m?.visualStyle==='FROG_LAUGH')laugh(c,t)
   c.restore()

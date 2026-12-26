@@ -82,7 +82,10 @@ export function prepareActors(kinds:string[]){
   for(const key of wanted)load(key)
 }
 
-const origins=new WeakMap<FighterEntity,{frame:number,x:number,y:number,tilt:number,height:number,face:number}>()
+const origins=new WeakMap<FighterEntity,{
+  frame:number,x:number,y:number,tilt:number,height:number,face:number,
+  poseKey:string,ghost?:{img:HTMLImageElement|HTMLCanvasElement,sx:number,sy:number,sw:number,sh:number,left:number,top:number,w:number,h:number,tilt:number,stretch:number,ttl:number}
+}>()
 
 // Frame numbers follow the painted sheet, left to right in each row.
 // The active pose is anchored to the first hit or projectile release.
@@ -197,21 +200,52 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   const rolling=style==='ROLL_BALL'&&t>=5&&t<=44
   if(rolling)x=0
   if(style==='DIZZY_ARMOR')x=5*Math.sin(t*.47)
+  const poseKey=`${prefix}:${id}`
+  let ghost:NonNullable<ReturnType<typeof origins.get>>['ghost']
   if(f){
     const prev=origins.get(f)
-    // Settle x / lift / tilt / squash-stretch across cancel cuts for buttery combo chaining.
+    // 全状态平滑过渡（IDLE ↔ MOVE ↔ ATTACK ↔ WAKEUP）：消除起跑/停步/收招/取消连段的所有 1 帧硬跳变
     if(prev && prev.face===f.facing && time>=prev.frame && time-prev.frame<5 &&
-        state==='ATTACK' && !rolling){
-      const weight=1-Math.pow(.42,time-prev.frame)
+        state!=='KO' && state!=='KNOCKDOWN' && !rolling){
+      const dt=Math.max(0,time-prev.frame)
+      const weight=dt===0?1:1-Math.pow(.42,dt)
       x=prev.x+(x-prev.x)*weight
       lift=prev.y+(lift-prev.y)*weight
       tilt=prev.tilt+(tilt-prev.tilt)*weight
       stretch=prev.height+(stretch-prev.height)*weight
+      ghost=prev.ghost
+      if(dt>0 && ghost)ghost=ghost.ttl>dt?{...ghost,ttl:ghost.ttl-dt}:undefined
     }
-    origins.set(f,{frame:time,x,y:lift,tilt,height:stretch,face:f.facing})
   }
   const left=x-width*(boy&&!extra&&id===4?.43:.5)
   const top=-height+pad*scale-lift
+  if(f){
+    const prev=origins.get(f)
+    if(prev && prev.face===f.facing && time>prev.frame && time-prev.frame<=2 &&
+        prev.poseKey!==poseKey && !rolling && (state==='ATTACK'||state==='MOVE')){
+      // 2 帧微溶图过渡残影（Micro-Crossfade），让相邻动作帧如高帧率手绘般顺滑衔接
+      const pIsFlow=prev.poseKey.startsWith('flow:')
+      const pIsPlus=prev.poseKey.startsWith('plus:')
+      const pId=Number(prev.poseKey.split(':')[1])
+      const pAtlas=load((pIsFlow?'flow':pIsPlus?'plus':'')+kind)
+      if(pAtlas.image.width && !Number.isNaN(pId)){
+        const pSrc=pIsFlow?flow:pIsPlus?transitions:frames
+        const [psx,psy,pw,ph]=pSrc[kind][pId]
+        const pScale=boy?.495:pIsFlow?(kind==='WAIGUA_PUPPY'||kind==='GOUYE_PUPPY'?.37:.345):kind==='HAHA_PUPPY'?(pIsPlus?.325:.35):kind==='GOUYE_PUPPY'?.37:kind==='GOUDIE_PUPPY'?.374:kind==='WANZI_PUPPY'?(pIsPlus?.36:.343):.335
+        const pPad=Math.min(4,psx,psy,pAtlas.image.width/pAtlas.ratio-psx-pw,pAtlas.image.height/pAtlas.ratio-psy-ph)
+        const pW=(pw+2*pPad)*pScale,pH=(ph+2*pPad)*pScale
+        ghost={
+          img:pAtlas.image,
+          sx:(psx-pPad)*pAtlas.ratio,sy:(psy-pPad)*pAtlas.ratio,
+          sw:(pw+2*pPad)*pAtlas.ratio,sh:(ph+2*pPad)*pAtlas.ratio,
+          left:prev.x-pW*(boy&&!pIsFlow&&!pIsPlus&&pId===4?.43:.5),
+          top:-pH+pPad*pScale-prev.y,w:pW,h:pH,
+          tilt:prev.tilt,stretch:prev.height,ttl:2
+        }
+      }
+    }
+    origins.set(f,{frame:time,x,y:lift,tilt,height:stretch,face:f.facing,poseKey,ghost})
+  }
   ctx.save()
   if(rolling){
     ctx.translate(0,-height/2)
@@ -230,6 +264,16 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
       ctx.translate(0,height/2)
     }
     ctx.drawImage(sheet,(sx-pad)*ratio,(sy-pad)*ratio,(w+pad*2)*ratio,(h+pad*2)*ratio,rolling?left+dx:left,top,width,height)
+    ctx.restore()
+  }
+  if(ghost && !rolling){
+    ctx.save()
+    ctx.globalAlpha*=ghost.ttl===2?.24:.11
+    ctx.scale(1/Math.sqrt(ghost.stretch),ghost.stretch)
+    ctx.translate(0,-ghost.h/2)
+    ctx.rotate(ghost.tilt*Math.PI/180)
+    ctx.translate(0,ghost.h/2)
+    ctx.drawImage(ghost.img,ghost.sx,ghost.sy,ghost.sw,ghost.sh,ghost.left,ghost.top,ghost.w,ghost.h)
     ctx.restore()
   }
   const fastMove=style==='DASH'||style==='DAGGER_EMPOWERED'||m?.id==='A4'||m?.id==='A5'||m?.id==='SKILL1'||m?.id==='ULTIMATE'

@@ -3,6 +3,7 @@ import type { GameEvent, WorldState } from '../core/types';
 
 export class Camera25D {
   public x = 220;
+  public prevX = 220;
   public shakeX = 0;
   public shakeY = 0;
   private shakeFrames = 0;
@@ -12,8 +13,13 @@ export class Camera25D {
   public ultimateBannerText = '';
   public ultimateCasterSlot: 0 | 1 = 0;
 
+  public getRenderX(alpha: number): number {
+    return this.prevX + (this.x - this.prevX) * alpha;
+  }
+
   public update(world: WorldState, viewportWidth: number, events: GameEvent[]): void {
-    if(world.frame<=1){this.ultimateFlashFrames=0;this.kickX=0;}
+    this.prevX = this.x;
+    if(world.frame<=1){this.ultimateFlashFrames=0;this.kickX=0;this.prevX=this.x;}
     for (const ev of events) {
       if (ev.type === 'HIT') {
         const heavy = Boolean(ev.heavyContact || ev.isUltimate);

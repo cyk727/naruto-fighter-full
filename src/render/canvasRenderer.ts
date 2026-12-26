@@ -45,6 +45,13 @@ export class CanvasRenderer {
   public readonly camera = new Camera25D();
   public readonly vfx = new VfxSystem();
   public showDebugBoxes = false;
+  // 高刷屏（90/120/144Hz）亚帧平滑插值快照 + 转身弹性缓冲 + 落地减震挤压
+  private prevFighters: Array<{ x: number; y: number; z: number; facing: 1 | -1; ninjaId: string } | null> = [null, null];
+  private prevProjectiles = new Map<number, { x: number; y: number; z: number }>();
+  private prevMinions = new Map<number, { x: number; y: number; z: number }>();
+  private turnPulse = [0, 0];
+  private landPulse = [0, 0];
+  private lastSnapFrame = -1;
 
   constructor(canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
@@ -62,7 +69,40 @@ export class CanvasRenderer {
     this.ctx = ctx;
   }
 
+  /**
+   * 在逻辑帧步进前记录上一逻辑帧位置（供 120Hz/144Hz 亚帧平滑插值，绝不影响确定性内核）
+   */
+  public captureSnapshot(world: WorldState): void {
+    this.lastSnapFrame = world.frame;
+    for (const slot of [0, 1] as const) {
+      const f = world.fighters[slot];
+      this.prevFighters[slot] = { x: f.x, y: f.y, z: f.z, facing: f.facing, ninjaId: f.ninjaId };
+    }
+    this.prevProjectiles.clear();
+    for (const p of world.projectiles) {
+      this.prevProjectiles.set(p.id, { x: p.x, y: p.y, z: p.z });
+    }
+    this.prevMinions.clear();
+    for (const m of world.minions) {
+      this.prevMinions.set(m.id, { x: m.x, y: m.y, z: m.z });
+    }
+  }
+
   public advance(world: WorldState): void {
+    for (const slot of [0, 1] as const) {
+      const f = world.fighters[slot];
+      const prev = this.prevFighters[slot];
+      if (prev && prev.ninjaId === f.ninjaId) {
+        if (prev.facing !== f.facing && f.state !== 'KNOCKDOWN' && f.state !== 'KO') {
+          this.turnPulse[slot] = 4;
+        }
+        if (prev.y > 400 && f.y === 0 && f.state !== 'KNOCKDOWN' && f.state !== 'KO') {
+          this.landPulse[slot] = 6;
+        }
+      }
+      if (this.turnPulse[slot] > 0) this.turnPulse[slot] -= 1;
+      if (this.landPulse[slot] > 0) this.landPulse[slot] -= 1;
+    }
     this.camera.update(world, 960, world.events);
     this.vfx.update();
     this.vfx.ingestEvents(world.events);
@@ -72,7 +112,8 @@ export class CanvasRenderer {
   public render(
     world: WorldState,
     configs: [NinjaConfig, NinjaConfig],
-    status: SessionStatusInfo
+    status: SessionStatusInfo,
+    alpha = 1
   ): void {
     const ctx = this.ctx;
     const w = 960;
@@ -81,24 +122,29 @@ export class CanvasRenderer {
     if(this.canvas.width!==w*scale){this.canvas.width=w*scale;this.canvas.height=h*scale}
     ctx.setTransform(scale,0,0,scale,0,0);
 
-
+    // 顿帧定格或帧跳变时直接锁定最新逻辑帧，保证打击定帧干脆利落
+    const interp =
+      world.hitstopFrames > 0 || world.frame - this.lastSnapFrame !== 1
+        ? 1
+        : Math.max(0, Math.min(1, alpha));
+    const camX = this.camera.getRenderX(interp);
 
     ctx.save();
-    zoomImpact(ctx,this.camera.x);
+    zoomImpact(ctx,camX);
     ctx.translate(this.camera.shakeX, this.camera.shakeY);
 
     // 1. 决斗场背景与 2.5D 透视地面
-    paintGarden(ctx,this.camera.x,world.frame);
+    paintGarden(ctx,camX,world.frame);
 
     const slot=this.camera.ultimateCasterSlot;
     const age=44-this.camera.ultimateFlashFrames;
-    if(age<44)finisher(ctx,world,slot,configs[slot],this.camera.x,age);
+    if(age<44)finisher(ctx,world,slot,configs[slot],camX,age);
 
     for(const zone of world.hazardZones){
       if(zone.kind==='WIND_VORTEX'){
-        this.drawWindVortexHazard(ctx,zone,this.camera.x,GROUND_BASE_Y,world.frame);
+        this.drawWindVortexHazard(ctx,zone,camX,GROUND_BASE_Y,world.frame);
       }else{
-        drawGroundCrackHazard(ctx,zone,this.camera.x,GROUND_BASE_Y,world.frame);
+        drawGroundCrackHazard(ctx,zone,camX,GROUND_BASE_Y,world.frame);
       }
     }
     // 2. Z 轴深度排序绘制（角色 + 掉落短刀 + 木桩 + 飞行道具）
@@ -121,13 +167,17 @@ export class CanvasRenderer {
 
     for (const item of items) {
       if (item.kind === 'fighter') {
-        this.drawFighter(ctx, item.entity, item.cfg, this.camera.x, world.frame);
+        this.drawFighter(ctx, item.entity, item.cfg, camX, world.frame, interp);
       } else if(item.kind==='ally'){
         const m=item.entity;
-        const x=fromFp(m.x)-this.camera.x,y=GROUND_BASE_Y+fromFp(m.z);
+        const pm=this.prevMinions.get(m.id);
+        const mx=pm&&Math.abs(m.x-pm.x)<8000?pm.x+(m.x-pm.x)*interp:m.x;
+        const my=pm?pm.y+(m.y-pm.y)*interp:m.y;
+        const mz=pm?pm.z+(m.z-pm.z)*interp:m.z;
+        const x=fromFp(mx)-camX,y=GROUND_BASE_Y+fromFp(mz);
         ctx.save();
         ctx.fillStyle='#08112270';ctx.beginPath();ctx.ellipse(x,y,26,6,0,0,Math.PI*2);ctx.fill();
-        ctx.translate(x,y-fromFp(m.y));
+        ctx.translate(x,y-fromFp(my));
         ctx.fillStyle='#0d1729';ctx.fillRect(-16,-60,32,5);
         ctx.fillStyle=m.ownerSlot?'#71d8ff':'#ffa266';ctx.fillRect(-15,-59,30*m.hp/m.maxHp,3);
         if(m.hurtCooldownFrames>6)ctx.globalAlpha=.55;
@@ -137,18 +187,18 @@ export class CanvasRenderer {
           m.aiState==='CHASE'||m.aiState==='POUNCE'?world.frame+m.id:0);
         ctx.restore();
       } else if (item.kind === 'decoy') {
-        this.drawDecoy(ctx, item.entity, this.camera.x);
+        this.drawDecoy(ctx, item.entity, camX);
       } else if (item.kind === 'groundItem') {
-        this.drawGroundDagger(ctx, item.entity, this.camera.x, world.frame);
+        this.drawGroundDagger(ctx, item.entity, camX, world.frame);
       } else {
-        this.drawProjectile(ctx, item.entity, this.camera.x, world.frame);
+        this.drawProjectile(ctx, item.entity, camX, world.frame, interp);
       }
     }
 
     // 3. 粒子与飘字特效 + 角色彩蛋互动台词气泡
-    paintImpact(ctx,this.camera.x);
-    this.vfx.render(ctx, this.camera.x, GROUND_BASE_Y);
-    this.drawBanterBubbles(ctx, world, configs, this.camera.x);
+    paintImpact(ctx,camX);
+    this.vfx.render(ctx, camX, GROUND_BASE_Y);
+    this.drawBanterBubbles(ctx, world, configs, camX);
 
     ctx.restore();
     if(age<31)cutIn(ctx,configs[slot],age,slot);
@@ -162,11 +212,22 @@ export class CanvasRenderer {
     f: FighterEntity,
     cfg: NinjaConfig,
     camX: number,
-    worldFrame: number
+    worldFrame: number,
+    interp = 1
   ): void {
-    const sx = fromFp(f.x) - camX;
-    const groundY = GROUND_BASE_Y + fromFp(f.z);
-    const altitude = fromFp(f.y);
+    const prev = this.prevFighters[f.slot];
+    const smoothPos =
+      prev &&
+      prev.ninjaId === f.ninjaId &&
+      Math.abs(f.x - prev.x) < 8000 &&
+      Math.abs(f.z - prev.z) < 6000;
+    const rx = smoothPos ? prev.x + (f.x - prev.x) * interp : f.x;
+    const ry = smoothPos ? prev.y + (f.y - prev.y) * interp : f.y;
+    const rz = smoothPos ? prev.z + (f.z - prev.z) * interp : f.z;
+
+    const sx = fromFp(rx) - camX;
+    const groundY = GROUND_BASE_Y + fromFp(rz);
+    const altitude = fromFp(ry);
     const sy = groundY - altitude;
 
     // 地面投影
@@ -203,6 +264,20 @@ export class CanvasRenderer {
     }
 
     ctx.scale(f.facing, 1);
+
+    // 转身弹性压缩（4 帧自然转身惯性，告别生硬 1 帧镜像瞬翻）+ 落地减震挤压（6 帧屈膝回弹）
+    const tp = this.turnPulse[f.slot];
+    if (tp > 0) {
+      const tu = tp / 4;
+      const turnScaleX = 1 - 0.44 * tu * tu;
+      ctx.scale(turnScaleX, 1 + 0.05 * tu);
+    }
+    const lp = this.landPulse[f.slot];
+    if (lp > 0 && altitude <= 2) {
+      const lu = lp / 6;
+      const landScaleY = 1 - 0.14 * Math.sin(lu * Math.PI) + 0.03 * Math.sin((1 - lu) * Math.PI);
+      ctx.scale(1 / Math.sqrt(landScaleY), landScaleY);
+    }
 
     // 受击前 3 帧高光受击冲击闪光
     if ((f.state === 'HITSTUN' || f.state === 'AIRBORNE') && f.stateFrame <= 2) {
@@ -728,11 +803,16 @@ export class CanvasRenderer {
     ctx: CanvasRenderingContext2D,
     p: ProjectileEntity,
     camX: number,
-    worldFrame: number
+    worldFrame: number,
+    interp = 1
   ): void {
-    const sx = fromFp(p.x) - camX;
-    const groundY = GROUND_BASE_Y + fromFp(p.z);
-    const sy = groundY - fromFp(p.y) - fromFp(p.height) / 2;
+    const pp = this.prevProjectiles.get(p.id);
+    const px = pp && Math.abs(p.x - pp.x) < 12000 ? pp.x + (p.x - pp.x) * interp : p.x;
+    const py = pp ? pp.y + (p.y - pp.y) * interp : p.y;
+    const pz = pp ? pp.z + (p.z - pp.z) * interp : p.z;
+    const sx = fromFp(px) - camX;
+    const groundY = GROUND_BASE_Y + fromFp(pz);
+    const sy = groundY - fromFp(py) - fromFp(p.height) / 2;
 
     ctx.save();
     // 地面影子
