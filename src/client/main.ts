@@ -1,4 +1,5 @@
 import './style.css';
+import './arena.css';
 import {
   DEFAULT_P1_FIGHTER_ID,
   DEFAULT_P2_FIGHTER_ID,
@@ -48,8 +49,8 @@ const renderer = new CanvasRenderer(canvas);
 const touchControls = new TouchControls(touchLayer);
 const inputManager = new InputManager(touchControls);
 
-let selectedP1Id = DEFAULT_P1_FIGHTER_ID;
-let selectedP2Id = DEFAULT_P2_FIGHTER_ID;
+let selectedP1Id:string = DEFAULT_P1_FIGHTER_ID;
+let selectedP2Id:string = DEFAULT_P2_FIGHTER_ID;
 let activeSession: ISession;
 let pendingOnline: OnlineRoomSession | null = null;
 let accumulatorMs = 0;
@@ -108,6 +109,7 @@ function activateSession(session: ISession): void {
     activeSession.dispose();
   }
   activeSession = session;
+  started=true; closeRoster();
   pendingOnline = null;
   resultShown = false;
   accumulatorMs = 0;
@@ -129,35 +131,59 @@ function startLocal(mode: 'training' | 'local2p'): void {
   );
 }
 
-function renderRosterGrid(
-  container: HTMLElement,
-  selectedId: string,
-  onSelect: (id: string) => void
-): void {
-  container.innerHTML = '';
-  for (const cfg of listNinjas()) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `roster-card${cfg.id === selectedId ? ' selected' : ''}`;
-    const avatarHtml = cfg.portraitUrl
-      ? `<img class="roster-avatar" src="${cfg.portraitUrl}" alt="${cfg.name}" />`
-      : `<div class="roster-avatar placeholder">白盒</div>`;
-    btn.innerHTML = `${avatarHtml}<span class="roster-name">${cfg.name}</span><span class="roster-sub">${cfg.title}</span>`;
-    btn.addEventListener('click', () => {
-      onSelect(cfg.id);
-      refreshRosterModal();
-    });
-    container.appendChild(btn);
+type Mode = 'training' | 'local2p';
+let mode: Mode = 'training';
+let draft:string[] = [selectedP1Id,selectedP2Id];
+let started = false;
+const byId = (id:string) => document.getElementById(id)!;
+const cast = listNinjas().filter(c => c.id !== 'prototype' || location.search.includes('debug=1'));
+const styles:Record<string,string> = {wanzi_puppy:'雪球 · 抓取',shiqi_young:'短刃 · 突进',goudie_puppy:'近战 · 狂暴',waigua_puppy:'冰系 · 控制'};
+const modes = document.querySelectorAll<HTMLButtonElement>('[data-mode]');
+function refreshRosterModal(){
+  const live = activeSession.mode === 'online';
+  for(const b of modes){
+    b.disabled = live;
+    b.setAttribute('aria-pressed',String(b.dataset.mode===mode && !live));
   }
+  byId('tag1').textContent = '1P  /  '+(live?'下局角色':'我方')+'　 A · D';
+  byId('tag2').textContent = live?'本地对手':mode==='training'?'CPU  /  陪练　 ← · →':'2P  /  对手　 ← · →';
+  btnApplyRoster.textContent = live?'保存选择':'开始对战';
+  byId('room-entry').hidden = live || location.protocol === 'file:';
+  [p1RosterList,p2RosterList].forEach((list,side)=>{
+    const c=getNinjaConfig(draft[side]);
+    const panel=byId(side?'two':'one');
+    if(panel.dataset.id!==c.id){
+      panel.dataset.id=c.id;
+      const moves = [c.moves.SKILL1,c.moves.SKILL2,c.moves.ULTIMATE];
+      panel.innerHTML = '<div class="art '+c.id+'"></div><div class="profile"><small>'+ (styles[c.id]??c.title)+'</small><h2>'+c.name+'</h2><div class="skills">'+moves.map((m,i)=>'<span><b>'+['一技','二技','奥义'][i]+'</b>'+ (m?.name.split('·').pop()??'—')+'</span>').join('')+'</div></div>';
+      if(!styles[c.id] && c.portraitUrl) panel.querySelector<HTMLElement>('.art')!.style.background='center / contain no-repeat url('+c.portraitUrl+')';
+    }
+    if(!list.childElementCount){
+      for(const n of cast){
+        const b=document.createElement('button');
+        b.title=n.name;
+        b.setAttribute('aria-label',(side?'对手':'我方')+'选择'+n.name);
+        b.innerHTML='<i class="face '+n.id+'"></i><span>'+n.name+'</span>';
+        b.onclick=()=>{draft[side]=n.id;refreshRosterModal()};
+        list.append(b);
+      }
+    }
+    Array.from(list.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(cast[i].id===c.id)));
+  });
 }
-
-function refreshRosterModal(): void {
-  renderRosterGrid(p1RosterList, selectedP1Id, (id) => {
-    selectedP1Id = id;
-  });
-  renderRosterGrid(p2RosterList, selectedP2Id, (id) => {
-    selectedP2Id = id;
-  });
+function openRoster(){
+  mode=activeSession.mode==='local2p'?'local2p':'training';
+  draft=[selectedP1Id,selectedP2Id];
+  btnCloseRoster.style.visibility=started?'visible':'hidden';
+  rosterModal.classList.remove('hidden');
+  document.querySelectorAll<HTMLElement>('.floating-toolbar,main').forEach(el=>el.inert=true);
+  refreshRosterModal();
+  btnApplyRoster.focus();
+}
+function closeRoster(){
+  rosterModal.classList.add('hidden');
+  document.querySelectorAll<HTMLElement>('.floating-toolbar,main').forEach(el=>el.inert=false);
+  (document.activeElement as HTMLElement)?.blur();
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -187,8 +213,8 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
 
   const action =
     kind === 'create'
-      ? ({ kind: 'create', ninjaId: selectedP1Id } as const)
-      : ({ kind: 'join', roomCode, ninjaId: selectedP1Id } as const);
+      ? ({ kind: 'create', ninjaId: rosterModal.classList.contains("hidden")?selectedP1Id:draft[0] } as const)
+      : ({ kind: 'join', roomCode, ninjaId: rosterModal.classList.contains("hidden")?selectedP1Id:draft[0] } as const);
 
   pendingOnline = new OnlineRoomSession(serverUrl, action, {
     onStatusText: (text) => setOnlineStatus(text, false),
@@ -236,15 +262,16 @@ activeSession = new LocalSession('training', [
 ]);
 syncToolbarState();
 refreshRosterModal();
+if(location.protocol==='file:')btnOpenOnline.hidden=true;
 
 // 2. 如果是从好友邀请链接 (?room=XXXXXX) 打开，后台直接自动加入房间！
 const urlRoom = new URLSearchParams(window.location.search).get('room');
-if (urlRoom && urlRoom.trim().length >= 4) {
+if (location.protocol!=="file:" && urlRoom && urlRoom.trim().length >= 4) {
   const code = urlRoom.trim().toUpperCase();
   roomCodeInput.value = code;
   showToast(`正在自动加入好友房间 ${code}...`, 0);
   startOnline('join', code);
-}
+} else openRoster();
 
 // ================= 按钮事件绑定 =================
 btnSwitchMode.addEventListener('click', () => {
@@ -272,35 +299,35 @@ btnQuickReset.addEventListener('click', () => {
   }
 });
 
-btnOpenRoster.addEventListener('click', () => {
-  refreshRosterModal();
-  rosterModal.classList.remove('hidden');
-});
-
-btnCloseRoster.addEventListener('click', () => {
-  rosterModal.classList.add('hidden');
-});
-
-rosterModal.addEventListener('click', (e) => {
-  if (e.target === rosterModal) {
-    rosterModal.classList.add('hidden');
-  }
-});
-
-btnApplyRoster.addEventListener('click', () => {
-  rosterModal.classList.add('hidden');
-  const currentMode = activeSession.getStatus().mode;
-  if (currentMode === 'online') {
-    showToast('已更新出战角色，下次建房/进房时生效', 2200);
-  } else {
-    startLocal(currentMode === 'local2p' ? 'local2p' : 'training');
-    const c1 = getNinjaConfig(selectedP1Id);
-    const c2 = getNinjaConfig(selectedP2Id);
-    showToast(`${c1.name} vs ${c2.name}，开打！`, 2000);
-  }
-});
+btnOpenRoster.onclick=openRoster;
+btnCloseRoster.onclick=closeRoster;
+for(const b of modes) b.onclick=()=>{mode=b.dataset.mode as Mode;refreshRosterModal()};
+btnApplyRoster.onclick=()=>{
+  [selectedP1Id,selectedP2Id]=draft;
+  closeRoster();
+  if(activeSession.mode==='online') showToast('下次建房或加入时使用新角色');
+  else startLocal(mode);
+};
+byId('room-entry').onclick=()=>{
+  // Use the draft for this invitation only.
+  onlineModal.classList.remove('hidden');
+};
+window.addEventListener('keydown',e=>{
+  if(rosterModal.classList.contains('hidden')||!onlineModal.classList.contains('hidden'))return;
+  const side=e.code.startsWith('Arrow')?1:0;
+  if(['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)){
+    const shift=e.code==='KeyA'||e.code==='ArrowLeft'?-1:1;
+    draft[side]=cast[(cast.findIndex(c=>c.id===draft[side])+shift+cast.length)%cast.length].id;
+    refreshRosterModal();
+    btnApplyRoster.focus();
+  }else if(e.code==='Escape'&&started) closeRoster();
+  else if(e.key==='Enter'&&!(e.target instanceof HTMLButtonElement))btnApplyRoster.click();
+  else return;
+  e.preventDefault();e.stopImmediatePropagation();
+},true);
 
 btnOpenOnline.addEventListener('click', () => {
+  if(location.protocol==='file:'){showToast('离线版仅支持单人和同屏对战');return;}
   onlineModal.classList.remove('hidden');
 });
 
@@ -371,7 +398,7 @@ document.getElementById('btn-rematch')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-result-solo')?.addEventListener('click', () => {
-  startLocal('training');
+  startLocal('training');openRoster();
 });
 
 // ================= 60Hz 固定步长主循环 =================
@@ -379,6 +406,11 @@ function loop(now: number): void {
   const deltaMs = Math.min(100, now - lastTimestamp);
   lastTimestamp = now;
 
+  if(activeSession.mode!=='online' && (!rosterModal.classList.contains('hidden')||!onlineModal.classList.contains('hidden'))){
+    inputManager.sampleP1Bits();inputManager.sampleP2Bits();
+    requestAnimationFrame(loop);
+    return;
+  }
   accumulatorMs += deltaMs;
   while (accumulatorMs >= FIXED_DT_MS) {
     const p1Bits = inputManager.sampleP1Bits();
@@ -413,3 +445,4 @@ function loop(now: number): void {
 }
 
 requestAnimationFrame(loop);
+

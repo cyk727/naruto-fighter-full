@@ -1,7 +1,5 @@
+import { paintGarden } from './garden';
 import {
-  ARENA_MAX_Z_PX,
-  ARENA_MIN_Z_PX,
-  ARENA_WIDTH_PX,
   GROUND_WEAPON_LIFETIME_FRAMES,
   fromFp,
 } from '../core/constants';
@@ -26,7 +24,7 @@ import {
   drawWanziMoveVisual,
   drawWanziPuppyModel,
 } from './fighters/wanziRenderer';
-import { getPortraitImage, renderHud } from './hudRenderer';
+import { drawPortrait, renderHud } from './hudRenderer';
 import { VfxSystem } from './vfxSystem';
 
 export const GROUND_BASE_Y = 250;
@@ -36,7 +34,7 @@ export class CanvasRenderer {
   private readonly canvas: HTMLCanvasElement;
   public readonly camera = new Camera25D();
   public readonly vfx = new VfxSystem();
-  public showDebugBoxes = true;
+  public showDebugBoxes = false;
 
   constructor(canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
@@ -53,8 +51,11 @@ export class CanvasRenderer {
     status: SessionStatusInfo
   ): void {
     const ctx = this.ctx;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
+    const w = 960;
+    const h = 540;
+    const scale=Math.min(2,Math.max(1,Math.ceil(this.canvas.clientWidth * devicePixelRatio / 960)));
+    if(this.canvas.width!==w*scale){this.canvas.width=w*scale;this.canvas.height=h*scale}
+    ctx.setTransform(scale,0,0,scale,0,0);
 
     this.camera.update(world, w, world.events);
     this.vfx.ingestEvents(world.events);
@@ -64,7 +65,7 @@ export class CanvasRenderer {
     ctx.translate(this.camera.shakeX, this.camera.shakeY);
 
     // 1. 决斗场背景与 2.5D 透视地面
-    this.drawStage(ctx, w, h, this.camera.x);
+    paintGarden(ctx,this.camera.x,world.frame);
 
     // 奥义全屏暗化演出层
     if (this.camera.ultimateFlashFrames > 0) {
@@ -106,7 +107,6 @@ export class CanvasRenderer {
     // 4. 奥义横幅演出（带立绘特写）
     if (this.camera.ultimateFlashFrames > 10) {
       const casterCfg = configs[this.camera.ultimateCasterSlot];
-      const portrait = getPortraitImage(casterCfg.portraitUrl);
       ctx.save();
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.fillRect(0, h / 2 - 52, w, 92);
@@ -119,23 +119,7 @@ export class CanvasRenderer {
       ctx.lineTo(w, h / 2 + 40);
       ctx.stroke();
 
-      if (portrait) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(w / 2 - 220, h / 2 - 49, 86, 86);
-        ctx.clip();
-        const iw = portrait.naturalWidth;
-        const ih = portrait.naturalHeight;
-        if (casterCfg.portraitCrop) {
-          const sx = iw * casterCfg.portraitCrop.x;
-          const sy = ih * casterCfg.portraitCrop.y;
-          const s = Math.min(iw, ih) * casterCfg.portraitCrop.size;
-          ctx.drawImage(portrait, sx, sy, s, s, w / 2 - 220, h / 2 - 49, 86, 86);
-        } else {
-          ctx.drawImage(portrait, 0, 0, iw, iw, w / 2 - 220, h / 2 - 49, 86, 86);
-        }
-        ctx.restore();
-      }
+      drawPortrait(ctx,casterCfg.id,w/2-220,h/2-49,86);
 
       ctx.font = 'italic 900 32px "Microsoft YaHei", sans-serif';
       ctx.fillStyle = '#fef08a';
@@ -148,73 +132,6 @@ export class CanvasRenderer {
 
     // 5. 顶部 HUD 与底部同步信息
     renderHud(ctx, world, configs, status, w, h);
-  }
-
-  private drawStage(
-    ctx: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    camX: number
-  ): void {
-    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_BASE_Y);
-    sky.addColorStop(0, '#1e1b4b');
-    sky.addColorStop(0.55, '#7c2d12');
-    sky.addColorStop(1, '#ea580c');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, GROUND_BASE_Y);
-
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.82)';
-    ctx.beginPath();
-    ctx.arc(w * 0.5 - camX * 0.08, 128, 46, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#312e81';
-    ctx.beginPath();
-    ctx.moveTo(0, GROUND_BASE_Y);
-    for (let x = -100; x <= w + 160; x += 120) {
-      const worldOffset = x + camX * 0.25;
-      const peak = 52 + Math.sin(worldOffset * 0.011) * 28 + Math.cos(worldOffset * 0.023) * 18;
-      ctx.lineTo(x, GROUND_BASE_Y - peak);
-    }
-    ctx.lineTo(w, GROUND_BASE_Y);
-    ctx.closePath();
-    ctx.fill();
-
-    const fenceY = GROUND_BASE_Y - 34;
-    ctx.fillStyle = '#451a03';
-    ctx.fillRect(0, fenceY + 12, w, 6);
-    ctx.fillRect(0, fenceY + 24, w, 5);
-    for (let wx = 0; wx <= ARENA_WIDTH_PX; wx += 90) {
-      const sx = wx - camX;
-      if (sx < -20 || sx > w + 20) continue;
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(sx - 5, fenceY, 10, 36);
-    }
-
-    const groundGrad = ctx.createLinearGradient(0, GROUND_BASE_Y, 0, h);
-    groundGrad.addColorStop(0, '#a16207');
-    groundGrad.addColorStop(0.45, '#854d0e');
-    groundGrad.addColorStop(1, '#422006');
-    ctx.fillStyle = groundGrad;
-    ctx.fillRect(0, GROUND_BASE_Y, w, h - GROUND_BASE_Y);
-
-    ctx.strokeStyle = 'rgba(254, 243, 199, 0.14)';
-    ctx.lineWidth = 1;
-    for (let z = ARENA_MIN_Z_PX; z <= ARENA_MAX_Z_PX; z += 50) {
-      const sy = GROUND_BASE_Y + z;
-      ctx.beginPath();
-      ctx.moveTo(0, sy);
-      ctx.lineTo(w, sy);
-      ctx.stroke();
-    }
-
-    for (let wx = 0; wx <= ARENA_WIDTH_PX; wx += 140) {
-      const sx = wx - camX;
-      ctx.beginPath();
-      ctx.moveTo(sx, GROUND_BASE_Y);
-      ctx.lineTo(sx, GROUND_BASE_Y + ARENA_MAX_Z_PX);
-      ctx.stroke();
-    }
   }
 
   private drawFighter(
@@ -390,7 +307,10 @@ export class CanvasRenderer {
       cfg.appearance === 'GOUDIE_PUPPY' ||
       cfg.appearance === 'WAIGUA_PUPPY' ||
       cfg.appearance === 'WANZI_PUPPY';
-    ctx.fillText(`P${f.slot + 1} ${stateLabel}`, sx, sy - (isPuppy ? 76 : 98));
+    const ty=sy-(isPuppy?78:101);
+    ctx.shadowColor='#020d20';ctx.shadowBlur=5;
+    ctx.fillText('P'+(f.slot+1)+(this.showDebugBoxes?' '+stateLabel:''),sx,ty);
+    ctx.beginPath();ctx.moveTo(sx-4,ty+3);ctx.lineTo(sx+4,ty+3);ctx.lineTo(sx,ty+7);ctx.fill();
     ctx.restore();
 
     // 调试 3D 判定框

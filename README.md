@@ -1,3 +1,9 @@
+# 月下枫庭
+
+运行 npm ci、npm run build、npm start 后访问 http://localhost:8787 。双击独立 HTML 可以离线陪练和同屏对战，好友房间需要运行服务器。
+选角时用 A / D、左右方向键或点击头像切换，确认后开始对战。对局中可用顶部选角重新选择。联机时选角只对下次建房或加入生效。
+场景和选角立绘使用内置 imagegen 制作，素材在 public/assets/moon.png、roster.png、wanzi.png，提示词见 art-prompts.txt。战斗模型沿用原工程。
+
 # 忍界决斗场 · 2.5D 确定性联机格斗架构
 
 2.5D 横版格斗引擎（支持手机横竖屏触控、即开即玩与好友跨网房间联机）。

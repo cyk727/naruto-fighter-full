@@ -2,17 +2,22 @@ import { FIXED_FPS, MAX_CHAKRA } from '../core/constants';
 import type { FighterEntity, NinjaConfig, WorldState } from '../core/types';
 import type { SessionStatusInfo } from '../net/types';
 
-const portraitCache = new Map<string, HTMLImageElement>();
-
-export function getPortraitImage(url?: string): HTMLImageElement | null {
-  if (!url) return null;
-  let img = portraitCache.get(url);
-  if (!img) {
-    img = new Image();
-    img.src = url;
-    portraitCache.set(url, img);
+// Source rectangles in the 1536 by 1024 transparent portrait atlas.
+const portraits:Record<string,number[]> = {
+  shiqi_young:[100,136,348], goudie_puppy:[545,263,325], waigua_puppy:[1040,285,337]
+};
+const snow = new Image();
+snow.src='/assets/wanzi.png';
+const atlas = new Image();
+atlas.src='/assets/roster.png';
+export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:number,size:number){
+  if(id==='wanzi_puppy' && snow.naturalWidth){
+    ctx.drawImage(snow,80,0,815,815,x,y,size,size);
+    return;
   }
-  return img.complete && img.naturalWidth > 0 ? img : null;
+  if(!atlas.naturalWidth || !portraits[id])return;
+  const [sx,sy,w]=portraits[id];
+  ctx.drawImage(atlas,sx,sy,w,w,x,y,size,size);
 }
 
 function drawPlayerBar(
@@ -47,23 +52,7 @@ function drawPlayerBar(
   ctx.fill();
   ctx.clip();
 
-  const img = getPortraitImage(config.portraitUrl);
-  if (img) {
-    const iw = img.naturalWidth;
-    const ih = img.naturalHeight;
-    if (config.portraitCrop) {
-      const sx = iw * config.portraitCrop.x;
-      const sy = ih * config.portraitCrop.y;
-      const s = Math.min(iw, ih) * config.portraitCrop.size;
-      ctx.drawImage(img, sx, sy, s, s, avatarX, avatarY, avatarSize, avatarSize);
-    } else {
-      const srcH = Math.min(ih, iw * 0.95);
-      ctx.drawImage(img, 0, 0, iw, srcH, avatarX, avatarY, avatarSize, avatarSize);
-    }
-  } else {
-    ctx.fillStyle = fighter.slot === 0 ? '#f97316' : '#38bdf8';
-    ctx.fillRect(avatarX, avatarY, avatarSize, avatarSize);
-  }
+  drawPortrait(ctx,config.id,avatarX,avatarY,avatarSize);
   ctx.restore();
 
   ctx.strokeStyle =
@@ -108,8 +97,8 @@ function drawPlayerBar(
   // 血条填充
   const grad = ctx.createLinearGradient(barX, y, barX + barW, y);
   if (hpRatio > 0.35) {
-    grad.addColorStop(0, '#22c55e');
-    grad.addColorStop(1, '#84cc16');
+    grad.addColorStop(0, '#0f9586');
+    grad.addColorStop(1, '#5de6c1');
   } else {
     grad.addColorStop(0, '#ef4444');
     grad.addColorStop(1, '#f97316');
@@ -124,6 +113,7 @@ function drawPlayerBar(
 
   // 血量数字
   ctx.font = 'bold 11px monospace';
+  ctx.shadowColor='#001828';ctx.shadowBlur=4;
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = side === 'left' ? 'right' : 'left';
   ctx.fillText(
@@ -173,14 +163,14 @@ function drawPlayerBar(
         : barX + barW - 106 - (idx + 1) * bw - idx * 6;
     const by = y + barH + 4;
 
-    ctx.fillStyle = b.cd > 0 ? 'rgba(15, 23, 42, 0.85)' : b.color;
+    ctx.fillStyle = '#051427be';
     ctx.fillRect(bx, by, bw, bh);
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.strokeStyle = b.cd>0?'#657288':b.color;
     ctx.strokeRect(bx, by, bw, bh);
 
     ctx.font = 'bold 11px "Segoe UI", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = b.cd > 0 ? '#94a3b8' : '#0f172a';
+    ctx.fillStyle = b.cd > 0 ? '#f4b79c' : '#ecf9ff';
     const text = b.cd > 0 ? `${Math.ceil(b.cd / FIXED_FPS)}s` : b.label;
     ctx.fillText(text, bx + bw / 2, by + 14);
   });
@@ -196,6 +186,9 @@ export function renderHud(
   canvasWidth: number,
   canvasHeight: number
 ): void {
+  const shade=ctx.createLinearGradient(0,0,0,99);
+  shade.addColorStop(0,'#041325ee');shade.addColorStop(1,'#04132500');
+  ctx.fillStyle=shade;ctx.fillRect(0,0,canvasWidth,99);
   drawPlayerBar(ctx, world.fighters[0], configs[0], 'left', canvasWidth, status.localSlot === 0);
   drawPlayerBar(
     ctx,
@@ -210,14 +203,14 @@ export function renderHud(
   const seconds = Math.ceil(world.roundTimerFrames / FIXED_FPS);
   ctx.save();
   ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-  ctx.fillRect(canvasWidth / 2 - 32, 16, 64, 40);
-  ctx.strokeStyle = '#f59e0b';
+  ctx.beginPath();ctx.moveTo(436,0);ctx.lineTo(524,0);ctx.lineTo(508,48);ctx.lineTo(480,56);ctx.lineTo(452,48);ctx.closePath();ctx.fill();
+  ctx.strokeStyle = '#e6ba75';
   ctx.lineWidth = 2;
-  ctx.strokeRect(canvasWidth / 2 - 32, 16, 64, 40);
-  ctx.font = '900 23px monospace';
+  ctx.stroke();
+  ctx.font = 'italic 900 29px Georgia';
   ctx.fillStyle = seconds <= 10 ? '#f87171' : '#fef08a';
   ctx.textAlign = 'center';
-  ctx.fillText(String(seconds).padStart(2, '0'), canvasWidth / 2, 44);
+  ctx.fillText(String(seconds).padStart(2, '0'), canvasWidth / 2, 35);
   ctx.restore();
 
   // 连击大字
@@ -230,25 +223,11 @@ export function renderHud(
     drawComboBanner(ctx, canvasWidth - 44, 130, p1Combo, world.fighters[0].protectionActive, 'right');
   }
 
-  // 底部架构与联机同步状态条
+  if(status.mode!=='online')return;
   ctx.save();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-  ctx.fillRect(0, canvasHeight - 24, canvasWidth, 24);
-  ctx.font = '11px monospace';
-  ctx.fillStyle = '#cbd5e1';
-  ctx.textAlign = 'left';
-  const modeLabel =
-    status.mode === 'online'
-      ? `ONLINE 房间:${status.roomCode ?? '-'} | Ping:${status.pingMs ?? '--'}ms | Desync:${status.desyncCount}`
-      : status.mode === 'local2p'
-        ? 'LOCAL 2P 同屏对战'
-        : 'TRAINING 陪练 AI';
-  ctx.fillText(
-    `${modeLabel}  |  Frame:${world.frame}  |  Hash:0x${status.lastHash.toString(16).padStart(8, '0')}`,
-    12,
-    canvasHeight - 8
-  );
-
+  ctx.fillStyle='#071728bf';ctx.fillRect(0,canvasHeight-23,canvasWidth,23);
+  ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.textAlign='left';
+  ctx.fillText('房间 '+status.roomCode+'  ·  '+(status.pingMs??'—')+' ms',14,canvasHeight-7);
   if (status.waitingForFrame) {
     ctx.fillStyle = '#fbbf24';
     ctx.textAlign = 'right';
