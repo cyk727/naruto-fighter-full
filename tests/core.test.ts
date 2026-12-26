@@ -1,0 +1,381 @@
+import { describe, expect, it } from 'vitest';
+import { PROTOTYPE_FIGHTER } from '../src/content/fighterTemplate';
+import { GOUDIE_PUPPY_CONFIG } from '../src/content/fighters/goudiePuppy';
+import { SHIQI_YOUNG_CONFIG } from '../src/content/fighters/shiqiYoung';
+import { WAIGUA_PUPPY_CONFIG } from '../src/content/fighters/waiguaPuppy';
+import {
+  SUB_COOLDOWN_FRAMES,
+  computeWorldHash,
+  createInitialWorld,
+  stepWorld,
+  toFp,
+  InputBit,
+} from '../src/core';
+import type { FrameInputs, NinjaConfig } from '../src/core';
+import { LockstepDriver } from '../src/net/lockstepDriver';
+
+const CONFIGS: [NinjaConfig, NinjaConfig] = [
+  PROTOTYPE_FIGHTER,
+  PROTOTYPE_FIGHTER,
+];
+
+describe('2.5D Deterministic Fighting Core', () => {
+  it('produces byte-identical world hashes across independent runs with same inputs', () => {
+    const w1 = createInitialWorld(CONFIGS[0], CONFIGS[1]);
+    const w2 = createInitialWorld(CONFIGS[0], CONFIGS[1]);
+
+    const script: FrameInputs[] = [];
+    for (let f = 0; f < 240; f++) {
+      let p1 = InputBit.NONE;
+      let p2 = InputBit.NONE;
+      if (f < 50) p1 |= InputBit.RIGHT;
+      if (f === 52) p1 |= InputBit.ATTACK;
+      if (f === 61) p1 |= InputBit.ATTACK;
+      if (f === 71) p1 |= InputBit.SKILL2;
+      if (f === 80) p2 |= InputBit.SUBSTITUTE;
+      if (f >= 90 && f < 130) p2 |= InputBit.LEFT;
+      if (f === 132) p2 |= InputBit.SKILL1;
+      script.push({ p1, p2 });
+    }
+
+    for (const input of script) {
+      stepWorld(w1, input, CONFIGS);
+      stepWorld(w2, input, CONFIGS);
+    }
+
+    expect(computeWorldHash(w1)).toBe(computeWorldHash(w2));
+    expect(w1.fighters[0].hp).toBe(w2.fighters[0].hp);
+    expect(w1.fighters[1].hp).toBe(w2.fighters[1].hp);
+  });
+
+  it('triggers Substitution Jutsu (替身术) during hitstun, spawns a log decoy, and starts 15s cooldown', () => {
+    const world = createInitialWorld(CONFIGS[0], CONFIGS[1]);
+    world.fighters[0].x = toFp(500);
+    world.fighters[1].x = toFp(545);
+
+    stepWorld(world, { p1: InputBit.ATTACK, p2: InputBit.NONE }, CONFIGS);
+    for (let i = 0; i < 8; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, CONFIGS);
+    }
+    expect(world.fighters[1].state).toBe('HITSTUN');
+
+    stepWorld(world, { p1: InputBit.NONE, p2: InputBit.SUBSTITUTE }, CONFIGS);
+
+    expect(world.fighters[1].state).toBe('SUBSTITUTION');
+    expect(world.fighters[1].subCooldownFrames).toBe(SUB_COOLDOWN_FRAMES);
+    expect(world.fighters[1].invulnFrames).toBeGreaterThan(0);
+    expect(world.decoys.length).toBe(1);
+    expect(world.fighters[1].x).toBeLessThan(world.fighters[0].x);
+    expect(world.events.some((e) => e.type === 'SUBSTITUTION')).toBe(true);
+  });
+
+  it('respects 2.5D Z-axis separation (错位走位可躲避攻击)', () => {
+    const world = createInitialWorld(CONFIGS[0], CONFIGS[1]);
+    world.fighters[0].x = toFp(500);
+    world.fighters[1].x = toFp(545);
+    world.fighters[0].z = toFp(40);
+    world.fighters[1].z = toFp(130);
+
+    const startHp = world.fighters[1].hp;
+    stepWorld(world, { p1: InputBit.ATTACK, p2: InputBit.NONE }, CONFIGS);
+    for (let i = 0; i < 15; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, CONFIGS);
+    }
+    expect(world.fighters[1].hp).toBe(startHp);
+  });
+
+  it('triggers anti-infinite red protection (红保) once combo damage crosses threshold', () => {
+    const world = createInitialWorld(CONFIGS[0], CONFIGS[1]);
+    world.fighters[0].x = toFp(500);
+    world.fighters[1].x = toFp(540);
+    world.fighters[1].comboCount = 6;
+    world.fighters[1].comboDamage = 3300;
+    world.fighters[1].state = 'HITSTUN';
+    world.fighters[1].hitstunFrames = 30;
+
+    let triggered = false;
+    stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, CONFIGS);
+    for (let i = 0; i < 18; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, CONFIGS);
+      if (world.events.some((e) => e.type === 'PROTECTION_TRIGGERED')) {
+        triggered = true;
+        break;
+      }
+    }
+    expect(triggered).toBe(true);
+    expect(world.fighters[1].protectionActive).toBe(true);
+    expect(world.fighters[1].invulnFrames).toBeGreaterThan(0);
+  });
+
+  it('supports LockstepDriver snapshot rollback & deterministic resimulation', () => {
+    const driver = new LockstepDriver(CONFIGS, 2);
+    for (let f = 3; f <= 40; f++) {
+      driver.receiveBundle(f, {
+        p1: f % 10 === 0 ? InputBit.ATTACK : InputBit.RIGHT,
+        p2: InputBit.LEFT,
+      });
+    }
+    while (driver.world.frame < 40) {
+      const res = driver.stepIfReady();
+      expect(res.stepped).toBe(true);
+    }
+    const originalHash = computeWorldHash(driver.world);
+
+    const ok = driver.rollbackAndResimulate(20, 40);
+    expect(ok).toBe(true);
+    expect(computeWorldHash(driver.world)).toBe(originalHash);
+  });
+});
+
+describe('拾柒（小时候）专属战斗机制', () => {
+  const SHIQI_PAIR: [NinjaConfig, NinjaConfig] = [
+    SHIQI_YOUNG_CONFIG,
+    SHIQI_YOUNG_CONFIG,
+  ];
+
+  it('1技能掷刃未命中时短刀插地并禁用平A，用2技能突进捡起后解锁并释放强化平A', () => {
+    const world = createInitialWorld(SHIQI_YOUNG_CONFIG, SHIQI_YOUNG_CONFIG);
+    // 拉开足够远的距离确保 1 技能飞刀打空落地
+    world.fighters[0].x = toFp(260);
+    world.fighters[1].x = toFp(1200);
+
+    // 释放 1 技能掷刃
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, SHIQI_PAIR);
+    for (let i = 0; i < 45; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, SHIQI_PAIR);
+    }
+
+    // 刀已落在地上，角色处于无刀状态
+    expect(world.fighters[0].weaponDropped).toBe(true);
+    expect(world.groundItems.length).toBe(1);
+
+    // 丢刀期间按平A必须被禁用
+    stepWorld(world, { p1: InputBit.ATTACK, p2: InputBit.NONE }, SHIQI_PAIR);
+    expect(world.fighters[0].state).not.toBe('ATTACK');
+
+    // 使用 2 技能疾步突进 + 前进冲向地上的短刀将其捡起
+    stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, SHIQI_PAIR);
+    expect(world.fighters[0].state).toBe('ATTACK');
+    expect(world.fighters[0].currentMove).toBe('SKILL2');
+
+    let pickedUp = false;
+    for (let i = 0; i < 60; i++) {
+      stepWorld(world, { p1: InputBit.RIGHT, p2: InputBit.NONE }, SHIQI_PAIR);
+      if (!world.fighters[0].weaponDropped && world.fighters[0].empoweredBasicFrames > 0) {
+        pickedUp = true;
+        break;
+      }
+    }
+
+    expect(pickedUp).toBe(true);
+    expect(world.groundItems.length).toBe(0);
+
+    // 等 2 技能收招或直接按平A触发【强化平A】
+    for (let i = 0; i < 20; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, SHIQI_PAIR);
+    }
+    stepWorld(world, { p1: InputBit.ATTACK, p2: InputBit.NONE }, SHIQI_PAIR);
+    expect(world.fighters[0].currentMove).toBe('A_EMPOWERED');
+    expect(world.fighters[0].empoweredBasicFrames).toBe(0);
+  });
+
+  it('1技能掷刃命中敌人时短刀直接收回，不禁用平A', () => {
+    const world = createInitialWorld(SHIQI_YOUNG_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(610);
+
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, SHIQI_PAIR);
+    for (let i = 0; i < 30; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, SHIQI_PAIR);
+    }
+
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp);
+    expect(world.fighters[0].weaponDropped).toBe(false);
+    expect(world.groundItems.length).toBe(0);
+  });
+
+  it('3技能·刀分裂在4颗奥义豆时消耗查克拉并分裂发射5把灵光短刀', () => {
+    const world = createInitialWorld(SHIQI_YOUNG_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].chakra = 4;
+    world.fighters[0].x = toFp(300);
+    world.fighters[1].x = toFp(1200);
+
+    let spawnedDaggers = 0;
+    stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, SHIQI_PAIR);
+    expect(world.fighters[0].chakra).toBe(0);
+
+    for (let i = 0; i < 35; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, SHIQI_PAIR);
+      for (const ev of world.events) {
+        if (ev.type === 'PROJECTILE_SPAWN' && ev.kind === 'SPIRIT_DAGGER') {
+          spawnedDaggers += 1;
+        }
+      }
+    }
+
+    expect(spawnedDaggers).toBe(5);
+  });
+});
+
+describe('狗爹（小时候）专属战斗机制', () => {
+  const PAIR: [NinjaConfig, NinjaConfig] = [
+    GOUDIE_PUPPY_CONFIG,
+    SHIQI_YOUNG_CONFIG,
+  ];
+
+  it('1技能同时召唤歪瓜与丸子双线冲锋并命中敌人', () => {
+    const world = createInitialWorld(GOUDIE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(420);
+    world.fighters[1].x = toFp(620);
+
+    const spawned: string[] = [];
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 36; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+      for (const ev of world.events) {
+        if (ev.type === 'PROJECTILE_SPAWN') {
+          spawned.push(ev.kind);
+        }
+      }
+    }
+
+    expect(spawned).toContain('PUPPY_WAIGUA');
+    expect(spawned).toContain('PUPPY_WANZI');
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp);
+  });
+
+  it('2技能尾巴抓取命中时触发尾巴缠绕强控，未命中则无后续控制', () => {
+    // 命中分支
+    const wHit = createInitialWorld(GOUDIE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    wHit.fighters[0].x = toFp(500);
+    wHit.fighters[1].x = toFp(575);
+
+    let grabbed = false;
+    stepWorld(wHit, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 18; i++) {
+      stepWorld(wHit, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+      if (wHit.events.some((e) => e.type === 'TAIL_GRAB_HIT')) {
+        grabbed = true;
+        break;
+      }
+    }
+    expect(grabbed).toBe(true);
+    expect(wHit.fighters[1].grabbedByTailFrames).toBeGreaterThan(20);
+
+    // 未命中分支
+    const wMiss = createInitialWorld(GOUDIE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    wMiss.fighters[0].x = toFp(300);
+    wMiss.fighters[1].x = toFp(900);
+    stepWorld(wMiss, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 35; i++) {
+      stepWorld(wMiss, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(wMiss.fighters[1].grabbedByTailFrames).toBe(0);
+    expect(wMiss.fighters[0].state).toBe('IDLE');
+  });
+
+  it('3技能触发红眼狂暴：赋予600帧狂暴、移速与伤害提升且技能CD翻倍冷却', () => {
+    const world = createInitialWorld(GOUDIE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].chakra = 4;
+    world.fighters[0].skill1CooldownFrames = 200;
+
+    stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].berserkFrames).toBe(600);
+    expect(world.events.some((e) => e.type === 'BERSERK_START')).toBe(true);
+
+    // 推进 10 帧，狂暴期间技能 CD 应减少 20 帧（2x 冷却加速）
+    const cdBefore = world.fighters[0].skill1CooldownFrames;
+    for (let i = 0; i < 10; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(cdBefore - world.fighters[0].skill1CooldownFrames).toBe(20);
+  });
+
+  it('支持狗爹完整 5 段平A连招派生（A1→A2→A3→A4扑倒→A5击飞）', () => {
+    const world = createInitialWorld(GOUDIE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(980); // 空挥验证 5 段取消链
+
+    const seenMoves = new Set<string>();
+    for (let f = 0; f < 110; f++) {
+      const pressAttack = f % 10 === 0 ? InputBit.ATTACK : InputBit.NONE;
+      stepWorld(world, { p1: pressAttack, p2: InputBit.NONE }, PAIR);
+      if (world.fighters[0].currentMove) {
+        seenMoves.add(world.fighters[0].currentMove);
+      }
+    }
+
+    expect(seenMoves.has('A1')).toBe(true);
+    expect(seenMoves.has('A2')).toBe(true);
+    expect(seenMoves.has('A3')).toBe(true);
+    expect(seenMoves.has('A4')).toBe(true);
+    expect(seenMoves.has('A5')).toBe(true);
+  });
+});
+
+describe('歪瓜（小时候）专属战斗机制', () => {
+  const PAIR: [NinjaConfig, NinjaConfig] = [
+    WAIGUA_PUPPY_CONFIG,
+    SHIQI_YOUNG_CONFIG,
+  ];
+
+  it('1技能·外挂确定性随机触发三选一，且双端仿真结果与哈希完全一致', () => {
+    const w1 = createInitialWorld(WAIGUA_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    const w2 = createInitialWorld(WAIGUA_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+
+    stepWorld(w1, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+    stepWorld(w2, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+
+    const ev1 = w1.events.find((e) => e.type === 'CHEAT_TRIGGERED');
+    const ev2 = w2.events.find((e) => e.type === 'CHEAT_TRIGGERED');
+    expect(ev1).toBeDefined();
+    expect(ev1).toEqual(ev2);
+    expect(computeWorldHash(w1)).toBe(computeWorldHash(w2));
+
+    // 验证不同种子能覆盖全部 3 种外挂效果（无敌3s / 瞬身背后 / 加速5s）
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const w = createInitialWorld(WAIGUA_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+      w.rngState = seed * 9973;
+      stepWorld(w, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+      const ev = w.events.find((e) => e.type === 'CHEAT_TRIGGERED');
+      if (ev && ev.type === 'CHEAT_TRIGGERED') {
+        seen.add(ev.effect);
+      }
+    }
+    expect(seen.has('INVULN_3S')).toBe(true);
+    expect(seen.has('TELEPORT_BEHIND')).toBe(true);
+    expect(seen.has('SPEED_5S')).toBe(true);
+  });
+
+  it('2技能·寒冰哈气命中敌人造成伤害并施加减速，显著降低移动速度', () => {
+    const world = createInitialWorld(WAIGUA_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(610);
+
+    stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 30; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp);
+    expect(world.fighters[1].slowFrames).toBeGreaterThan(100);
+  });
+
+  it('3技能·召唤冰柱消耗4颗奥义豆，大范围砸落造成高伤并附带减速', () => {
+    const world = createInitialWorld(WAIGUA_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].chakra = 4;
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(595);
+
+    stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].chakra).toBe(0);
+
+    for (let i = 0; i < 45; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2000);
+    expect(world.fighters[1].slowFrames).toBeGreaterThan(100);
+  });
+});

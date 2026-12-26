@@ -1,0 +1,406 @@
+/**
+ * 核心类型定义（纯数据结构，无任何平台/DOM依赖，支持 JSON 序列化与快照回滚）
+ */
+
+export const enum InputBit {
+  NONE = 0,
+  LEFT = 1 << 0,
+  RIGHT = 1 << 1,
+  UP = 1 << 2,
+  DOWN = 1 << 3,
+  ATTACK = 1 << 4,
+  SKILL1 = 1 << 5,
+  SKILL2 = 1 << 6,
+  ULTIMATE = 1 << 7,
+  SUBSTITUTE = 1 << 8,
+}
+
+export type PlayerSlot = 0 | 1;
+export type Facing = 1 | -1;
+
+export type FighterState =
+  | 'IDLE'
+  | 'MOVE'
+  | 'ATTACK'
+  | 'HITSTUN'
+  | 'AIRBORNE'
+  | 'KNOCKDOWN'
+  | 'WAKEUP'
+  | 'SUBSTITUTION'
+  | 'KO';
+
+export type MoveSlot =
+  | 'A1'
+  | 'A2'
+  | 'A3'
+  | 'A4'
+  | 'A5'
+  | 'A_EMPOWERED'
+  | 'SKILL1'
+  | 'SKILL2'
+  | 'ULTIMATE';
+
+export type ProjectileKind =
+  | 'FIREBALL'
+  | 'SHURIKEN'
+  | 'WIND_WAVE'
+  | 'LIGHTNING'
+  | 'DAGGER'
+  | 'SPIRIT_DAGGER'
+  | 'PUPPY_WAIGUA'
+  | 'PUPPY_WANZI'
+  | 'ICE_BREATH';
+
+export type MoveVisualStyle =
+  | 'PUNCH'
+  | 'KICK'
+  | 'DASH'
+  | 'RASENGAN'
+  | 'CHIDORI'
+  | 'FIREBALL'
+  | 'DAGGER_THRUST'
+  | 'DAGGER_UPSLASH'
+  | 'DAGGER_DOWNSLASH'
+  | 'DAGGER_EMPOWERED'
+  | 'DAGGER_THROW'
+  | 'PUPPY_POUNCE'
+  | 'TAIL_SWEEP'
+  | 'CLAW_FLURRY'
+  | 'TAIL_GRAB'
+  | 'BERSERK_ROAR'
+  | 'WAIGUA_CHEAT'
+  | 'ICE_BREATH'
+  | 'ICE_PILLAR'
+  | 'ULTIMATE';
+
+export interface HitboxDef {
+  id: string;
+  startFrame: number;
+  endFrame: number;
+  /** 相对角色中心点（朝向为正）的 X 偏移（像素） */
+  offsetX: number;
+  /** 相对角色脚底 Y 的高度偏移（像素） */
+  offsetY: number;
+  width: number;
+  height: number;
+  /** Z 轴纵深判定半宽（像素） */
+  zHalfWidth: number;
+  damage: number;
+  hitstunFrames: number;
+  hitstopFrames: number;
+  /** 水平击退初速度（像素/帧，朝攻击者面向） */
+  knockbackX: number;
+  /** 浮空击飞初速度（像素/帧，0 表示平地硬直） */
+  launchY: number;
+  /** 是否具备扫地判定（可命中倒地目标） */
+  hitsGrounded: boolean;
+  forceKnockdown?: boolean;
+  /** 是否为抓取技（可破霸体并触发尾巴/束缚缠绕控制） */
+  isGrab?: boolean;
+  /** 命中后给敌人施加的减速帧数（如歪瓜寒冰哈气 / 冰柱） */
+  applySlowFrames?: number;
+  /** 命中获得的奥义豆数量（同一技能释放最多加一次） */
+  chakraGain: number;
+}
+
+export interface MotionImpulseDef {
+  frame: number;
+  /** 前进速度（像素/帧，按角色朝向计算） */
+  vx: number;
+  /** 垂直起跳速度（像素/帧） */
+  vy?: number;
+}
+
+export interface ProjectileSpawnDef {
+  frame: number;
+  kind: ProjectileKind;
+  offsetX: number;
+  offsetY: number;
+  /** 可选 Z 轴偏移（用于多刀扇形/排阵分裂齐射） */
+  offsetZ?: number;
+  speedX: number;
+  width: number;
+  height: number;
+  zHalfWidth: number;
+  lifetimeFrames: number;
+  maxHits: number;
+  hitIntervalFrames: number;
+  damage: number;
+  hitstunFrames: number;
+  hitstopFrames: number;
+  knockbackX: number;
+  launchY: number;
+  hitsGrounded: boolean;
+  forceKnockdown?: boolean;
+  chakraGain: number;
+  /** 若为 true，代表投掷自身主武器：飞行中丢刀，命中立刻收回，未命中则落地插在地上等待拾取 */
+  isWeaponThrow?: boolean;
+  isUltimate?: boolean;
+  applySlowFrames?: number;
+}
+
+export interface FrameWindow {
+  startFrame: number;
+  endFrame: number;
+}
+
+export interface CancelWindow extends FrameWindow {
+  nextMoves: MoveSlot[];
+}
+
+export interface MoveDef {
+  id: MoveSlot;
+  name: string;
+  totalFrames: number;
+  cooldownFrames: number;
+  chakraCost: number;
+  visualStyle: MoveVisualStyle;
+  cancelWindow?: CancelWindow;
+  invulnWindow?: FrameWindow;
+  superArmorWindow?: FrameWindow;
+  /** 施放招式时赋予角色红眼狂暴/觉醒变身帧数 */
+  grantBerserkFrames?: number;
+  /** 施放招式时触发确定性三选一外挂效果（无敌3s / 瞬身敌人身后 / 加速5s） */
+  randomCheatEffect?: boolean;
+  motions: MotionImpulseDef[];
+  hitboxes: HitboxDef[];
+  projectiles?: ProjectileSpawnDef[];
+}
+
+export interface NinjaConfig {
+  id: string;
+  name: string;
+  title: string;
+  /** 角色专属外观样式标识 */
+  appearance?: 'PROTOTYPE' | 'SHIQI_YOUNG' | 'GOUDIE_PUPPY' | 'WAIGUA_PUPPY';
+  /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
+  portraitUrl?: string;
+  /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */
+  portraitCrop?: { x: number; y: number; size: number };
+  /** 丢刀/无武器期间是否禁用普攻 */
+  disableNormalWithoutWeapon?: boolean;
+  primaryColor: string;
+  accentColor: string;
+  headbandColor: string;
+  maxHp: number;
+  moveSpeedX: number;
+  moveSpeedZ: number;
+  hurtbox: {
+    width: number;
+    height: number;
+    zHalfWidth: number;
+  };
+  moves: Partial<Record<MoveSlot, MoveDef>> & {
+    A1: MoveDef;
+    SKILL1: MoveDef;
+    SKILL2: MoveDef;
+    ULTIMATE: MoveDef;
+  };
+}
+
+export interface FighterEntity {
+  slot: PlayerSlot;
+  ninjaId: string;
+  /** 2.5D 定点数坐标（1/100 像素） */
+  x: number;
+  z: number;
+  y: number;
+  /** 定点数速度（1/100 像素/帧） */
+  vx: number;
+  vz: number;
+  vy: number;
+  facing: Facing;
+  hp: number;
+  maxHp: number;
+  chakra: number;
+  state: FighterState;
+  stateFrame: number;
+  currentMove: MoveSlot | null;
+  moveHitIds: string[];
+  moveGrantedChakra: boolean;
+  bufferedMove: MoveSlot | null;
+  hitstunFrames: number;
+  knockdownFrames: number;
+  invulnFrames: number;
+  protectionActive: boolean;
+  subCooldownFrames: number;
+  skill1CooldownFrames: number;
+  skill2CooldownFrames: number;
+  /** 当前是否处于丢刀/无武器状态（如拾柒 1 技能飞刀未回收） */
+  weaponDropped: boolean;
+  /** 捡起掉落武器后获得的强化平A剩余有效帧数 */
+  empoweredBasicFrames: number;
+  /** 红眼狂暴/觉醒状态剩余帧数 */
+  berserkFrames: number;
+  /** 被抓取/尾巴缠绕控制的剩余帧数 */
+  grabbedByTailFrames: number;
+  /** 加速 Buff 剩余帧数（如歪瓜 1 技能抽中加速 5s） */
+  speedBoostFrames: number;
+  /** 减速 Debuff 剩余帧数（如被歪瓜 2 技能寒气命中） */
+  slowFrames: number;
+  /** 当前承受的连击统计 */
+  comboCount: number;
+  comboDamage: number;
+  airHitsTaken: number;
+  prevInputBits: number;
+}
+
+export interface ProjectileEntity {
+  id: number;
+  ownerSlot: PlayerSlot;
+  kind: ProjectileKind;
+  x: number;
+  z: number;
+  y: number;
+  vx: number;
+  facing: Facing;
+  width: number;
+  height: number;
+  zHalfWidth: number;
+  remainingFrames: number;
+  hitsRemaining: number;
+  hitCooldownFrames: number;
+  hitIntervalFrames: number;
+  grantedChakra: boolean;
+  damage: number;
+  hitstunFrames: number;
+  hitstopFrames: number;
+  knockbackX: number;
+  launchY: number;
+  hitsGrounded: boolean;
+  forceKnockdown: boolean;
+  chakraGain: number;
+  isWeaponThrow: boolean;
+  isUltimate: boolean;
+  hasHitAnyTarget: boolean;
+  applySlowFrames: number;
+}
+
+export interface GroundItemEntity {
+  id: number;
+  ownerSlot: PlayerSlot;
+  kind: 'DAGGER';
+  x: number;
+  z: number;
+  y: number;
+  remainingFrames: number;
+  ageFrames: number;
+}
+
+export interface DecoyEntity {
+  id: number;
+  ownerSlot: PlayerSlot;
+  x: number;
+  z: number;
+  y: number;
+  remainingFrames: number;
+}
+
+export type GameEvent =
+  | {
+      type: 'HIT';
+      attackerSlot: PlayerSlot;
+      defenderSlot: PlayerSlot;
+      x: number;
+      z: number;
+      y: number;
+      damage: number;
+      comboCount: number;
+      isAir: boolean;
+      isUltimate: boolean;
+      blockedByArmor: boolean;
+    }
+  | {
+      type: 'SUBSTITUTION';
+      slot: PlayerSlot;
+      fromX: number;
+      fromZ: number;
+      toX: number;
+      toZ: number;
+    }
+  | {
+      type: 'PROTECTION_TRIGGERED';
+      slot: PlayerSlot;
+      x: number;
+      z: number;
+      y: number;
+    }
+  | {
+      type: 'ULTIMATE_CAST';
+      slot: PlayerSlot;
+      moveName: string;
+    }
+  | {
+      type: 'PROJECTILE_SPAWN';
+      kind: ProjectileKind;
+      x: number;
+      z: number;
+      y: number;
+    }
+  | {
+      type: 'WEAPON_DROP';
+      slot: PlayerSlot;
+      x: number;
+      z: number;
+    }
+  | {
+      type: 'WEAPON_PICKUP';
+      slot: PlayerSlot;
+      x: number;
+      z: number;
+      empowered: boolean;
+    }
+  | {
+      type: 'TAIL_GRAB_HIT';
+      attackerSlot: PlayerSlot;
+      defenderSlot: PlayerSlot;
+      x: number;
+      z: number;
+    }
+  | {
+      type: 'BERSERK_START';
+      slot: PlayerSlot;
+      x: number;
+      z: number;
+    }
+  | {
+      type: 'CHEAT_TRIGGERED';
+      slot: PlayerSlot;
+      effect: 'INVULN_3S' | 'TELEPORT_BEHIND' | 'SPEED_5S';
+      x: number;
+      z: number;
+    }
+  | {
+      type: 'KO';
+      winnerSlot: PlayerSlot | -1;
+    };
+
+export interface WorldState {
+  frame: number;
+  roundTimerFrames: number;
+  hitstopFrames: number;
+  nextEntityId: number;
+  /** 确定性 xorshift32 伪随机种子（保证联机双方随机技能结果完全一致） */
+  rngState: number;
+  winnerSlot: PlayerSlot | -1 | null;
+  fighters: [FighterEntity, FighterEntity];
+  projectiles: ProjectileEntity[];
+  decoys: DecoyEntity[];
+  groundItems: GroundItemEntity[];
+  /** 当前逻辑帧产生的表现层事件（每帧清空） */
+  events: GameEvent[];
+}
+
+export interface FrameInputs {
+  p1: number;
+  p2: number;
+}
+
+export interface Box3D {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  minZ: number;
+  maxZ: number;
+}
