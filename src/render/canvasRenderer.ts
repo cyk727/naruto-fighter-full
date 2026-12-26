@@ -1,13 +1,14 @@
+import { getEmoteDef, type EmoteId } from '../content/emotes';
 import { getIntroBanter, getVictoryBanter } from '../content/fighterBanter';
 import {drawBoheMoveVisual} from './fighters/bohe';
 import {drawSikongMoveVisual,drawThunderOrbProjectile} from './fighters/sikong';
 import {drawBasketballProjectile,drawXiaoheiziMoveVisual} from './fighters/xiaoheizi';
-import type {MinionEntity} from '../core/types';
+import type {MinionEntity, PlayerSlot} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
 import {drawGouyeMoveVisual,drawGroundCrackHazard} from './fighters/gouyeRenderer';
 import {advanceFeedback, paintImpact, zoomImpact, paintSkill} from './feedback';
 import {drawActor} from './actors';
-import { paintGarden } from './garden';
+import { paintStage, type StageId } from './stages';
 import {
   GROUND_WEAPON_LIFETIME_FRAMES,
   fromFp,
@@ -45,6 +46,8 @@ export class CanvasRenderer {
   public readonly camera = new Camera25D();
   public readonly vfx = new VfxSystem();
   public showDebugBoxes = false;
+  public stageId: StageId = 'MOON_GARDEN';
+  private activeEmotes: Array<{ emoteId: EmoteId; remaining: number; max: number } | null> = [null, null];
   // 高刷屏（90/120/144Hz）亚帧平滑插值快照 + 转身弹性缓冲 + 落地减震挤压
   private prevFighters: Array<{ x: number; y: number; z: number; facing: 1 | -1; ninjaId: string } | null> = [null, null];
   private prevProjectiles = new Map<number, { x: number; y: number; z: number }>();
@@ -92,7 +95,22 @@ export class CanvasRenderer {
     }
   }
 
+  public triggerEmote(slot: PlayerSlot, emoteId: EmoteId): void {
+    this.activeEmotes[slot] = { emoteId, remaining: 140, max: 140 };
+  }
+
+  public clearEmotes(): void {
+    this.activeEmotes = [null, null];
+  }
+
   public advance(world: WorldState): void {
+    for (const slot of [0, 1] as const) {
+      const em = this.activeEmotes[slot];
+      if (em) {
+        em.remaining -= 1;
+        if (em.remaining <= 0) this.activeEmotes[slot] = null;
+      }
+    }
     for (const slot of [0, 1] as const) {
       const f = world.fighters[slot];
       const prev = this.prevFighters[slot];
@@ -139,8 +157,8 @@ export class CanvasRenderer {
     zoomImpact(ctx,camX,interp);
     ctx.translate(this.camera.getRenderShakeX(interp), this.camera.getRenderShakeY(interp));
 
-    // 1. 决斗场背景与 2.5D 透视地面（120Hz 连续时间驱动飘云/花瓣）
-    paintGarden(ctx,camX,renderTime);
+    // 1. 决斗场多主题背景与 2.5D 透视地面（120Hz 连续时间驱动）
+    paintStage(ctx,this.stageId,camX,renderTime);
 
     const slot=this.camera.ultimateCasterSlot;
     const age=44-this.camera.ultimateFlashFrames;
@@ -201,10 +219,11 @@ export class CanvasRenderer {
       }
     }
 
-    // 3. 粒子与飘字特效 + 角色彩蛋互动台词气泡（全 120Hz 亚帧插值）
+    // 3. 粒子与飘字特效 + 角色彩蛋互动台词与实时快捷表情气泡（全 120Hz 亚帧插值）
     paintImpact(ctx,camX,interp);
     this.vfx.render(ctx, camX, GROUND_BASE_Y, interp);
     this.drawBanterBubbles(ctx, world, configs, camX);
+    this.drawEmoteBubbles(ctx, world, camX);
 
     ctx.restore();
     if(age<31)cutIn(ctx,configs[slot],age,slot);
@@ -771,10 +790,10 @@ export class CanvasRenderer {
     if (isIntro) {
       const [line1, line2] = getIntroBanter(configs[0].id, configs[1].id);
       const fade = world.frame > 160 ? Math.max(0, (185 - world.frame) / 25) : Math.min(1, (world.frame - 6) / 14);
-      if (world.frame <= 110) {
+      if (world.frame <= 110 && !this.activeEmotes[0]) {
         drawBubble(0, line1, fade);
       }
-      if (world.frame >= 48) {
+      if (world.frame >= 48 && !this.activeEmotes[1]) {
         const fade2 = world.frame > 160 ? fade : Math.min(1, (world.frame - 48) / 14);
         drawBubble(1, line2, fade2);
       }
@@ -782,7 +801,54 @@ export class CanvasRenderer {
       const winSlot = world.winnerSlot;
       const loseSlot = winSlot === 0 ? 1 : 0;
       const winLine = getVictoryBanter(configs[winSlot].id, configs[loseSlot].id);
-      drawBubble(winSlot, winLine, 0.96);
+      if (!this.activeEmotes[winSlot]) drawBubble(winSlot, winLine, 0.96);
+    }
+  }
+
+  private drawEmoteBubbles(
+    ctx: CanvasRenderingContext2D,
+    world: WorldState,
+    camX: number
+  ): void {
+    for (const slot of [0, 1] as const) {
+      const em = this.activeEmotes[slot];
+      if (!em) continue;
+      const def = getEmoteDef(em.emoteId);
+      const f = world.fighters[slot];
+      const age = em.max - em.remaining;
+      const pop = age < 10 ? 0.55 + 0.55 * Math.sin((age / 10) * Math.PI * 0.75) : 1;
+      const alpha = em.remaining < 24 ? em.remaining / 24 : 1;
+      const bob = Math.sin(age * 0.22) * 3;
+      const sx = Math.max(96, Math.min(864, fromFp(f.x) - camX));
+      const sy = GROUND_BASE_Y + fromFp(f.z) - fromFp(f.y) - 146 + bob;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(sx, sy);
+      ctx.scale(pop, pop);
+      const label = `${def.icon} ${def.text}`;
+      ctx.font = 'bold 13px "Segoe UI", "Microsoft YaHei", sans-serif';
+      const w = Math.min(248, ctx.measureText(label).width + 24);
+      const h = 32;
+      ctx.fillStyle = 'rgba(7, 16, 32, 0.94)';
+      ctx.strokeStyle = def.color;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h, w, h, 11);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-6, 0);
+      ctx.lineTo(0, 8);
+      ctx.lineTo(6, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, 0, -11, w - 16);
+      ctx.restore();
     }
   }
 

@@ -1,6 +1,8 @@
+import type { EmoteId } from '../content/emotes';
 import { getNinjaConfig } from '../content/registry';
 import type { ScrollId } from '../core/scrolls';
-import type { NinjaConfig, PlayerSlot, WorldState } from '../core/types';
+import type { MatchRule, NinjaConfig, PlayerSlot, WorldState } from '../core/types';
+import type { StageId } from '../render/stages';
 import { LockstepDriver } from './lockstepDriver';
 import type { ClientMessage, ServerMessage } from './protocol';
 import type { ISession, SessionStatusInfo, SessionTickResult } from './types';
@@ -8,7 +10,8 @@ import type { ISession, SessionStatusInfo, SessionTickResult } from './types';
 export interface OnlineSessionCallbacks {
   onStatusText: (text: string) => void;
   onRoomCreated: (roomCode: string) => void;
-  onMatchStart: (session: OnlineRoomSession) => void;
+  onMatchStart: (session: OnlineRoomSession, stageId?: StageId) => void;
+  onEmote?: (slot: PlayerSlot, emoteId: EmoteId) => void;
   onOpponentLeft: (reason: string) => void;
   onError: (message: string) => void;
 }
@@ -34,14 +37,14 @@ export class OnlineRoomSession implements ISession {
   private readonly maxRetries = 4;
   private readonly serverUrl: string;
   private readonly initialAction:
-    | { kind: 'create'; ninjaId: string; team?: string[]; scrollId?: ScrollId }
+    | { kind: 'create'; ninjaId: string; team?: string[]; scrollId?: ScrollId; stageId?: StageId; matchRule?: MatchRule }
     | { kind: 'join'; roomCode: string; ninjaId: string; team?: string[]; scrollId?: ScrollId };
   private readonly callbacks: OnlineSessionCallbacks;
 
   constructor(
     serverUrl: string,
     initialAction:
-      | { kind: 'create'; ninjaId: string; team?: string[]; scrollId?: ScrollId }
+      | { kind: 'create'; ninjaId: string; team?: string[]; scrollId?: ScrollId; stageId?: StageId; matchRule?: MatchRule }
       | { kind: 'join'; roomCode: string; ninjaId: string; team?: string[]; scrollId?: ScrollId },
     callbacks: OnlineSessionCallbacks
   ) {
@@ -80,6 +83,8 @@ export class OnlineRoomSession implements ISession {
           ninjaId: this.initialAction.ninjaId,
           team: this.initialAction.team,
           scrollId: this.initialAction.scrollId,
+          stageId: this.initialAction.stageId,
+          matchRule: this.initialAction.matchRule,
         });
       } else {
         this.send({
@@ -160,14 +165,18 @@ export class OnlineRoomSession implements ISession {
         this.localSlot = msg.slot;
         const p1Team = (msg.teams?.[0] ?? [msg.ninjas[0]]).map(getNinjaConfig);
         const p2Team = (msg.teams?.[1] ?? [msg.ninjas[1]]).map(getNinjaConfig);
-        this.driver = new LockstepDriver([p1Team, p2Team], msg.inputDelay, msg.scrolls);
+        this.driver = new LockstepDriver([p1Team, p2Team], msg.inputDelay, msg.scrolls, msg.matchRule ?? 'STANDARD');
         this.desyncCount = 0;
         this.callbacks.onStatusText(
           `匹配成功！房间 [${msg.roomCode}] · 你是 ${msg.slot === 0 ? '1P' : '2P'}`
         );
-        this.callbacks.onMatchStart(this);
+        this.callbacks.onMatchStart(this, msg.stageId);
         break;
       }
+
+      case 'EMOTE_BROADCAST':
+        this.callbacks.onEmote?.(msg.slot, msg.emoteId);
+        break;
 
       case 'FRAME_BUNDLE':
         this.driver.receiveBundle(msg.frame, { p1: msg.p1, p2: msg.p2 });
@@ -246,6 +255,10 @@ export class OnlineRoomSession implements ISession {
       stepped: res.stepped,
       events: res.events,
     };
+  }
+
+  public sendEmote(emoteId: EmoteId): void {
+    this.send({ type: 'EMOTE', emoteId });
   }
 
   public requestRematch(): void {

@@ -1,5 +1,8 @@
+import { EMOTE_LIST, isEmoteId } from '../src/content/emotes';
 import { BOHE_CAT_CONFIG } from '../src/content/fighters/boheCat';
 import { getIntroBanter, getVictoryBanter } from '../src/content/fighterBanter';
+import { MatchStatsTracker } from '../src/net/matchStats';
+import { getHomeStageForFighter, resolveStageId, STAGE_LIST } from '../src/render/stages';
 import { SIKONG_THUNDER_CONFIG } from '../src/content/fighters/sikongThunder';
 import { XIAOHEIZI_KUN_CONFIG } from '../src/content/fighters/xiaoheiziKun';
 import { getFighterSkillCard } from '../src/content/fighterSkillCards';
@@ -1274,5 +1277,74 @@ describe('6 大通用秘卷、练功房与角色彩蛋台词系统', () => {
       expect(intro.length).toBeGreaterThan(3);
       expect(win.length).toBeGreaterThan(3);
     }
+  });
+});
+
+describe('多地图主场、无限火力 URF、表情轮盘与 3v3 MVP 战绩系统', () => {
+  it('4 张主题决斗场与角色专属主场映射准确', () => {
+    expect(STAGE_LIST.length).toBe(4);
+    expect(getHomeStageForFighter('sikong_thunder')).toBe('THUNDER_PALACE');
+    expect(getHomeStageForFighter('xiaoheizi_kun')).toBe('KUN_COURT');
+    expect(getHomeStageForFighter('goudie_puppy')).toBe('SNOW_FOREST');
+    expect(getHomeStageForFighter('shiqi_young')).toBe('MOON_GARDEN');
+    expect(resolveStageId('RANDOM', 'shiqi_young', 5)).toBe('THUNDER_PALACE');
+  });
+
+  it('无限火力模式（URF）技能 CD 减半、每 150 帧自动回 1 豆且双端严格确定性同步', () => {
+    const pair: [NinjaConfig, NinjaConfig] = [SHIQI_YOUNG_CONFIG, GOUDIE_PUPPY_CONFIG];
+    const w1 = createInitialWorld(pair[0], pair[1], undefined, 'URF');
+    const w2 = createInitialWorld(pair[0], pair[1], undefined, 'URF');
+    w1.fighters[0].chakra = 1;
+    w2.fighters[0].chakra = 1;
+    w1.fighters[0].skill1CooldownFrames = 200;
+    w2.fighters[0].skill1CooldownFrames = 200;
+
+    for (let i = 0; i < 20; i++) {
+      stepWorld(w1, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      stepWorld(w2, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+    }
+    // 20 帧 URF 冷却应减少 40 帧（2x CD 速度）
+    expect(w1.fighters[0].skill1CooldownFrames).toBe(160);
+    expect(computeWorldHash(w1)).toBe(computeWorldHash(w2));
+
+    // 推进至第 150 帧自动回 1 豆
+    for (let i = 0; i < 135; i++) {
+      stepWorld(w1, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+    }
+    expect(w1.fighters[0].chakra).toBe(2);
+  });
+
+  it('6 款快捷嘲讽表情配置完整，且 MatchStatsTracker 正确统计伤害并颁发一穿三 MVP 称号', () => {
+    expect(EMOTE_LIST.length).toBe(6);
+    for (const em of EMOTE_LIST) {
+      expect(isEmoteId(em.id)).toBe(true);
+      expect(em.text.length).toBeGreaterThan(2);
+    }
+
+    const p1Team = [SIKONG_THUNDER_CONFIG, GOUDIE_PUPPY_CONFIG, NAIWA_FROG_CONFIG];
+    const p2Team = [SHIQI_YOUNG_CONFIG, WANZI_PUPPY_CONFIG, WAIGUA_PUPPY_CONFIG];
+    const w = createInitialWorld(p1Team, p2Team, undefined, 'URF');
+    const tracker = new MatchStatsTracker();
+
+    w.fighters[0].x = toFp(480);
+    w.fighters[1].x = toFp(560);
+    w.fighters[0].chakra = 4;
+    stepWorld(w, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, [p1Team[0], p2Team[0]], getNinjaConfig);
+    tracker.consumeFrame(w);
+    for (let i = 0; i < 65; i++) {
+      stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, [p1Team[0], p2Team[0]], getNinjaConfig);
+      tracker.consumeFrame(w);
+    }
+    // 模拟 P1 一穿三零阵亡获胜
+    w.winnerSlot = 0;
+    w.teams[0].defeatedCount = 0;
+    w.teams[1].defeatedCount = 3;
+
+    const summary = tracker.buildSummary(w, [p1Team[0], p2Team[0]], '雷云紫禁之巅');
+    expect(summary.players[0].ultimatesCast).toBe(1);
+    expect(summary.players[0].totalDamage).toBeGreaterThanOrEqual(5400);
+    expect(summary.isUrf).toBe(true);
+    expect(summary.mvpSlot).toBe(0);
+    expect(summary.mvpTitle).toContain('一穿三战神');
   });
 });

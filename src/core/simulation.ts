@@ -22,6 +22,7 @@ import { clampInt, stepFighterPhysics } from './physics';
 import type {
   FighterEntity,
   FrameInputs,
+  MatchRule,
   NinjaConfig,
   PlayerSlot,
   WorldState,
@@ -85,7 +86,8 @@ function createFighter(
 export function createInitialWorld(
   p1Input: NinjaConfig | NinjaConfig[],
   p2Input: NinjaConfig | NinjaConfig[],
-  scrolls: [ScrollId, ScrollId] = [DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL]
+  scrolls: [ScrollId, ScrollId] = [DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL],
+  matchRule: MatchRule = 'STANDARD'
 ): WorldState {
   const p1Team = Array.isArray(p1Input) ? p1Input : [p1Input];
   const p2Team = Array.isArray(p2Input) ? p2Input : [p2Input];
@@ -97,6 +99,7 @@ export function createInitialWorld(
     frame: 0,
     roundNumber: 1,
     roundTimerFrames: ROUND_TIME_FRAMES,
+    matchRule,
     roundTransitionFrames: 0,
     pendingRoundWinner: null,
     hitstopFrames: 0,
@@ -518,6 +521,7 @@ export function cloneWorldState(world: WorldState): WorldState {
     frame: world.frame,
     roundNumber: world.roundNumber,
     roundTimerFrames: world.roundTimerFrames,
+    matchRule: world.matchRule,
     roundTransitionFrames: world.roundTransitionFrames,
     pendingRoundWinner: world.pendingRoundWinner,
     hitstopFrames: world.hitstopFrames,
@@ -560,6 +564,7 @@ export function computeWorldHash(world: WorldState): number {
   mix(world.frame);
   mix(world.roundNumber);
   mix(world.roundTimerFrames);
+  mix(world.matchRule === 'URF' ? 1 : 0);
   mix(world.roundTransitionFrames);
   mix(world.pendingRoundWinner ?? 99);
   mix(world.hitstopFrames);

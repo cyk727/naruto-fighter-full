@@ -8,15 +8,17 @@ const portraits:Record<string,number[]> = {
   shiqi_young:[100,136,348], goudie_puppy:[545,263,325], waigua_puppy:[1040,285,337]
 };
 const newcomers:Record<string,HTMLImageElement>={}
-for(const [id,url] of Object.entries({sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
-  const img=new Image()
-  img.src=url
-  newcomers[id]=img
+if(typeof Image!=='undefined'){
+  for(const [id,url] of Object.entries({sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
+    const img=new Image()
+    img.src=url
+    newcomers[id]=img
+  }
 }
-const snow = new Image();
-snow.src='/assets/wanzi.png';
-const atlas = new Image();
-atlas.src='/assets/roster.png';
+const snow = typeof Image!=='undefined' ? new Image() : null;
+if(snow) snow.src='/assets/wanzi.png';
+const atlas = typeof Image!=='undefined' ? new Image() : null;
+if(atlas) atlas.src='/assets/roster.png';
 export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:number,size:number){
   const portrait=newcomers[id]
   if(portrait?.naturalWidth){
@@ -45,11 +47,11 @@ export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:n
     ctx.drawImage(portrait,0,0,d,d,x,y,size,size)
     return
   }
-  if(id==='wanzi_puppy' && snow.naturalWidth){
+  if(id==='wanzi_puppy' && snow?.naturalWidth){
     ctx.drawImage(snow,80,0,815,815,x,y,size,size);
     return;
   }
-  if(!atlas.naturalWidth || !portraits[id])return;
+  if(!atlas?.naturalWidth || !portraits[id])return;
   const [sx,sy,w]=portraits[id];
   ctx.drawImage(atlas,sx,sy,w,w,x,y,size,size);
 }
@@ -283,6 +285,11 @@ export function renderHud(
   ctx.fillStyle = seconds <= 10 ? '#f87171' : '#fef08a';
   ctx.textAlign = 'center';
   ctx.fillText(String(seconds).padStart(2, '0'), canvasWidth / 2, 35);
+  if (world.matchRule === 'URF') {
+    ctx.font = '900 10px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#facc15';
+    ctx.fillText('⚡无限火力', canvasWidth / 2, 51);
+  }
   ctx.restore();
 
   if(world.teams[0].rosterIds.length>1){

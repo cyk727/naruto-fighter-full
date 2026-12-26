@@ -10,8 +10,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#0f172a" />
     <title>忍界决斗场 · 月下枫庭</title>
-    <script type="module" crossorigin src="/assets/index-lYpj1d8Z.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DL1Vwqg8.css">
+    <script type="module" crossorigin src="/assets/index-BhRxCkum.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-B0Gg3H7v.css">
   </head>
   <body>
     <div id="app" class="app-shell">
@@ -34,6 +34,9 @@
         </div>
 
         <div class="toolbar-right">
+          <button id="btn-emote-toggle" class="pill-btn" title="打开快捷嘲讽/表情轮盘（快捷键 T）">
+            💬 表情
+          </button>
           <button id="btn-open-online" class="pill-btn highlight">
             好友联机
           </button>
@@ -68,13 +71,22 @@
             <button id="prac-reset-pos" class="prac-btn" type="button">复位</button>
           </div>
 
-          <!-- 对局结束浮层 -->
+          <!-- 快捷嘲讽 / 表情轮盘浮条（联机实时双端同步 + 专属音效） -->
+          <div id="emote-dock" class="emote-dock hidden" role="toolbar" aria-label="快捷表情"></div>
+
+          <!-- 对局结束 MVP 结算浮层 -->
           <section id="result-overlay" class="modal-overlay hidden">
-            <div class="modal-card compact">
+            <div class="modal-card result-mvp-card">
               <h2 id="result-title">K.O.</h2>
               <p id="result-subtitle"></p>
+              <div id="result-mvp-box" class="result-mvp-box">
+                <strong id="result-mvp-badge">🏆 决斗场 MVP</strong>
+                <span id="result-mvp-desc"></span>
+              </div>
+              <div id="result-stats-grid" class="result-stats-grid"></div>
               <div class="modal-actions">
                 <button id="btn-rematch" class="btn primary">再来一局</button>
+                <button id="btn-save-poster" class="btn accent" type="button">📸 保存战报图</button>
                 <button id="btn-result-solo" class="btn secondary">回到选角</button>
               </div>
             </div>
@@ -119,7 +131,7 @@
 
       <!-- 桌面端底部按键提示条（手机端自动隐藏） -->
       <footer class="desktop-footer">
-        <span><strong>1P:</strong> <code>WASD</code> 移动 · <code>J</code> 普攻 · <code>K</code> 1技能 · <code>L</code> 2技能 · <code>I</code> 奥义(4豆) · <code>O</code> 秘卷 · <code>U/Space</code> 替身</span>
+        <span><strong>1P:</strong> <code>WASD</code> 移动 · <code>J</code> 普攻 · <code>K</code> 1技能 · <code>L</code> 2技能 · <code>I</code> 奥义(4豆) · <code>O</code> 秘卷 · <code>U/Space</code> 替身 · <code>T</code> 表情</span>
         <span><strong>2P:</strong> <code>↑←↓→</code> 移动 · <code>Num1~6</code> 攻击/技能/替身/奥义/秘卷</span>
       </footer>
 
@@ -135,12 +147,19 @@
         <div class="match">
           <section id="roster-skill-card" role="dialog" aria-label="技能速查" hidden></section>
           <article id="one"></article>
-          <div class="duel"><strong>VS</strong><span>月下枫庭</span></div>
+          <div class="duel"><strong>VS</strong><button id="btn-stage-pick" class="stage-pick-btn" type="button" title="点击切换决斗场地图（含角色专属主场/随机抽图）">主场·月夜枫庭</button></div>
           <article id="two"></article>
         </div>
         <div class="deck">
           <div class="choices"><div class="choices-head"><label id="tag1"></label><button id="btn-p1-scroll" class="scroll-pick-btn" type="button" title="点击切换 1P 秘卷">秘卷·霸体</button></div><div id="p1-roster-list"></div></div>
-          <div class="launch"><button id="btn-apply-roster">开始对战</button><button id="room-entry">好友联机　↗</button></div>
+          <div class="launch">
+            <button id="btn-apply-roster">开始对战</button>
+            <div class="party-row">
+              <button id="btn-urf-toggle" class="party-pill" type="button" aria-pressed="false" title="无限火力：技能/秘卷CD减半 + 自动极速回豆">⚡ 无限火力</button>
+              <button id="btn-blind-random" class="party-pill random" type="button" title="双方随机盲抽角色+秘卷+地图，开打见分晓！">🎲 随机盲选</button>
+            </div>
+            <button id="room-entry">好友联机　↗</button>
+          </div>
           <div class="choices"><div class="choices-head"><label id="tag2"></label><button id="btn-p2-scroll" class="scroll-pick-btn" type="button" title="点击切换 2P 秘卷">秘卷·雷电击</button></div><div id="p2-roster-list"></div></div>
         </div>
       </section>

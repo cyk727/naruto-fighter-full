@@ -575,10 +575,14 @@ export interface TeamRosterState {
   scrollId: ScrollId;
 }
 
+export type MatchRule = 'STANDARD' | 'URF';
+
 export interface WorldState {
   frame: number;
   roundNumber: number;
   roundTimerFrames: number;
+  /** 对局规则：STANDARD 标准决斗场 / URF 无限火力（CD减半+自动回豆） */
+  matchRule: MatchRule;
   /** 3v3 决斗场小局换人过渡倒计时（> 0 时冻结战斗，结束后切换下位角色） */
   roundTransitionFrames: number;
   /** 刚刚结束的小局胜者（供换人结算与横幅展示使用） */

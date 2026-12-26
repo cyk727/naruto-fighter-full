@@ -526,10 +526,14 @@ export function stepFighterFSM(
   bits: number,
   opponentConfig: NinjaConfig = config
 ): void {
-  // 倒计时递减（红眼狂暴期间技能 CD 翻倍加快冷却）
+  // 倒计时递减（红眼狂暴期间技能 CD 翻倍加快冷却；无限火力 URF 模式全场 CD 再减半 + 每 2.5s 自动回 1 豆！）
+  const isUrf = world.matchRule === 'URF';
   if (fighter.invulnFrames > 0) fighter.invulnFrames -= 1;
-  if (fighter.subCooldownFrames > 0) fighter.subCooldownFrames -= 1;
-  const cdTick = fighter.berserkFrames > 0 ? 2 : 1;
+  if (fighter.subCooldownFrames > 0) {
+    const subTick = isUrf && world.frame % 2 === 0 ? 2 : 1;
+    fighter.subCooldownFrames = Math.max(0, fighter.subCooldownFrames - subTick);
+  }
+  const cdTick = (fighter.berserkFrames > 0 ? 2 : 1) * (isUrf ? 2 : 1);
   if (fighter.skill1CooldownFrames > 0) {
     fighter.skill1CooldownFrames = Math.max(0, fighter.skill1CooldownFrames - cdTick);
   }
@@ -538,6 +542,9 @@ export function stepFighterFSM(
   }
   if (fighter.scrollCooldownFrames > 0) {
     fighter.scrollCooldownFrames = Math.max(0, fighter.scrollCooldownFrames - cdTick);
+  }
+  if (isUrf && world.frame > 0 && world.frame % 150 === 0 && fighter.state !== 'KO' && fighter.chakra < MAX_CHAKRA) {
+    fighter.chakra += 1;
   }
   if (fighter.scrollArmorFrames > 0) fighter.scrollArmorFrames -= 1;
   if (fighter.skill2Stage2Frames > 0) fighter.skill2Stage2Frames -= 1;

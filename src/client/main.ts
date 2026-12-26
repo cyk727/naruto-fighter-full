@@ -21,6 +21,7 @@ document.addEventListener('click',e=>{
 });
 import './style.css';
 import './arena.css';
+import { EMOTE_LIST, getEmoteDef, type EmoteId } from '../content/emotes';
 import {
   DEFAULT_P1_TEAM_IDS,
   DEFAULT_P2_TEAM_IDS,
@@ -39,15 +40,25 @@ import { FIXED_DT_MS, ROUND_TIME_FRAMES } from '../core/constants';
 import {
   DEFAULT_P1_SCROLL,
   DEFAULT_P2_SCROLL,
+  SCROLL_LIST,
   getNextScrollId,
   getScrollDef,
   isScrollId,
 } from '../core/scrolls';
 import type { ScrollId } from '../core/scrolls';
+import type { MatchRule, PlayerSlot } from '../core/types';
 import { DEFAULT_PRACTICE_OPTIONS, LocalSession } from '../net/localSession';
+import { MatchStatsTracker, renderMatchPosterBlob, type MatchSummary } from '../net/matchStats';
 import { OnlineRoomSession } from '../net/onlineSession';
 import type { ISession, PracticeDummyMode, PracticeOptions } from '../net/types';
 import { CanvasRenderer } from '../render/canvasRenderer';
+import {
+  STAGE_CHOICE_ORDER,
+  getStageChoiceLabel,
+  getStageDef,
+  resolveStageId,
+  type StageChoice,
+} from '../render/stages';
 import { InputManager } from './inputManager';
 import { TouchControls } from './touchControls';
 
@@ -64,12 +75,21 @@ const btnApplyRoster = document.getElementById('btn-apply-roster') as HTMLButton
 const resultOverlay = document.getElementById('result-overlay') as HTMLElement;
 const resultTitle = document.getElementById('result-title') as HTMLElement;
 const resultSubtitle = document.getElementById('result-subtitle') as HTMLElement;
+const resultMvpBadge = document.getElementById('result-mvp-badge') as HTMLElement;
+const resultMvpDesc = document.getElementById('result-mvp-desc') as HTMLElement;
+const resultStatsGrid = document.getElementById('result-stats-grid') as HTMLElement;
+const btnSavePoster = document.getElementById('btn-save-poster') as HTMLButtonElement;
 
 const modePill = document.getElementById('mode-pill') as HTMLElement;
 const btnAiTier = document.getElementById('btn-ai-tier') as HTMLButtonElement;
 const btnRosterAiTier = document.getElementById('btn-roster-ai-tier') as HTMLButtonElement;
 const btnP1Scroll = document.getElementById('btn-p1-scroll') as HTMLButtonElement;
 const btnP2Scroll = document.getElementById('btn-p2-scroll') as HTMLButtonElement;
+const btnStagePick = document.getElementById('btn-stage-pick') as HTMLButtonElement;
+const btnUrfToggle = document.getElementById('btn-urf-toggle') as HTMLButtonElement;
+const btnBlindRandom = document.getElementById('btn-blind-random') as HTMLButtonElement;
+const btnEmoteToggle = document.getElementById('btn-emote-toggle') as HTMLButtonElement;
+const emoteDock = document.getElementById('emote-dock') as HTMLElement;
 const practicePanel = document.getElementById('practice-panel') as HTMLElement;
 const btnPracHp = document.getElementById('prac-hp') as HTMLButtonElement;
 const btnPracChakra = document.getElementById('prac-chakra') as HTMLButtonElement;
@@ -99,9 +119,16 @@ const inputManager = new InputManager(touchControls);
 const AI_TIER_STORAGE_KEY = 'naruto_fighter_ai_tier';
 const P1_SCROLL_KEY = 'naruto_fighter_p1_scroll';
 const P2_SCROLL_KEY = 'naruto_fighter_p2_scroll';
+const STAGE_STORAGE_KEY = 'naruto_fighter_stage_choice';
 let aiDifficulty: AiDifficulty = DEFAULT_AI_DIFFICULTY;
 let selectedScrolls: [ScrollId, ScrollId] = [DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL];
+let stageChoice: StageChoice = 'HOME';
+let matchRule: MatchRule = 'STANDARD';
+let draftStageChoice: StageChoice = 'HOME';
+let draftMatchRule: MatchRule = 'STANDARD';
 let practiceOptions: PracticeOptions = { ...DEFAULT_PRACTICE_OPTIONS };
+const matchStats = new MatchStatsTracker();
+let latestSummary: MatchSummary | null = null;
 try {
   const saved = window.localStorage.getItem(AI_TIER_STORAGE_KEY);
   if (isAiDifficulty(saved)) aiDifficulty = saved;
@@ -109,6 +136,11 @@ try {
   if (isScrollId(s1)) selectedScrolls[0] = s1;
   const s2 = window.localStorage.getItem(P2_SCROLL_KEY);
   if (isScrollId(s2)) selectedScrolls[1] = s2;
+  const st = window.localStorage.getItem(STAGE_STORAGE_KEY) as StageChoice | null;
+  if (st && STAGE_CHOICE_ORDER.includes(st)) {
+    stageChoice = st;
+    draftStageChoice = st;
+  }
 } catch {
   // 忽略隐私模式存储限制
 }
@@ -177,12 +209,13 @@ function syncPracticePanel(): void {
 function syncToolbarState(): void {
   const status = activeSession.getStatus();
   const aiMeta = getAiDifficultyMeta(aiDifficulty);
+  const urfTag = activeSession.getWorld().matchRule === 'URF' ? '·无限火力' : '';
   if (status.mode === 'online') {
-    modePill.textContent = `联机 ${status.roomCode ?? ''}`;
+    modePill.textContent = `联机 ${status.roomCode ?? ''}${urfTag}`;
     btnSwitchMode.textContent = '退联机';
     btnAiTier.classList.add('hidden');
   } else if (status.mode === 'local2p') {
-    modePill.textContent = '本地 2P';
+    modePill.textContent = `本地 2P${urfTag}`;
     btnSwitchMode.textContent = '练功房';
     btnAiTier.classList.add('hidden');
   } else if (status.mode === 'practice') {
@@ -192,7 +225,7 @@ function syncToolbarState(): void {
     btnAiTier.textContent = `AI:${aiMeta.shortName}`;
     btnAiTier.style.setProperty('--ai-color', aiMeta.color);
   } else {
-    modePill.textContent = '单人实战';
+    modePill.textContent = `单人实战${urfTag}`;
     btnSwitchMode.textContent = '切2P';
     btnAiTier.classList.remove('hidden');
     btnAiTier.textContent = `AI:${aiMeta.shortName}`;
@@ -228,6 +261,10 @@ function activateSession(session: ISession): void {
   }
   touchControls.resetAllInputs();
   activeSession = session;
+  matchStats.reset();
+  latestSummary = null;
+  renderer.clearEmotes();
+  emoteDock.classList.add('hidden');
   started=true; closeRoster();
   pendingOnline = null;
   resultShown = false;
@@ -242,8 +279,10 @@ function startLocal(mode: 'training' | 'local2p' | 'practice'): void {
     pendingOnline.dispose();
     pendingOnline = null;
   }
+  const p1Lead = teams[0][0];
+  renderer.stageId = resolveStageId(stageChoice, p1Lead, Date.now());
   activateSession(
-    new LocalSession(mode,[lineup(0),lineup(1)],aiDifficulty,selectedScrolls,practiceOptions)
+    new LocalSession(mode,[lineup(0),lineup(1)],aiDifficulty,selectedScrolls,practiceOptions,matchRule)
   );
 }
 
@@ -308,6 +347,10 @@ function refreshRosterModal(){
   btnP2Scroll.textContent = `秘卷·${s2Def.name}`;
   btnP2Scroll.style.setProperty('--scroll-color', s2Def.color);
   btnP2Scroll.title = `${s2Def.name}（${s2Def.tag}）：${s2Def.desc}`;
+  btnStagePick.textContent = getStageChoiceLabel(draftStageChoice, draft[0][0]);
+  btnUrfToggle.setAttribute('aria-pressed', String(draftMatchRule === 'URF'));
+  btnUrfToggle.textContent = draftMatchRule === 'URF' ? '⚡ 无限火力:开' : '⚡ 无限火力';
+  btnBlindRandom.hidden = live;
   byId('tag1').textContent = '1P  /  '+(live?'下局角色':'我方')+'　 A · D';
   byId('tag2').textContent = live?'本地对手':mode==='practice'?'木桩  /  练功靶　 ← · →':mode==='training'?`AI(${aiMeta.shortName})  /  陪练　 ← · →`:'2P  /  对手　 ← · →';
   btnApplyRoster.textContent = live?'保存选择':'开始对战';
@@ -353,7 +396,9 @@ function refreshRosterModal(){
 function openRoster(){
   touchControls.resetAllInputs();
   mode=activeSession.mode==='local2p'?'local2p':activeSession.mode==='practice'?'practice':'training';
-  draft=teams.map(ids=>ids.slice());draftScrolls=[selectedScrolls[0],selectedScrolls[1]];size=teamSize;positions.fill(0);
+  draft=teams.map(ids=>ids.slice());draftScrolls=[selectedScrolls[0],selectedScrolls[1]];
+  draftStageChoice=stageChoice;draftMatchRule=matchRule;
+  size=teamSize;positions.fill(0);
   btnCloseRoster.style.visibility=started?'visible':'hidden';
   rosterModal.classList.remove('hidden');
   document.querySelectorAll<HTMLElement>('.floating-toolbar,main').forEach(el=>el.inert=true);
@@ -395,8 +440,12 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
   const picking=!rosterModal.classList.contains('hidden');
   const team=picking?draft[0].slice(0,size):teams[0].slice(0,teamSize);
   const scrollId=picking?draftScrolls[0]:selectedScrolls[0];
+  const chosenStage=resolveStageId(picking?draftStageChoice:stageChoice,team[0],Date.now());
+  const chosenRule=picking?draftMatchRule:matchRule;
   const ninjaId=team[0];
-  const action=kind==='create'?{kind,ninjaId,team,scrollId} as const:{kind,ninjaId,team,scrollId,roomCode} as const;
+  const action=kind==='create'
+    ? {kind,ninjaId,team,scrollId,stageId:chosenStage,matchRule:chosenRule} as const
+    : {kind,ninjaId,team,scrollId,roomCode} as const;
 
   pendingOnline = new OnlineRoomSession(serverUrl, action, {
     onStatusText: (text) => setOnlineStatus(text, false),
@@ -415,7 +464,7 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
       setOnlineStatus(tip, false);
       showToast(`等待好友加入房间 ${code}...`, 0);
     },
-    onMatchStart: (session) => {
+    onMatchStart: (session, syncedStage) => {
       // 清理 URL 中的 room 参数，避免刷新误重进旧房间
       const cleanUrl = new URL(window.location.href);
       if (cleanUrl.searchParams.has('room')) {
@@ -423,9 +472,16 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
         cleanUrl.searchParams.delete('format');
         window.history.replaceState({}, '', cleanUrl.toString());
       }
+      renderer.stageId = syncedStage ?? resolveStageId('HOME', session.configs[0].id, 0);
       activateSession(session);
       const slot = session.getStatus().localSlot;
-      showToast(`好友已进房！你是 P${slot + 1}，开始决斗！`, 2600);
+      const stName = getStageDef(renderer.stageId).name;
+      const ruleTag = session.getWorld().matchRule === 'URF' ? ' · ⚡无限火力' : '';
+      showToast(`好友已进房！你是 P${slot + 1} · ${stName}${ruleTag}`, 2800);
+    },
+    onEmote: (slot: PlayerSlot, emoteId: EmoteId) => {
+      renderer.triggerEmote(slot, emoteId);
+      soundEngine.playEmoteSound(getEmoteDef(emoteId).sound);
     },
     onOpponentLeft: (reason) => {
       showToast(`${reason}，已切回单人实战`, 3200);
@@ -439,10 +495,47 @@ function startOnline(kind: 'create' | 'join', explicitCode?: string): void {
 }
 
 // 初始阵容与选角页保持一致。
-activeSession = new LocalSession('training',[lineup(0),lineup(1)],aiDifficulty,selectedScrolls,practiceOptions);
+renderer.stageId = resolveStageId(stageChoice, teams[0][0], Date.now());
+activeSession = new LocalSession('training',[lineup(0),lineup(1)],aiDifficulty,selectedScrolls,practiceOptions,matchRule);
 syncToolbarState();
 refreshRosterModal();
 if(location.protocol==='file:')btnOpenOnline.hidden=true;
+
+// 初始化快捷嘲讽 / 表情轮盘按钮
+const fireEmote = (emoteId: EmoteId) => {
+  emoteDock.classList.add('hidden');
+  if (activeSession instanceof OnlineRoomSession) {
+    activeSession.sendEmote(emoteId);
+  } else {
+    renderer.triggerEmote(activeSession.getStatus().localSlot, emoteId);
+    soundEngine.playEmoteSound(getEmoteDef(emoteId).sound);
+  }
+};
+for (const em of EMOTE_LIST) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'emote-btn';
+  b.style.borderColor = `${em.color}66`;
+  b.textContent = `${em.icon} ${em.label}`;
+  b.title = em.text;
+  b.onclick = () => fireEmote(em.id);
+  emoteDock.append(b);
+}
+btnEmoteToggle.addEventListener('click', () => {
+  emoteDock.classList.toggle('hidden');
+});
+window.addEventListener('keydown', (e) => {
+  if (
+    e.code === 'KeyT' &&
+    rosterModal.classList.contains('hidden') &&
+    onlineModal.classList.contains('hidden') &&
+    resultOverlay.classList.contains('hidden') &&
+    !(e.target instanceof HTMLInputElement)
+  ) {
+    e.preventDefault();
+    emoteDock.classList.toggle('hidden');
+  }
+});
 
 // 2. 如果是从好友邀请链接 (?room=XXXXXX) 打开，后台直接自动加入房间！
 const urlRoom = new URLSearchParams(window.location.search).get('room');
@@ -465,6 +558,56 @@ const cycleDraftScroll = (side: 0 | 1) => {
 };
 btnP1Scroll.addEventListener('click', () => cycleDraftScroll(0));
 btnP2Scroll.addEventListener('click', () => cycleDraftScroll(1));
+
+btnStagePick.addEventListener('click', () => {
+  const idx = STAGE_CHOICE_ORDER.indexOf(draftStageChoice);
+  draftStageChoice = STAGE_CHOICE_ORDER[(idx + 1) % STAGE_CHOICE_ORDER.length];
+  refreshRosterModal();
+  const label = getStageChoiceLabel(draftStageChoice, draft[0][0]);
+  showToast(`已切换决斗场：${label}`, 1800);
+});
+
+btnUrfToggle.addEventListener('click', () => {
+  draftMatchRule = draftMatchRule === 'URF' ? 'STANDARD' : 'URF';
+  refreshRosterModal();
+  showToast(
+    draftMatchRule === 'URF'
+      ? '⚡ 无限火力已开启：技能/秘卷 CD 减半 + 每 2.5 秒自动回豆！'
+      : '已切回标准决斗场赛制',
+    2400
+  );
+});
+
+const pickDistinctRandom = (pool: string[], count: number): string[] => {
+  const copy = [...pool];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, count);
+};
+
+btnBlindRandom.addEventListener('click', () => {
+  void enterLandscape();
+  const pool = cast.map((c) => c.id);
+  const p1Rand = pickDistinctRandom(pool, 3);
+  const p2Rand = pickDistinctRandom(pool, 3);
+  teams = [p1Rand, p2Rand];
+  teamSize = size;
+  selectedScrolls = [
+    SCROLL_LIST[Math.floor(Math.random() * SCROLL_LIST.length)].id,
+    SCROLL_LIST[Math.floor(Math.random() * SCROLL_LIST.length)].id,
+  ];
+  stageChoice = 'RANDOM';
+  matchRule = draftMatchRule;
+  closeRoster();
+  startLocal(mode);
+  const st = getStageDef(renderer.stageId).name;
+  showToast(
+    `🎲 随机盲选开战！${st} · P1首发[${getNinjaConfig(p1Rand[0]).name}] VS P2首发[${getNinjaConfig(p2Rand[0]).name}]`,
+    3200
+  );
+});
 
 const updatePracticeOpt = (patch: Partial<PracticeOptions>) => {
   practiceOptions = { ...practiceOptions, ...patch };
@@ -506,6 +649,9 @@ btnSwitchMode.addEventListener('click', () => {
 
 btnQuickReset.addEventListener('click', () => {
   touchControls.resetAllInputs();
+  matchStats.reset();
+  latestSummary = null;
+  renderer.clearEmotes();
   activeSession.requestRematch();
   if (activeSession.mode !== 'online') {
     resultOverlay.classList.add('hidden');
@@ -531,12 +677,15 @@ btnApplyRoster.onclick=()=>{
   void enterLandscape();
   teams=draft.map(ids=>ids.slice());teamSize=size;
   selectedScrolls=[draftScrolls[0],draftScrolls[1]];
+  stageChoice=draftStageChoice;
+  matchRule=draftMatchRule;
   try {
     window.localStorage.setItem(P1_SCROLL_KEY, selectedScrolls[0]);
     window.localStorage.setItem(P2_SCROLL_KEY, selectedScrolls[1]);
+    window.localStorage.setItem(STAGE_STORAGE_KEY, stageChoice);
   } catch { /* ignore */ }
   closeRoster();
-  if(activeSession.mode==='online') showToast('下次建房或加入时使用新角色与秘卷');
+  if(activeSession.mode==='online') showToast('下次建房或加入时使用新角色、秘卷与地图');
   else startLocal(mode);
 };
 byId('room-entry').onclick=()=>{
@@ -624,6 +773,9 @@ btnFullscreen.addEventListener('click', async () => {
 
 document.getElementById('btn-rematch')?.addEventListener('click', () => {
   touchControls.resetAllInputs();
+  matchStats.reset();
+  latestSummary = null;
+  renderer.clearEmotes();
   activeSession.requestRematch();
   if (activeSession.mode !== 'online') {
     resultOverlay.classList.add('hidden');
@@ -631,6 +783,37 @@ document.getElementById('btn-rematch')?.addEventListener('click', () => {
   } else {
     resultSubtitle.textContent = '已发送再来一局请求，等待好友确认...';
   }
+});
+
+btnSavePoster.addEventListener('click', async () => {
+  if (!latestSummary) return;
+  const blob = await renderMatchPosterBlob(latestSummary, (id) => getNinjaConfig(id).name);
+  if (!blob) {
+    showToast('战报图生成失败，请重试', 2000);
+    return;
+  }
+  const fileName = `naruto-fighter-mvp-${Date.now()}.png`;
+  const file = new File([blob], fileName, { type: 'image/png' });
+  const nav = navigator as Navigator & { canShare?: (d: { files?: File[] }) => boolean };
+  if (typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
+    try {
+      await nav.share({
+        title: `忍界决斗场战报 · ${latestSummary.mvpTitle}`,
+        text: latestSummary.mvpSubtitle,
+        files: [file],
+      });
+      return;
+    } catch {
+      // 用户取消系统分享则自动回落到本地下载
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  showToast('📸 战报图已保存！快发群里炫耀吧', 2400);
 });
 
 document.getElementById('btn-result-solo')?.addEventListener('click', () => {
@@ -649,6 +832,7 @@ function advanceMatch(session:ISession){
     prepareActors(session.configs.map(c=>c.appearance??''));
   }
   soundEngine.consumeFrame(world,session.configs);
+  matchStats.consumeFrame(world);
   renderer.advance(world);
 }
 let liveFps = 60;
@@ -696,14 +880,39 @@ function loop(now: number): void {
 
   if (world.winnerSlot !== null && !resultShown) {
     resultShown = true;
+    const summary = matchStats.buildSummary(
+      world,
+      activeSession.configs,
+      getStageDef(renderer.stageId).name
+    );
+    latestSummary = summary;
     resultOverlay.classList.remove('hidden');
     if (world.winnerSlot === -1) {
       resultTitle.textContent = '平局 DRAW';
-      resultSubtitle.textContent = '时间到，双方剩余血量相同！';
+      resultSubtitle.textContent = `${summary.stageName} · 历时 ${summary.durationSec} 秒`;
     } else {
       resultTitle.textContent = `P${world.winnerSlot + 1} 胜出!`;
-      resultSubtitle.textContent = `本局共历时 ${Math.round(world.frame / 60)} 秒（${world.frame} 帧）`;
+      resultSubtitle.textContent = `${summary.isTeam3v3 ? '3v3 车轮战' : '1v1 单挑'}${summary.isUrf ? ' · ⚡无限火力' : ''} · ${summary.stageName} · ${summary.durationSec} 秒`;
     }
+    resultMvpBadge.textContent = `P${summary.mvpSlot + 1} · ${summary.mvpTitle}`;
+    resultMvpDesc.textContent = summary.mvpSubtitle;
+
+    const [s1, s2] = summary.players;
+    const rows: Array<[string, number, number]> = [
+      ['总输出伤害', s1.totalDamage, s2.totalDamage],
+      ['最高连击 HIT', s1.maxComboHits, s2.maxComboHits],
+      ['单套最高伤害', s1.maxComboDamage, s2.maxComboDamage],
+      ['奥义施放次数', s1.ultimatesCast, s2.ultimatesCast],
+      ['完美格挡 / 替身', s1.perfectGuards + s1.substitutionsUsed, s2.perfectGuards + s2.substitutionsUsed],
+    ];
+    resultStatsGrid.innerHTML = rows
+      .map(
+        ([label, v1, v2]) =>
+          `<span class="stat-p1${v1 >= v2 && v1 > 0 ? ' stat-win' : ''}">${v1}</span>` +
+          `<span class="stat-label">${label}</span>` +
+          `<span class="stat-p2${v2 >= v1 && v2 > 0 ? ' stat-win' : ''}">${v2}</span>`
+      )
+      .join('');
   } else if (world.winnerSlot === null && resultShown) {
     resultShown = false;
     resultOverlay.classList.add('hidden');

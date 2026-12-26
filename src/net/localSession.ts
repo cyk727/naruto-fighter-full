@@ -11,7 +11,7 @@ import {
   createInitialWorld,
   stepWorld,
 } from '../core/simulation';
-import type { NinjaConfig, WorldState } from '../core/types';
+import type { MatchRule, NinjaConfig, WorldState } from '../core/types';
 import { InputBit } from '../core/types';
 import type {
   ComboStats,
@@ -35,6 +35,7 @@ export class LocalSession implements ISession {
   public readonly mode: 'training' | 'local2p' | 'practice';
   private readonly teams: [NinjaConfig[], NinjaConfig[]];
   private readonly scrolls: [ScrollId, ScrollId];
+  private readonly matchRule: MatchRule;
   private readonly roster = new Map<string, NinjaConfig>();
   private resolve = (id: string) => this.roster.get(id)!;
   private aiDifficulty: AiDifficulty;
@@ -56,17 +57,19 @@ export class LocalSession implements ISession {
     configs: [NinjaConfig | NinjaConfig[], NinjaConfig | NinjaConfig[]],
     aiDifficulty: AiDifficulty = DEFAULT_AI_DIFFICULTY,
     scrolls: [ScrollId, ScrollId] = [DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL],
-    practiceOpts?: Partial<PracticeOptions>
+    practiceOpts?: Partial<PracticeOptions>,
+    matchRule: MatchRule = 'STANDARD'
   ) {
     this.mode = mode;
     const t0 = Array.isArray(configs[0]) ? configs[0] : [configs[0]];
     const t1 = Array.isArray(configs[1]) ? configs[1] : [configs[1]];
     this.teams = [t0, t1];
     this.scrolls = [scrolls[0], scrolls[1]];
+    this.matchRule = matchRule;
     this.aiDifficulty = aiDifficulty;
     this.practiceOpts = { ...DEFAULT_PRACTICE_OPTIONS, ...practiceOpts };
     for (const c of [...t0, ...t1]) this.roster.set(c.id, c);
-    this.world = createInitialWorld(t0, t1, this.scrolls);
+    this.world = createInitialWorld(t0, t1, this.scrolls, this.matchRule);
     if (mode === 'practice') {
       this.world.fighters[1].x = toFp(680);
     }
@@ -108,7 +111,7 @@ export class LocalSession implements ISession {
   public resetPositions(): void {
     const preservedMaxHits = this.comboStats.maxHits;
     const preservedMaxDmg = this.comboStats.maxComboDamage;
-    this.world = createInitialWorld(this.teams[0], this.teams[1], this.scrolls);
+    this.world = createInitialWorld(this.teams[0], this.teams[1], this.scrolls, this.matchRule);
     if (this.mode === 'practice') {
       this.world.fighters[1].x = toFp(680);
     }
@@ -262,7 +265,7 @@ export class LocalSession implements ISession {
   }
 
   public requestRematch(): void {
-    this.world = createInitialWorld(this.teams[0], this.teams[1], this.scrolls);
+    this.world = createInitialWorld(this.teams[0], this.teams[1], this.scrolls, this.matchRule);
     if (this.mode === 'practice') {
       this.world.fighters[1].x = toFp(680);
     }

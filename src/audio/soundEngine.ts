@@ -1,3 +1,4 @@
+import type { EmoteDef } from '../content/emotes';
 import type { GameEvent, NinjaConfig, ProjectileKind, WorldState } from '../core/types';
 import { playNaiwaBellyLaugh, playNaiwaManiacalLaugh } from '../render/fighters/naiwaSound';
 import { BgmEngine } from './bgmEngine';
@@ -729,6 +730,32 @@ export class SoundEngine {
       sGain.connect(ctx.destination);
       sub.start(t);
       sub.stop(t + 0.3);
+    }
+  }
+
+  public playEmoteSound(kind: EmoteDef['sound']): void {
+    if (this.muted) return;
+    this.unlock();
+    switch (kind) {
+      case 'laugh':
+        playNaiwaBellyLaugh(this.getContext());
+        break;
+      case 'thunder':
+        this.playThunderZap();
+        break;
+      case 'kun':
+        this.playBasketballBounce();
+        this.playChime([523, 659, 784], 0.045, 0.14);
+        break;
+      case 'taunt':
+        this.playChime([440, 554, 494, 659], 0.05, 0.14);
+        break;
+      case 'gg':
+        this.playChime([523, 659, 784, 1046], 0.055, 0.16);
+        break;
+      case 'sweat':
+        this.playChime([620, 480], 0.07, 0.13);
+        break;
     }
   }
 

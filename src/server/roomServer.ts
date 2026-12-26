@@ -3,10 +3,12 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
+import { isEmoteId } from '../content/emotes';
 import type { ClientMessage, ServerMessage } from '../net/protocol';
 import { DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL, isScrollId } from '../core/scrolls';
 import type { ScrollId } from '../core/scrolls';
-import type { PlayerSlot } from '../core/types';
+import type { MatchRule, PlayerSlot } from '../core/types';
+import { isStageId, type StageId } from '../render/stages';
 
 import { listNinjas } from '../content/registry';
 const roster = new Set(listNinjas().map(c=>c.id));
@@ -28,6 +30,8 @@ interface RoomState {
   code: string;
   players: [RoomPlayer | null, RoomPlayer | null];
   inputDelay: number;
+  stageId: StageId;
+  matchRule: MatchRule;
   frameInputs: Map<number, [number | undefined, number | undefined]>;
   checksums: Map<number, [number | undefined, number | undefined]>;
 }
@@ -90,6 +94,8 @@ function startMatch(room: RoomState): void {
     ninjas,
     teams,
     scrolls,
+    stageId: room.stageId,
+    matchRule: room.matchRule,
     inputDelay: room.inputDelay,
   });
   sendJson(p1.ws, {
@@ -99,6 +105,8 @@ function startMatch(room: RoomState): void {
     ninjas,
     teams,
     scrolls,
+    stageId: room.stageId,
+    matchRule: room.matchRule,
     inputDelay: room.inputDelay,
   });
 }
@@ -214,6 +222,8 @@ wss.on('connection', (ws) => {
           code,
           players: [player, null],
           inputDelay: 2,
+          stageId: isStageId(msg.stageId) ? msg.stageId : 'MOON_GARDEN',
+          matchRule: msg.matchRule === 'URF' ? 'URF' : 'STANDARD',
           frameInputs: new Map(),
           checksums: new Map(),
         };
@@ -293,6 +303,16 @@ wss.on('connection', (ws) => {
           sendJson(p1.ws, bundle);
           room.frameInputs.delete(msg.frame);
         }
+        break;
+      }
+
+      case 'EMOTE': {
+        const meta = socketToRoom.get(ws);
+        if (!meta || !isEmoteId(msg.emoteId)) return;
+        const { room, slot } = meta;
+        const broadcast: ServerMessage = { type: 'EMOTE_BROADCAST', slot, emoteId: msg.emoteId };
+        if (room.players[0]) sendJson(room.players[0].ws, broadcast);
+        if (room.players[1]) sendJson(room.players[1].ws, broadcast);
         break;
       }
 

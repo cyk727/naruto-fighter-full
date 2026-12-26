@@ -5,7 +5,7 @@ import {
   stepWorld,
 } from '../core/simulation';
 import type { ScrollId } from '../core/scrolls';
-import type { FrameInputs, GameEvent, NinjaConfig, WorldState } from '../core/types';
+import type { FrameInputs, GameEvent, MatchRule, NinjaConfig, WorldState } from '../core/types';
 import { InputBit } from '../core/types';
 
 export interface LockstepStepResult {
@@ -32,7 +32,8 @@ export class LockstepDriver {
   constructor(
     configs: [NinjaConfig | NinjaConfig[], NinjaConfig | NinjaConfig[]],
     inputDelay = 2,
-    scrolls?: [ScrollId, ScrollId]
+    scrolls?: [ScrollId, ScrollId],
+    matchRule: MatchRule = 'STANDARD'
   ) {
     const t0 = Array.isArray(configs[0]) ? configs[0] : [configs[0]];
     const t1 = Array.isArray(configs[1]) ? configs[1] : [configs[1]];
@@ -42,7 +43,7 @@ export class LockstepDriver {
     }
 
     this.inputDelay = Math.max(0, inputDelay);
-    this.world = createInitialWorld(t0, t1, scrolls);
+    this.world = createInitialWorld(t0, t1, scrolls, matchRule);
     this.snapshots.set(0, cloneWorldState(this.world));
     this.lastHash = computeWorldHash(this.world);
 
