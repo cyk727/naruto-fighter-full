@@ -1,6 +1,6 @@
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
-import type { Atlas } from '../actors';
+import { isMobileDevice, type Atlas } from '../actors';
 
 type Rect = readonly [number, number, number, number];
 
@@ -303,23 +303,28 @@ export function drawSikong(
     height = 1 + 0.016 * Math.sin(timeFrac * 0.095);
   }
 
-  // 全状态 4 通道平滑过渡（IDLE ↔ MOVE ↔ ATTACK ↔ WAKEUP）+ 2 帧姿态微溶图残影
+  // 仅在逻辑帧推进时更新平滑器，120Hz 亚帧绘制不覆写状态（消除微抖动与移动端冗余重绘）
   const prev = origins.get(f);
+  const sameFrame = prev && prev.frame === time;
   let ghost: NonNullable<ReturnType<typeof origins.get>>['ghost'];
   if (prev && prev.face === f.facing && time >= prev.frame && time - prev.frame < 5 && f.state !== 'KO' && f.state !== 'KNOCKDOWN') {
     const dt = Math.max(0, time - prev.frame);
-    const weight = dt === 0 ? 1 : 1 - Math.pow(0.42, dt);
-    x = prev.x + (x - prev.x) * weight;
-    lift = prev.y + (lift - prev.y) * weight;
-    tilt = prev.tilt + (tilt - prev.tilt) * weight;
-    height = prev.height + (height - prev.height) * weight;
+    if (!sameFrame) {
+      const weight = 1 - Math.pow(0.42, dt);
+      x = prev.x + (x - prev.x) * weight;
+      lift = prev.y + (lift - prev.y) * weight;
+      tilt = prev.tilt + (tilt - prev.tilt) * weight;
+      height = prev.height + (height - prev.height) * weight;
+    }
     ghost = prev.ghost;
     if (dt > 0 && ghost) ghost = ghost.ttl > dt ? { ...ghost, ttl: ghost.ttl - dt } : undefined;
-    if (dt > 0 && dt <= 2 && prev.pose !== pose && (f.state === 'ATTACK' || f.state === 'MOVE')) {
+    if (!isMobileDevice && dt > 0 && dt <= 2 && prev.pose !== pose && (f.state === 'ATTACK' || f.state === 'MOVE')) {
       ghost = { pose: prev.pose, x: prev.x, y: prev.y, tilt: prev.tilt, height: prev.height, ttl: 2 };
     }
   }
-  origins.set(f, { frame: time, x, y: lift, tilt, height, face: f.facing, pose, ghost });
+  if (!sameFrame) {
+    origins.set(f, { frame: time, x, y: lift, tilt, height, face: f.facing, pose, ghost });
+  }
 
   const { image, ratio } = base;
   const scale = 0.62;
@@ -357,7 +362,7 @@ export function drawSikong(
   }
 
   c.imageSmoothingEnabled = true;
-  c.imageSmoothingQuality = ratio === 1 ? 'high' : 'low';
+  c.imageSmoothingQuality = isMobileDevice ? 'low' : 'high';
 
   const paintPose = (pId: number, px: number, plift: number, ptilt: number, pheight: number) => {
     const [sx, sy, w, h] = SIKONG_FRAMES[pId];
@@ -399,9 +404,11 @@ export function drawSikong(
     c.restore();
   }
 
-  c.shadowColor = f.berserkFrames > 0 ? 'rgba(56, 189, 248, 0.9)' : 'rgba(6, 12, 30, 0.75)';
-  c.shadowOffsetY = 2;
-  c.shadowBlur = ratio === 1 ? 7 : 0;
+  if (!isMobileDevice) {
+    c.shadowColor = f.berserkFrames > 0 ? 'rgba(56, 189, 248, 0.9)' : 'rgba(6, 12, 30, 0.75)';
+    c.shadowOffsetY = 2;
+    c.shadowBlur = 7;
+  }
   paintPose(pose, x, lift, tilt, height);
   c.restore();
 }

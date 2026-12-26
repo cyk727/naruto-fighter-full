@@ -1,5 +1,5 @@
 import type { FighterEntity, MoveDef } from '../../core/types';
-import type { Atlas } from '../actors';
+import { isMobileDevice, type Atlas } from '../actors';
 
 type Rect = readonly [number, number, number, number];
 // 16..23 are the cat's turnaround and landing, 24..31 are the basketball poses.
@@ -84,23 +84,28 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     pose=13; x=-7*Math.exp(-tFrac/5); tilt=-13*Math.exp(-tFrac/6); height=1+.06*Math.exp(-tFrac/4);
   } else height=1+.018*Math.sin(timeFrac*.095);
 
-  // 全状态 4 通道平滑过渡（IDLE ↔ MOVE ↔ ATTACK ↔ WAKEUP）+ 2 帧微溶图过渡残影
+  // 仅在逻辑帧推进时更新平滑器，120Hz 亚帧绘制不覆写状态（消除抖动与双重重绘）
   const prev=smoothState.get(f);
+  const sameFrame=prev && prev.frame===time;
   let ghost:NonNullable<ReturnType<typeof smoothState.get>>['ghost'];
   if (prev && prev.face===f.facing && time>=prev.frame && time-prev.frame<5 && f.state!=='KO' && f.state!=='KNOCKDOWN') {
     const dt=Math.max(0,time-prev.frame);
-    const w=dt===0?1:1-Math.pow(.42,dt);
-    x=prev.x+(x-prev.x)*w;
-    lift=prev.lift+(lift-prev.lift)*w;
-    tilt=prev.tilt+(tilt-prev.tilt)*w;
-    height=prev.height+(height-prev.height)*w;
+    if (!sameFrame) {
+      const w=1-Math.pow(.42,dt);
+      x=prev.x+(x-prev.x)*w;
+      lift=prev.lift+(lift-prev.lift)*w;
+      tilt=prev.tilt+(tilt-prev.tilt)*w;
+      height=prev.height+(height-prev.height)*w;
+    }
     ghost=prev.ghost;
     if (dt>0 && ghost) ghost=ghost.ttl>dt?{...ghost,ttl:ghost.ttl-dt}:undefined;
-    if (dt>0 && dt<=2 && prev.pose!==pose && (f.state==='ATTACK'||f.state==='MOVE')) {
+    if (!isMobileDevice && dt>0 && dt<=2 && prev.pose!==pose && (f.state==='ATTACK'||f.state==='MOVE')) {
       ghost={pose:prev.pose,x:prev.x,lift:prev.lift,tilt:prev.tilt,height:prev.height,ttl:2};
     }
   }
-  smoothState.set(f,{frame:time,x,lift,tilt,height,face:f.facing,pose,ghost});
+  if (!sameFrame) {
+    smoothState.set(f,{frame:time,x,lift,tilt,height,face:f.facing,pose,ghost});
+  }
 
   const drawPose=(pVal:number,px:number,plift:number,ptilt:number,pheight:number)=>{
     const pflip=pVal<0;
@@ -112,7 +117,7 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     const dw=(w+6)*scale, dh=(h+6)*scale;
     c.save();
     c.imageSmoothingEnabled=true;
-    c.imageSmoothingQuality=ratio===1 ? "high" : "low";
+    c.imageSmoothingQuality=isMobileDevice ? "low" : "high";
     c.translate(px,-plift);
     c.scale((pflip?-1:1)/Math.sqrt(pheight),pheight);
     c.translate(0,-dh*.5);

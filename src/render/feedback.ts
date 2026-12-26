@@ -1,5 +1,6 @@
 import {fromFp} from '../core/constants'
 import type {WorldState,MoveDef} from '../core/types'
+import {isMobileDevice} from './actors'
 
 type Brush=CanvasRenderingContext2D
 type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean,accent:boolean,guard?:boolean}
@@ -116,7 +117,7 @@ export function paintImpact(ctx:Brush,cam:number,alpha=1){
 // A tapered trail following the attack, with a luminous leading edge.
 function sweep(ctx:Brush,x:number,y:number,r:number,from:number,to:number,q:number,color:string){
   ctx.save();ctx.translate(x,y)
-  ctx.shadowColor=color;ctx.shadowBlur=9
+  if(!isMobileDevice){ctx.shadowColor=color;ctx.shadowBlur=9}
   const tip=from+(to-from)*Math.min(1,.25+q*1.4)
   const tail=from+(to-from)*Math.max(0,q*1.8-.85)
   for(const core of [false,true]){
@@ -150,7 +151,7 @@ export function paintSkill(ctx:Brush,m:MoveDef,t:number){
     ctx.scale(1,.43);sweep(ctx,4,-96,85,-2.6,2.2,q,ice)
   }else if(id==='DASH'||id==='DAGGER_EMPOWERED'||id==='DAGGER_THRUST'){
     const dash=id==='DASH'
-    ctx.shadowColor=ice;ctx.shadowBlur=10
+    if(!isMobileDevice){ctx.shadowColor=ice;ctx.shadowBlur=10}
     for(let n=-3;n<=3;n++){
       ctx.fillStyle=n===0?'#ffffff':n%2?'#87e6ff99':'#ffda8766'
       shard(ctx,dash?-112+q*39:20+q*22,(dash?-54:-87)+n*(dash?13:4),n===0?98:66-7*Math.abs(n),n===0?3:1)

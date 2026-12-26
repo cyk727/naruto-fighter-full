@@ -147,16 +147,15 @@ function drawPlayerBar(
     ctx.fillRect(barX + (barW - fillW), y, fillW, barH);
   }
 
-  // 血量数字
+  // 血量数字（使用轻量深色描边替代高耗 shadowBlur，移动端 120Hz 零卡顿）
   ctx.font = 'bold 11px monospace';
-  ctx.shadowColor='#001828';ctx.shadowBlur=4;
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#001828';
   ctx.textAlign = side === 'left' ? 'right' : 'left';
-  ctx.fillText(
-    `${fighter.hp} / ${fighter.maxHp}`,
-    side === 'left' ? barX + barW - 6 : barX + 6,
-    y + 14
-  );
+  const hpText = `${fighter.hp} / ${fighter.maxHp}`;
+  const hpTextX = side === 'left' ? barX + barW - 6 : barX + 6;
+  ctx.fillText(hpText, hpTextX + 1, y + 15);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(hpText, hpTextX, y + 14);
 
   // 4 颗奥义豆（查克拉豆）
   const beanY = y + barH + 14;

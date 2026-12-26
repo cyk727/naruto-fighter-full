@@ -39,10 +39,10 @@ const urls:Record<string,string>={
 }
 export type Atlas = {image:HTMLImageElement|HTMLCanvasElement; ratio:number}
 const sheets=new Map<string,Atlas>()
-const mobile=navigator.maxTouchPoints>0 && Math.min(screen.width,screen.height)<=960
+export const isMobileDevice=typeof navigator!=='undefined' && navigator.maxTouchPoints>0 && Math.min(screen.width,screen.height)<=960
 
-// Only decode the active roster. On phones one prefiltered atlas replaces repeated
-// high quality resampling of the original 1254px source for every draw and afterimage.
+// 始终直接使用解码后的 HTMLImageElement（严禁在移动端转存离屏 canvas，
+// 否则手机内存抖动/卡顿后离屏 canvas 纹理会被浏览器静默清空导致角色隐身！）
 function load(key:string){
   const cached=sheets.get(key)
   if(cached)return cached
@@ -50,18 +50,6 @@ function load(key:string){
   const sheet:Atlas={image:img,ratio:1}
   sheets.set(key,sheet)
   img.decoding='async'
-  img.onload=()=>{
-    if(!mobile||sheets.get(key)!==sheet)return
-    const small=document.createElement('canvas')
-    small.width=img.naturalWidth/2
-    small.height=img.naturalHeight/2
-    const c=small.getContext('2d')
-    if(!c)return
-    c.imageSmoothingQuality='high'
-    c.drawImage(img,0,0,small.width,small.height)
-    sheet.image=small
-    sheet.ratio=.5
-  }
   img.src=urls[key]
   return sheet
 }
@@ -78,7 +66,10 @@ export function prepareActors(kinds:string[]){
       wanted.add(dog);wanted.add('flow'+dog)
     }
   }
-  for(const key of sheets.keys())if(!wanted.has(key))sheets.delete(key)
+  // 仅在缓存过多时清理非本局资源，绝不误删正在出场或即将换人的角色贴图
+  if(sheets.size>24){
+    for(const key of sheets.keys())if(!wanted.has(key))sheets.delete(key)
+  }
   for(const key of wanted)load(key)
 }
 
@@ -202,20 +193,23 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   const width=(w+2*pad)*scale,height=(h+2*pad)*scale
   const rolling=style==='ROLL_BALL'&&t>=5&&t<=44
   if(rolling)x=0
-  if(style==='DIZZY_ARMOR')x=5*Math.sin(t*.47)
+  if(style==='DIZZY_ARMOR')x=5*Math.sin(tFrac*.47)
   const poseKey=`${prefix}:${id}`
   let ghost:NonNullable<ReturnType<typeof origins.get>>['ghost']
   if(f){
     const prev=origins.get(f)
-    // 全状态平滑过渡（IDLE ↔ MOVE ↔ ATTACK ↔ WAKEUP）：消除起跑/停步/收招/取消连段的所有 1 帧硬跳变
+    const sameFrame=prev && prev.frame===time
+    // 仅在逻辑帧真正推进时更新平滑器，120Hz 同一逻辑帧的亚帧绘制不覆写状态（消除抖动！）
     if(prev && prev.face===f.facing && time>=prev.frame && time-prev.frame<5 &&
         state!=='KO' && state!=='KNOCKDOWN' && !rolling){
       const dt=Math.max(0,time-prev.frame)
       const weight=dt===0?1:1-Math.pow(.42,dt)
-      x=prev.x+(x-prev.x)*weight
-      lift=prev.y+(lift-prev.y)*weight
-      tilt=prev.tilt+(tilt-prev.tilt)*weight
-      stretch=prev.height+(stretch-prev.height)*weight
+      if(!sameFrame){
+        x=prev.x+(x-prev.x)*weight
+        lift=prev.y+(lift-prev.y)*weight
+        tilt=prev.tilt+(tilt-prev.tilt)*weight
+        stretch=prev.height+(stretch-prev.height)*weight
+      }
       ghost=prev.ghost
       if(dt>0 && ghost)ghost=ghost.ttl>dt?{...ghost,ttl:ghost.ttl-dt}:undefined
     }
@@ -224,30 +218,32 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   const top=-height+pad*scale-lift
   if(f){
     const prev=origins.get(f)
-    if(prev && prev.face===f.facing && time>prev.frame && time-prev.frame<=2 &&
-        prev.poseKey!==poseKey && !rolling && (state==='ATTACK'||state==='MOVE')){
-      // 2 帧微溶图过渡残影（Micro-Crossfade），让相邻动作帧如高帧率手绘般顺滑衔接
-      const pIsFlow=prev.poseKey.startsWith('flow:')
-      const pIsPlus=prev.poseKey.startsWith('plus:')
-      const pId=Number(prev.poseKey.split(':')[1])
-      const pAtlas=load((pIsFlow?'flow':pIsPlus?'plus':'')+kind)
-      if(pAtlas.image.width && !Number.isNaN(pId)){
-        const pSrc=pIsFlow?flow:pIsPlus?transitions:frames
-        const [psx,psy,pw,ph]=pSrc[kind][pId]
-        const pScale=boy?.495:pIsFlow?(kind==='WAIGUA_PUPPY'||kind==='GOUYE_PUPPY'?.37:.345):kind==='HAHA_PUPPY'?(pIsPlus?.325:.35):kind==='GOUYE_PUPPY'?.37:kind==='GOUDIE_PUPPY'?.374:kind==='WANZI_PUPPY'?(pIsPlus?.36:.343):.335
-        const pPad=Math.min(4,psx,psy,pAtlas.image.width/pAtlas.ratio-psx-pw,pAtlas.image.height/pAtlas.ratio-psy-ph)
-        const pW=(pw+2*pPad)*pScale,pH=(ph+2*pPad)*pScale
-        ghost={
-          img:pAtlas.image,
-          sx:(psx-pPad)*pAtlas.ratio,sy:(psy-pPad)*pAtlas.ratio,
-          sw:(pw+2*pPad)*pAtlas.ratio,sh:(ph+2*pPad)*pAtlas.ratio,
-          left:prev.x-pW*(boy&&!pIsFlow&&!pIsPlus&&pId===4?.43:.5),
-          top:-pH+pPad*pScale-prev.y,w:pW,h:pH,
-          tilt:prev.tilt,stretch:prev.height,ttl:2
+    if(!prev || prev.frame!==time){
+      if(!isMobileDevice && prev && prev.face===f.facing && time>prev.frame && time-prev.frame<=2 &&
+          prev.poseKey!==poseKey && !rolling && (state==='ATTACK'||state==='MOVE')){
+        // 桌面端 2 帧微溶图过渡残影（移动端跳过额外贴图重绘，保证 120Hz 稳定 <3ms）
+        const pIsFlow=prev.poseKey.startsWith('flow:')
+        const pIsPlus=prev.poseKey.startsWith('plus:')
+        const pId=Number(prev.poseKey.split(':')[1])
+        const pAtlas=load((pIsFlow?'flow':pIsPlus?'plus':'')+kind)
+        if(pAtlas.image.width && !Number.isNaN(pId)){
+          const pSrc=pIsFlow?flow:pIsPlus?transitions:frames
+          const [psx,psy,pw,ph]=pSrc[kind][pId]
+          const pScale=boy?.495:pIsFlow?(kind==='WAIGUA_PUPPY'||kind==='GOUYE_PUPPY'?.37:.345):kind==='HAHA_PUPPY'?(pIsPlus?.325:.35):kind==='GOUYE_PUPPY'?.37:kind==='GOUDIE_PUPPY'?.374:kind==='WANZI_PUPPY'?(pIsPlus?.36:.343):.335
+          const pPad=Math.min(4,psx,psy,pAtlas.image.width/pAtlas.ratio-psx-pw,pAtlas.image.height/pAtlas.ratio-psy-ph)
+          const pW=(pw+2*pPad)*pScale,pH=(ph+2*pPad)*pScale
+          ghost={
+            img:pAtlas.image,
+            sx:(psx-pPad)*pAtlas.ratio,sy:(psy-pPad)*pAtlas.ratio,
+            sw:(pw+2*pPad)*pAtlas.ratio,sh:(ph+2*pPad)*pAtlas.ratio,
+            left:prev.x-pW*(boy&&!pIsFlow&&!pIsPlus&&pId===4?.43:.5),
+            top:-pH+pPad*pScale-prev.y,w:pW,h:pH,
+            tilt:prev.tilt,stretch:prev.height,ttl:2
+          }
         }
       }
+      origins.set(f,{frame:time,x,y:lift,tilt,height:stretch,face:f.facing,poseKey,ghost})
     }
-    origins.set(f,{frame:time,x,y:lift,tilt,height:stretch,face:f.facing,poseKey,ghost})
   }
   ctx.save()
   if(rolling){
@@ -256,7 +252,7 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     ctx.translate(0,height/2)
   }
   ctx.imageSmoothingEnabled=true
-  ctx.imageSmoothingQuality=mobile?'low':'high'
+  ctx.imageSmoothingQuality=isMobileDevice?'low':'high'
   const paint=(dx:number)=>{
     ctx.save()
     if(!rolling){
@@ -282,15 +278,19 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   const fastMove=style==='DASH'||style==='DAGGER_EMPOWERED'||m?.id==='A4'||m?.id==='A5'||m?.id==='SKILL1'||m?.id==='ULTIMATE'
   if(fastMove||(m&&active&&!recovering&&(extra?[3,5,7]:[6,7]).includes(id))){
     ctx.save()
-    ctx.globalAlpha*=.13
-    paint(-38)
-    ctx.globalAlpha*=1.85
-    paint(-18)
+    ctx.globalAlpha*=.18
+    paint(-20)
+    if(!isMobileDevice){
+      ctx.globalAlpha*=.65
+      paint(-38)
+    }
     ctx.restore()
   }
-  ctx.shadowColor='rgba(6,12,30,.75)'
-  ctx.shadowOffsetY=2
-  ctx.shadowBlur=mobile?0:6
+  if(!isMobileDevice){
+    ctx.shadowColor='rgba(6,12,30,.75)'
+    ctx.shadowOffsetY=2
+    ctx.shadowBlur=6
+  }
   paint(0)
   ctx.restore()
 }

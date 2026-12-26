@@ -838,7 +838,8 @@ function advanceMatch(session:ISession){
 let liveFps = 60;
 function loop(now: number): void {
   const rawDelta = now - lastTimestamp;
-  const deltaMs = Math.min(100, Math.max(0, rawDelta));
+  // 限制单帧增量 <= 50ms，防止切后台或手机瞬时 GC 触发连环追帧卡死！
+  const deltaMs = Math.min(50, Math.max(0, rawDelta));
   lastTimestamp = now;
   if (rawDelta > 1 && rawDelta < 100) {
     const instFps = Math.min(240, 1000 / rawDelta);
@@ -851,8 +852,10 @@ function loop(now: number): void {
     return;
   }
   accumulatorMs += deltaMs;
-  // 固定 60Hz 确定性步进 + 原生 120Hz/144Hz 满刷新率亚帧渲染（不跳帧、零回跳、联机 100% 同步）
-  const due = Math.floor(accumulatorMs / FIXED_DT_MS);
+  // 固定 60Hz 确定性步进（单次最多追 2 步防死循环卡顿）+ 120Hz 严格单调亚帧渲染
+  const rawDue = Math.floor(accumulatorMs / FIXED_DT_MS);
+  const due = Math.min(2, rawDue);
+  if (rawDue > 2) accumulatorMs = due * FIXED_DT_MS;
   for(let stepIndex=0; stepIndex<due; stepIndex++){
     renderer.captureSnapshot(activeSession.getWorld());
     const online = activeSession instanceof OnlineRoomSession ? activeSession : null;

@@ -1,5 +1,6 @@
 import {fromFp} from '../../core/constants'
 import type {FighterEntity, MoveDef} from '../../core/types'
+import {isMobileDevice} from '../actors'
 
 type Brush = CanvasRenderingContext2D
 const tau=Math.PI*2
@@ -205,7 +206,7 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
       -(w+6)*scale/2,-(h+3)*scale,(w+6)*scale,(h+6)*scale)
     c.restore()
   }
-  if(sp.ghost&&!burrow)drawSprite(sp.ghost.tag,sp.ghost.x,sp.ghost.y,sp.ghost.tilt,sp.ghost.height,sp.ghost.ttl===2?.24:.11)
+  if(sp.ghost&&!burrow&&!isMobileDevice)drawSprite(sp.ghost.tag,sp.ghost.x,sp.ghost.y,sp.ghost.tilt,sp.ghost.height,sp.ghost.ttl===2?.24:.11)
   if(trail)drawSprite(curTag,x-12,y+(style==='BURROW_ERUPT'?14:0),tilt,height,.26)
   drawSprite(curTag,x,y,tilt,height,1)
   if(style==='CAP_SUCTION'){

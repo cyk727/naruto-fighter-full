@@ -1,4 +1,5 @@
 import type {FighterEntity, MoveDef} from '../../core/types'
+import {isMobileDevice} from '../actors'
 
 type Brush=CanvasRenderingContext2D
 type Atlas={image:HTMLImageElement|HTMLCanvasElement;ratio:number}
@@ -180,7 +181,7 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       -(w+6)*s/2,-(h+3)*s,(w+6)*s,(h+6)*s)
     c.restore()
   }
-  if(pose.ghost)drawSprite(pose.ghost.id,pose.ghost.x,pose.ghost.y,pose.ghost.tilt,pose.ghost.height,pose.ghost.ttl===2?.24:.11)
+  if(pose.ghost&&!isMobileDevice)drawSprite(pose.ghost.id,pose.ghost.x,pose.ghost.y,pose.ghost.tilt,pose.ghost.height,pose.ghost.ttl===2?.24:.11)
   if(trail)drawSprite(id,x-13,y,tilt,height,.26)
   drawSprite(id,x,y,tilt,height,1)
   if(m?.visualStyle==='TONGUE_PULL')tongue(c,t,m.id==='SKILL2')

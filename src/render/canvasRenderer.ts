@@ -7,7 +7,7 @@ import type {MinionEntity, PlayerSlot} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
 import {drawGouyeMoveVisual,drawGroundCrackHazard} from './fighters/gouyeRenderer';
 import {advanceFeedback, paintImpact, zoomImpact, paintSkill} from './feedback';
-import {drawActor} from './actors';
+import {drawActor, isMobileDevice} from './actors';
 import { paintStage, type StageId } from './stages';
 import {
   GROUND_WEAPON_LIFETIME_FRAMES,
@@ -55,11 +55,12 @@ export class CanvasRenderer {
   private turnPulse = [0, 0];
   private landPulse = [0, 0];
   private lastSnapFrame = -1;
+  private lastRenderWorldFrame = -1;
+  private lastRenderInterp = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    // 低延迟无透明缓冲上下文：显著降低 120Hz 手机端帧提交延迟，避免被合成器降频到 60Hz
+    // 禁用 desynchronized（移动端 DOM 叠加触控层下会触发 GPU 围栏卡死与贴图丢失），保留 alpha:false 硬件加速！
     const ctx =
-      canvas.getContext('2d', { alpha: false, desynchronized: true }) ??
       canvas.getContext('2d', { alpha: false }) ??
       canvas.getContext('2d');
     if (!ctx) {
@@ -145,11 +146,16 @@ export class CanvasRenderer {
     if(this.canvas.width!==w*scale){this.canvas.width=w*scale;this.canvas.height=h*scale}
     ctx.setTransform(scale,0,0,scale,0,0);
 
-    // 顿帧定格或帧跳变时直接锁定最新逻辑帧，保证打击定帧干脆利落
-    const interp =
+    // 顿帧定格或帧跳变时直接锁定最新逻辑帧；同一逻辑帧内强制插值单调递增，杜绝 120Hz 回跳卡顿
+    let interp =
       world.hitstopFrames > 0 || world.frame - this.lastSnapFrame !== 1
         ? 1
         : Math.max(0, Math.min(1, alpha));
+    if (world.frame === this.lastRenderWorldFrame) {
+      interp = Math.max(this.lastRenderInterp, interp);
+    }
+    this.lastRenderWorldFrame = world.frame;
+    this.lastRenderInterp = interp;
     const camX = this.camera.getRenderX(interp);
     const renderTime = Math.max(0, world.frame - 1 + interp);
 
@@ -439,7 +445,7 @@ export class CanvasRenderer {
       cfg.appearance === 'WAIGUA_PUPPY' ||
       cfg.appearance === 'WANZI_PUPPY' || cfg.appearance === 'GOUYE_PUPPY' || cfg.appearance === 'HAHA_PUPPY';
     const ty=sy-(isPuppy?116:cfg.appearance==='BOHE_CAT'?118:cfg.appearance==='NAIWA_FROG'?139:cfg.appearance==='XIAOHEIZI_KUN'?(move?.id==='ULTIMATE'?155:130):166);
-    ctx.shadowColor='#020d20';ctx.shadowBlur=5;
+    if(!isMobileDevice){ctx.shadowColor='#020d20';ctx.shadowBlur=5;}
     ctx.fillText('P'+(f.slot+1)+(this.showDebugBoxes?' '+stateLabel:''),sx,ty);
     ctx.beginPath();ctx.moveTo(sx-4,ty+3);ctx.lineTo(sx+4,ty+3);ctx.lineTo(sx,ty+7);ctx.fill();
     ctx.restore();
@@ -523,8 +529,10 @@ export class CanvasRenderer {
           ctx.save();
           ctx.translate(dx, dy);
           ctx.fillStyle = '#38bdf8';
-          ctx.shadowColor = '#facc15';
-          ctx.shadowBlur = 10;
+          if (!isMobileDevice) {
+            ctx.shadowColor = '#facc15';
+            ctx.shadowBlur = 10;
+          }
           ctx.beginPath();
           ctx.moveTo(-10, -3);
           ctx.lineTo(18, 0);
@@ -984,7 +992,7 @@ export class CanvasRenderer {
       ctx.fill();
 
       // 短刀本体
-      if (isSpirit) {
+      if (isSpirit && !isMobileDevice) {
         ctx.shadowColor = '#38bdf8';
         ctx.shadowBlur = 12 + (worldFrame % 5);
       }
