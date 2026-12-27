@@ -426,10 +426,6 @@ export function computeAiInput(
       if (trapped && (absDx < toFp(260) || opp.chakra >= 4)) {
         return tapAction(ai, InputBit.SUBSTITUTE);
       }
-      // 替身需消耗 1 豆：若满 4 豆且血量健康(>6800)，不在轻拳小伤(<1350)上白白打断满豆节奏！
-      if (ai.chakra >= 4 && ai.hp > 6800 && ai.comboDamage < 1350 && ai.comboCount < 3) {
-        return InputBit.NONE;
-      }
       if (ai.comboCount >= 2 || ai.comboDamage >= 900) {
         return tapAction(ai, InputBit.SUBSTITUTE);
       }
@@ -900,7 +896,10 @@ export function computeAiInput(
   }
 
   // ================= 9. 思考节奏门控 + 全角色高阶进攻/确反决策 =================
-  const oppRecovering = isOpponentInRecovery(opp, oppCfg);
+  // 武神把对手 9 帧秘卷蓄力（scrollWindupFrames > 0）也视为绝佳抓破绽打断窗口！
+  const oppRecovering =
+    isOpponentInRecovery(opp, oppCfg) ||
+    Boolean(profile.proTactics && opp.scrollWindupFrames > 0);
   const justSubbedPunish = ai.invulnFrames > 0 && absDx < toFp(150);
   // 抓后摇、刚替身反打、或者六道 1 帧反应时直接跳过思考延迟！
   const allowActionThisFrame =

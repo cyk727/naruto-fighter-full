@@ -741,12 +741,12 @@ describe('mobile held attack',()=>{
       const {f,step}=fight(cfg);
       const chain:string[]=[];
       const expected=(cfg===BOHE_CAT_CONFIG||cfg===XIAOHEIZI_KUN_CONFIG||cfg===NAIWA_FROG_CONFIG)?['A1','A2','A3','A4']:cfg===SHIQI_YOUNG_CONFIG?['A1','A2','A3']:['A1','A2','A3','A4','A5'];
-      for(let t=0;t<150 && chain.length<=expected.length;t++){
+      for(let t=0;t<210 && chain.length<=expected.length;t++){
         step(held);
         if(f.currentMove && !f.stateFrame)chain.push(f.currentMove);
       }
       expect(chain).toEqual([...expected,'A1']);
-      for(let i=0;i<24;i++){
+      for(let i=0;i<36;i++){
         step(InputBit.DOWN);
         expect([null,'A1']).toContain(f.currentMove);
       }
@@ -1127,7 +1127,14 @@ describe('7 档原创段位确定性 AI 强度与战术校验', () => {
   });
 
   it('武神级 AI（Lv.7）多角色镜像对抗显著压制魔王级 AI（Lv.6）', () => {
-    const fighters = [TAIDI_PANDA_CONFIG, GOUYE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG, GOUDIE_PUPPY_CONFIG];
+    const fighters = [
+      TAIDI_PANDA_CONFIG,
+      GOUYE_PUPPY_CONFIG,
+      SHIQI_YOUNG_CONFIG,
+      GOUDIE_PUPPY_CONFIG,
+      WANZI_PUPPY_CONFIG,
+      GOUJUN_BEAR_CONFIG,
+    ];
     let mythicWins = 0;
     let demonWins = 0;
     for (const cfg of fighters) {

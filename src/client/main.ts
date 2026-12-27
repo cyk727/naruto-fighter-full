@@ -906,6 +906,7 @@ function loop(now: number): void {
     // 实时同步手机端按键 CD / 奥义豆 / 受击替身高亮状态
     touchControls.syncFighterUi(world.fighters[status.localSlot], world);
   }
+  touchControls.syncKeyboardVisual(inputManager.peekP1KeyboardBits());
 
   if (world.winnerSlot !== null && !resultShown) {
     resultShown = true;

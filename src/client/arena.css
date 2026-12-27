@@ -237,12 +237,31 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 #roster-modal .choices>#p1-roster-list button,#roster-modal .choices>#p2-roster-list button{width:min(5.25cqw,10.2cqh);aspect-ratio:.92}
 .deck{padding:0 2%;grid-template-columns:1fr 20% 1fr}
 
-/* 移动端秘卷弧形按钮 */
+/* 电脑端与手机端统一弧形技能轮盘（电脑端常驻右下角同款技能轮盘，仅左侧虚拟摇杆按手柄开关显隐） */
+.touch-layer{display:flex;justify-content:flex-end;align-items:flex-end}
+.touch-layer.touch-enabled{justify-content:space-between}
+.touch-stick-zone{display:none}
+.touch-layer.touch-enabled .touch-stick-zone{display:block}
+.btn-s2{bottom:104px;right:100px}
+.btn-sub{bottom:78px;right:175px}
+.btn-ult{bottom:116px;right:19px}
 .btn-scroll{
-  right:162px;bottom:140px;width:52px;height:52px;
+  right:164px;bottom:146px;width:52px;height:52px;
   background:radial-gradient(circle at 30% 30%,rgba(245,158,11,.92),rgba(146,64,14,.92))
 }
+.action-btn.kbd-pressed{transform:scale(.9);transition:none;box-shadow:0 0 16px #ffe8b299;filter:brightness(1.32)}
+.action-btn .btn-key{
+  position:absolute;top:-5px;right:-4px;min-width:18px;height:18px;padding:0 4px;
+  border-radius:999px;background:rgba(15,23,42,.92);border:1px solid rgba(253,230,138,.72);
+  color:#fde68a;font-size:10px;font-weight:800;line-height:16px;text-align:center;
+  box-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:none
+}
+body.touch-mode .action-btn .btn-key{display:none}
 body.touch-mode .btn-scroll{bottom:146px;right:164px}
+body:not(.touch-mode) .touch-buttons-zone{
+  margin-right:18px;margin-bottom:14px;cursor:pointer
+}
+body:not(.touch-mode) .action-btn{cursor:pointer}
 
 /* 练功房顶部轻浮控制台 */
 .practice-panel{

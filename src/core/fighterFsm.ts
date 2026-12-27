@@ -856,9 +856,18 @@ export function stepFighterFSM(
 
         const link = fighter.bufferedMove ? readyLink(world,fighter) : undefined;
         const chainWindow = link && link.to===fighter.bufferedMove && fighter.stateFrame>=link.earliest;
+        const normalToNormal =
+          fighter.bufferedMove !== null &&
+          isNormalMoveSlot(moveSlot) &&
+          isNormalMoveSlot(fighter.bufferedMove) &&
+          fighter.bufferedMove !== 'A_EMPOWERED';
+        const normalReady =
+          !normalToNormal ||
+          fighter.stateFrame >=
+            Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + (move.normalLinkDelay ?? 0));
         if (
           fighter.bufferedMove &&
-          (inWindow || chainWindow) &&
+          ((inWindow && normalReady) || chainWindow) &&
           canUseMove(fighter, config, fighter.bufferedMove)
         ) {
           fighter.facing=getHorizontalAxis(bits)||fighter.bufferedFacing||fighter.facing;

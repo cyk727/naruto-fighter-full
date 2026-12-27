@@ -71,6 +71,14 @@ export class InputManager {
     this.latchedP2 = InputBit.NONE;
   };
 
+  public peekP1KeyboardBits(): number {
+    let bits = InputBit.NONE;
+    for (const [code, bit] of Object.entries(P1_KEY_MAP)) {
+      if (this.pressed.has(code)) bits |= bit;
+    }
+    return bits;
+  }
+
   public sampleP1Bits(): number {
     let bits = this.latchedP1;
     this.latchedP1 = InputBit.NONE;

@@ -37,7 +37,7 @@ describe.each(fighters.filter(c => expected[c.id]))('$id pacing', cfg => {
       const [a,b] = world.fighters;
       b.x = a.x + toFp(gap);
       let hits = '';
-      for (let t=0; t<140; t++) {
+      for (let t=0; t<180; t++) {
         stepWorld(world,{p1:InputBit.HOLD_ATTACK,p2:0},pair);
         if (t>4 && a.currentMove==='A1' && a.stateFrame===0) break;
         for (const event of world.events) {

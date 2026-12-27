@@ -243,7 +243,6 @@ export class TouchControls {
     for(const binding of this.allButtons){
       const el=binding.el;
       el.addEventListener('pointerdown',e=>{
-        if(!this.enabled)return;
         e.preventDefault();
         el.setPointerCapture(e.pointerId);
         this.visited.set(e.pointerId,new Set());
@@ -286,14 +285,13 @@ export class TouchControls {
   }
 
   public sampleBits(): number {
-    if(!this.enabled)return InputBit.NONE;
-    let bits=this.stickBits || this.tapDirection;
+    let bits = this.enabled ? (this.stickBits || this.tapDirection) : InputBit.NONE;
     this.tapDirection=0;
     const next=this.pending[0];
     // Serialize distinct taps; the FSM needs a release between consecutive equal buttons.
     if(next && !(this.lastPulse & next.bit)){
       this.pending.shift();
-      bits=(bits || next.direction) | next.bit;
+      bits=(bits || (this.enabled ? next.direction : InputBit.NONE)) | next.bit;
     }
     for(const bit of this.activeButtonPointers.values()){
       if(bit===InputBit.ATTACK){
@@ -310,10 +308,18 @@ export class TouchControls {
   }
 
   /**
-   * 同步战斗状态到手机端按钮视觉（CD 倒计时、奥义满豆发光、受击替身提示、丢刀禁平A/拾刀强化A反馈）
+   * 电脑端键盘按下同步：按 J/K/L/I/U/O 时右下角同款弧形按钮同步按下高亮
+   */
+  public syncKeyboardVisual(kbdBits: number): void {
+    for (const b of this.allButtons) {
+      b.el.classList.toggle('kbd-pressed', (kbdBits & b.bit) !== 0);
+    }
+  }
+
+  /**
+   * 同步战斗状态到手机/电脑统一技能轮盘（CD 倒计时、奥义满豆发光、技能连携、秘卷结印、缺豆与受击替身提示）
    */
   public syncFighterUi(fighter: FighterEntity, world: WorldState): void {
-    if (!this.enabled) return;
 
     this.updateCooldownBadge(this.btnSkill1, fighter.skill1CooldownFrames);
     const second = fighter.skill2Stage2Frames > 0;
@@ -339,10 +345,13 @@ export class TouchControls {
       this.updateCooldownBadge(this.btnScroll, fighter.scrollCooldownFrames);
       const def = getScrollDef(fighter.scrollId);
       const scrollLabel = this.btnScroll.el.querySelector('.btn-label');
-      if (scrollLabel && scrollLabel.textContent !== def.shortName) {
-        scrollLabel.textContent = def.shortName;
+      const windup = fighter.scrollWindupFrames > 0;
+      const desiredText = windup ? '结印' : def.shortName;
+      if (scrollLabel && scrollLabel.textContent !== desiredText) {
+        scrollLabel.textContent = desiredText;
       }
-      this.btnScroll.el.style.borderColor = fighter.scrollCooldownFrames === 0 ? def.color : '';
+      this.btnScroll.el.classList.toggle('chain-ready', windup);
+      this.btnScroll.el.style.borderColor = windup ? '#fde047' : fighter.scrollCooldownFrames === 0 ? def.color : '';
     }
 
     // 普攻键同步：无刀禁平A / 强化平A 就绪
@@ -355,7 +364,7 @@ export class TouchControls {
         ? '无刀'
         : fighter.empoweredBasicFrames > 0
           ? '强化A'
-          : this.btnAttack.el.classList.contains('pressed') ? '连招' : '普攻';
+          : (this.btnAttack.el.classList.contains('pressed') || this.btnAttack.el.classList.contains('kbd-pressed')) ? '连招' : '普攻';
       if(atkLabel.textContent!==text)atkLabel.textContent=text;
     }
 

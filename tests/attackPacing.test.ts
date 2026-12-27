@@ -29,17 +29,18 @@ describe.each(listNinjas().filter(c => c.id !== 'prototype'))('$id automatic att
       }
     }
   });
-  it('respects manual taps and both skill cancels at the original window', () => {
+  it('respects manual taps (with normal link pacing) and both skill cancels at the original window', () => {
     for (const [key, move] of [[B.ATTACK,'A2'],[B.SKILL1,'SKILL1'],[B.SKILL2,'SKILL2']] as const) {
       const {f,tick}=duel(cfg);
-      for (let t=0;t<first;t++) tick(B.HOLD_ATTACK);
+      const wait = first + (key === B.ATTACK ? (cfg.moves.A1.normalLinkDelay ?? 0) : 0);
+      for (let t=0;t<wait;t++) tick(B.HOLD_ATTACK);
       tick(B.HOLD_ATTACK | key);
       expect(f.currentMove).toBe(move);
     }
   });
   it('leaves four ticks between rounds of held attacks without blocking movement', () => {
     const {f,tick}=duel(cfg);
-    for (let i=0;i<155 && !f.autoRepeatDelay;i++) tick(B.HOLD_ATTACK);
+    for (let i=0;i<190 && !f.autoRepeatDelay;i++) tick(B.HOLD_ATTACK);
     expect(f.autoRepeatDelay).toBe(4);
     const start=f.z;
     for (let i=0;i<3;i++) {

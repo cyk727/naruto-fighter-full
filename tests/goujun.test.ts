@@ -26,7 +26,7 @@ describe('Goujun',()=>{
   })
   it('can steer, stop and re-press attack to erupt',()=>{
     const {a,run}=duel()
-    for(let i=0;i<60 && a.currentMove!=='A4';i++)run(1,B.HOLD_ATTACK)
+    for(let i=0;i<85 && a.currentMove!=='A4';i++)run(1,B.HOLD_ATTACK)
     const start=a.z
     run(17,B.DOWN)
     expect(a.z).toBeGreaterThan(start)

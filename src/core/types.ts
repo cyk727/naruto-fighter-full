@@ -251,6 +251,8 @@ export interface MoveDef {
   cooldownFrames: number;
   chakraCost: number;
   visualStyle: MoveVisualStyle;
+  /** Extra ticks before a manual normal-to-normal link fires (keeps skill cancels instant). */
+  normalLinkDelay?: number;
   /** Extra ticks before a held attack links. Taps and skills use the original cancel window. */
   autoLinkDelay?: number;
   /** Full walking speed can return before the last recovery drawing. */
