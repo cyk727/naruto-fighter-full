@@ -1060,9 +1060,9 @@ describe('薄荷（疾风薄荷猫）前冲与龙卷风专属机制', () => {
   });
 });
 
-describe('6 档原创段位确定性 AI 强度与战术校验', () => {
-  it('6 档 AI 配置齐全且双端独立推演保持 100% 确定性哈希一致', () => {
-    expect(AI_DIFFICULTY_LIST.length).toBe(6);
+describe('7 档原创段位确定性 AI 强度与战术校验', () => {
+  it('7 档 AI 配置齐全且双端独立推演保持 100% 确定性哈希一致', () => {
+    expect(AI_DIFFICULTY_LIST.length).toBe(7);
 
     const pair: [NinjaConfig, NinjaConfig] = [BOHE_CAT_CONFIG, XIAOHEIZI_KUN_CONFIG];
     const w1 = createInitialWorld(pair[0], pair[1]);
@@ -1070,11 +1070,11 @@ describe('6 档原创段位确定性 AI 强度与战术校验', () => {
 
     for (let i = 0; i < 360; i++) {
       const i1 = {
-        p1: computeAiInput(w1, 0, pair, 'MASTER'),
+        p1: computeAiInput(w1, 0, pair, 'MYTHIC'),
         p2: computeAiInput(w1, 1, pair, 'DEMON_KING'),
       };
       const i2 = {
-        p1: computeAiInput(w2, 0, pair, 'MASTER'),
+        p1: computeAiInput(w2, 0, pair, 'MYTHIC'),
         p2: computeAiInput(w2, 1, pair, 'DEMON_KING'),
       };
       stepWorld(w1, i1, pair);
@@ -1082,6 +1082,51 @@ describe('6 档原创段位确定性 AI 强度与战术校验', () => {
     }
 
     expect(computeWorldHash(w1)).toBe(computeWorldHash(w2));
+  });
+
+  it('武神级 AI（Lv.7）主动触发角色技能连携（SKILL_LINK）且不会在对手手握替身时裸丢奥义', () => {
+    const pair: [NinjaConfig, NinjaConfig] = [SIKONG_THUNDER_CONFIG, SHIQI_YOUNG_CONFIG];
+    const world = createInitialWorld(pair[0], pair[1]);
+    world.fighters[0].x = toFp(420);
+    world.fighters[1].x = toFp(535);
+    world.fighters[0].chakra = 4;
+    world.fighters[1].subCooldownFrames = 0;
+
+    // 对手手握满替身且无硬直：武神绝不裸放伤害奥义
+    const neutralBits = computeAiInput(world, 0, pair, 'MYTHIC');
+    expect((neutralBits & InputBit.ULTIMATE) !== 0).toBe(false);
+
+    // 牢大 1 技突进命中后，武神无缝触发 2 技「回雷」技能连携
+    let linked = false;
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, pair);
+    for (let i = 0; i < 35 && !linked; i++) {
+      const b0 = computeAiInput(world, 0, pair, 'MYTHIC');
+      stepWorld(world, { p1: b0, p2: InputBit.NONE }, pair);
+      if (world.events.some((e) => e.type === 'SKILL_LINK' && e.slot === 0)) {
+        linked = true;
+      }
+    }
+    expect(linked).toBe(true);
+  });
+
+  it('武神级 AI（Lv.7）多角色镜像对抗显著压制魔王级 AI（Lv.6）', () => {
+    const fighters = [TAIDI_PANDA_CONFIG, GOUYE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG, GOUDIE_PUPPY_CONFIG];
+    let mythicWins = 0;
+    let demonWins = 0;
+    for (const cfg of fighters) {
+      const pair: [NinjaConfig, NinjaConfig] = [cfg, cfg];
+      for (const mSlot of [0, 1] as const) {
+        const w = createInitialWorld(cfg, cfg);
+        for (let i = 0; i < 2400 && w.winnerSlot === null; i++) {
+          const p1 = computeAiInput(w, 0, pair, mSlot === 0 ? 'MYTHIC' : 'DEMON_KING');
+          const p2 = computeAiInput(w, 1, pair, mSlot === 1 ? 'MYTHIC' : 'DEMON_KING');
+          stepWorld(w, { p1, p2 }, pair);
+        }
+        if (w.winnerSlot === mSlot) mythicWins++;
+        else if (w.winnerSlot === 1 - mSlot) demonWins++;
+      }
+    }
+    expect(mythicWins).toBeGreaterThan(demonWins);
   });
 
   it('魔王级 AI（Lv.6）镜像对决显著碾压萌新级 AI（Lv.1）', () => {

@@ -4,8 +4,11 @@ import {
   ARENA_MAX_Z,
   ARENA_MIN_X,
   ARENA_MIN_Z,
+  PROTECTION_DAMAGE_THRESHOLD,
+  PROTECTION_HIT_THRESHOLD,
   toFp,
 } from './constants';
+import { chains, readyLink } from './skillChains';
 import type {
   FighterEntity,
   MoveDef,
@@ -17,13 +20,14 @@ import type {
 import { InputBit } from './types';
 
 /**
- * 6 档原创格斗段位 AI 难度：
+ * 7 档原创格斗段位 AI 难度：
  * - PUPPY（萌新）：呆萌木桩，慢节奏、少放技能、绝不开大
  * - ROOKIE（新秀）：初入江湖，会基础对轴连招与偶尔放技能
  * - VETERAN（高手）：决斗老油条，会完整连招取消、躲弹幕裂痕与找机会开大
- * - MASTER（宗师）：抓后摇大师，全 10 角色专属套路 + 主动 Z 轴拉扯确反 + 追踪可控技
+ * - MASTER（宗师）：抓后摇大师，全 12 角色专属套路 + 主动 Z 轴拉扯确反 + 追踪可控技
  * - OVERLORD（霸主）：心理博弈王，识破格挡不送豆、识破红保/无敌、替身瞬间反打、精准斩杀
  * - DEMON_KING（魔王）：满级终极 Boss，1 帧极限反应、读招精准防反/霸体顶招、清小狗与无缝斩杀链
+ * - MYTHIC（武神）：职业赛场级 AI——全 12 角色技能连携(SKILL_LINK)、替身经济学(卡红保省替身)、骗替身+无解卡保护奥义斩杀、压起身与 Z 轴微走位立回！
  */
 export type AiDifficulty =
   | 'PUPPY'
@@ -31,7 +35,8 @@ export type AiDifficulty =
   | 'VETERAN'
   | 'MASTER'
   | 'OVERLORD'
-  | 'DEMON_KING';
+  | 'DEMON_KING'
+  | 'MYTHIC';
 
 export interface AiDifficultyMeta {
   id: AiDifficulty;
@@ -60,6 +65,8 @@ export interface AiDifficultyMeta {
   smartCounterplay: boolean;
   /** 是否执行极限读招顶招与替身反打 */
   bossReflex: boolean;
+  /** 是否启用职业赛场级战术（技能连携、替身经济学、卡红保奥义、压起身与骗招立回） */
+  proTactics?: boolean;
 }
 
 export const AI_DIFFICULTY_LIST: readonly AiDifficultyMeta[] = [
@@ -158,8 +165,27 @@ export const AI_DIFFICULTY_LIST: readonly AiDifficultyMeta[] = [
     rank: 6,
     name: 'Lv.6 魔王',
     shortName: '魔王',
-    tagline: '满级终极Boss：1帧极限读招防反/霸体顶招、清小狗、无缝斩杀链',
+    tagline: '高阶守关Boss：精准读招防反/霸体顶招、清小狗、无缝斩杀链',
     color: '#ef4444',
+    thinkInterval: 2,
+    maxNormalCombo: 5,
+    cancelToSkillChance: 94,
+    skillAggression: 95,
+    ultimateChance: 96,
+    subTriggerHits: 2,
+    dodgeHazards: true,
+    characterMastery: true,
+    smartCounterplay: true,
+    bossReflex: true,
+    proTactics: false,
+  },
+  {
+    id: 'MYTHIC',
+    rank: 7,
+    name: 'Lv.7 绝世武神',
+    shortName: '武神',
+    tagline: '职业电竞级：全12人技能连携、卡红保省替身、骗替身满伤奥义斩杀、压起身与Z轴微立回',
+    color: '#f43f5e',
     thinkInterval: 1,
     maxNormalCombo: 5,
     cancelToSkillChance: 100,
@@ -170,6 +196,7 @@ export const AI_DIFFICULTY_LIST: readonly AiDifficultyMeta[] = [
     characterMastery: true,
     smartCounterplay: true,
     bossReflex: true,
+    proTactics: true,
   },
 ];
 
@@ -245,6 +272,20 @@ function moveHasGuard(move: MoveDef | undefined): boolean {
 
 function moveHasSuperArmor(move: MoveDef | undefined): boolean {
   return Boolean(move?.superArmorWindow);
+}
+
+function getMoveFirstHitFrame(move: MoveDef | undefined): number {
+  if (!move) return 99;
+  let best = 99;
+  for (const hb of move.hitboxes) {
+    if (hb.startFrame < best) best = hb.startFrame;
+  }
+  if (move.projectiles) {
+    for (const p of move.projectiles) {
+      if (p.frame + 4 < best) best = p.frame + 4;
+    }
+  }
+  return best;
 }
 
 function getCurrentMove(f: FighterEntity, cfg: NinjaConfig): MoveDef | undefined {
@@ -358,20 +399,42 @@ export function computeAiInput(
   const oppGuarding = isFighterGuarding(opp, oppCfg);
   const oppArmored = hasSuperArmor(opp, oppCfg);
 
-  // ================= 1. 受击替身决策（分档智能交替身） =================
+  // ================= 1. 受击替身决策（分档智能交替身 + 武神替身经济学） =================
   if ((ai.state === 'HITSTUN' || ai.state === 'AIRBORNE') && ai.subCooldownFrames === 0) {
     const oppDoingUlt = opp.state === 'ATTACK' && opp.currentMove === 'ULTIMATE';
-    const highDanger = oppDoingUlt || ai.comboDamage >= 1900 || ai.hp <= 3600;
+    const trapped = ai.bambooTrapFrames > 0 || ai.grabbedByTailFrames > 0;
+    const nearRedProtection =
+      ai.comboDamage >= PROTECTION_DAMAGE_THRESHOLD - 750 ||
+      ai.comboCount >= PROTECTION_HIT_THRESHOLD - 1;
 
+    if (profile.proTactics) {
+      // 绝世武神替身经济学：
+      // 1) 奥义/残血/强控贴脸必秒交！
+      // 2) 仅剩 1 下就触发免费红保且血量安全(>5800)时，刻意忍住吃红保省下 15 秒替身！
+      // 3) 正常连段满 2 击或单次受击 >= 900 时果断秒交替身，抢占 38 帧无敌绕背先手！
+      if (oppDoingUlt || ai.hp <= 5200) {
+        return tapAction(ai, InputBit.SUBSTITUTE);
+      }
+      if (nearRedProtection && !oppDoingUlt && ai.hp > 5800) {
+        return InputBit.NONE;
+      }
+      if (trapped && (absDx < toFp(260) || opp.chakra >= 4)) {
+        return tapAction(ai, InputBit.SUBSTITUTE);
+      }
+      if (ai.comboCount >= 2 || ai.comboDamage >= 900) {
+        return tapAction(ai, InputBit.SUBSTITUTE);
+      }
+      return InputBit.NONE;
+    }
+
+    const highDanger = oppDoingUlt || ai.comboDamage >= 1900 || ai.hp <= 3600;
     if (profile.bossReflex && (highDanger || ai.comboCount >= profile.subTriggerHits)) {
       return tapAction(ai, InputBit.SUBSTITUTE);
     }
     if (profile.smartCounterplay && (oppDoingUlt || ai.comboCount >= profile.subTriggerHits)) {
-      // 影级不乱交：如果对手正在放不可躲的大招或者连到第 2~3 下立刻交
       return tapAction(ai, InputBit.SUBSTITUTE);
     }
     if (ai.comboCount >= profile.subTriggerHits) {
-      // 低档位稍微带一点点延迟，让玩家能打出爽快连段
       if (profile.rank <= 2 && f % 6 !== 0) return InputBit.NONE;
       return tapAction(ai, InputBit.SUBSTITUTE);
     }
@@ -415,28 +478,95 @@ export function computeAiInput(
     return bits;
   }
 
+  // ================= 3.5 武神专属：全 12 角色「技能连携 (SKILL_LINK)」确认命中后精准派生 =================
+  if (profile.proTactics) {
+    const link = readyLink(world, ai);
+    if (link && !oppInvuln && !oppGuarding && ai.bufferedMove !== link.to) {
+      const linkBit = link.to === 'SKILL1' ? InputBit.SKILL1 : InputBit.SKILL2;
+      if (ai.ninjaId === 'shiqi_young') {
+        // 拾柒仅在短刀已落地（确认未命中）后才瞬发「追刀」飞扑捡刀，绝不在刀未飞到时提前打断！
+        const daggerLanded = world.groundItems.some((g) => g.ownerSlot === slot);
+        if (daggerLanded) {
+          return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, linkBit);
+        }
+      } else if (ai.state === 'ATTACK') {
+        const hitConfirmed =
+          opp.state === 'HITSTUN' ||
+          opp.state === 'AIRBORNE' ||
+          opp.bambooTrapFrames > 0 ||
+          opp.grabbedByTailFrames > 0 ||
+          opp.slowFrames > 0 ||
+          ai.moveHitIds.length > 0;
+        const needsHitConfirm =
+          ai.ninjaId === 'xiaoheizi_kun' ||
+          ai.ninjaId === 'haha_puppy' ||
+          ai.ninjaId === 'waigua_puppy';
+        // 精准卡在首技能主伤害段打完、取消窗结束前的黄金帧派生连携！
+        const minLinkFrame =
+          ai.ninjaId === 'gouye_puppy'
+            ? 28
+            : ai.ninjaId === 'bohe_cat'
+              ? 18
+              : ai.ninjaId === 'sikong_thunder'
+                ? 13
+                : Math.max(link.earliest, 8);
+        if (
+          ai.stateFrame >= minLinkFrame &&
+          (!needsHitConfirm || hitConfirmed || (ai.ninjaId === 'xiaoheizi_kun' && absDx <= toFp(165) && ai.stateFrame >= 16)) &&
+          (absDx <= toFp(275) || ai.ninjaId === 'waigua_puppy')
+        ) {
+          return steerTowardX(ai.x, opp.x, toFp(6)) | tapAction(ai, linkBit);
+        }
+      }
+    }
+  }
+
   // ================= 4. 攻击取消窗内连招派生（保证 3A/4A/5A 与技能取消丝滑不断） =================
   if (ai.state === 'ATTACK' && aiMove?.cancelWindow) {
     const cw = aiMove.cancelWindow;
     if (ai.stateFrame >= cw.startFrame && ai.stateFrame <= cw.endFrame) {
+      // 4.0 武神专属：对手刚交替身瞬移到身后时，立刻停手绝不空挥送背（绝不对着无敌态浪费霸体秘卷！）
+      if (profile.proTactics && opp.state === 'SUBSTITUTION') {
+        if (cw.nextMoves.includes('SKILL2') && ai.skill2CooldownFrames === 0 && moveHasGuard(aiCfg.moves.SKILL2)) {
+          return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.SKILL2);
+        }
+        if (cw.nextMoves.includes('SKILL1') && ai.skill1CooldownFrames === 0 && moveHasGuard(aiCfg.moves.SKILL1)) {
+          return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.SKILL1);
+        }
+        return InputBit.NONE;
+      }
+
       const oppHurtOrNear =
         !oppInvuln &&
         !oppGuarding &&
-        absDx <= toFp(135) &&
-        absDz <= toFp(36);
+        absDx <= toFp(145) &&
+        absDz <= toFp(38);
 
       if (oppHurtOrNear) {
         const curStep = normalStepNumber(ai.currentMove);
-        // 4.1 满 4 豆且对手无替身或血量进斩杀线 -> 取消直连 3 技能奥义！
+        // 4.1 满 4 豆且对手无替身或卡保护斩杀线 -> 取消直连 3 技能奥义！
         const canCancelUlt =
           cw.nextMoves.includes('ULTIMATE') &&
           ai.chakra >= aiCfg.moves.ULTIMATE.chakraCost &&
           profile.ultimateChance > 0;
-        const goodUltWindow =
-          opp.subCooldownFrames > 60 ||
-          opp.hp <= 4200 ||
-          opp.state === 'HITSTUN' ||
-          opp.state === 'AIRBORNE';
+        const oppNoSub = opp.subCooldownFrames > 35;
+        const oppNearProtection =
+          opp.comboDamage >= PROTECTION_DAMAGE_THRESHOLD - 1800 ||
+          opp.comboCount >= PROTECTION_HIT_THRESHOLD - 2;
+        const isPureBuffUlt =
+          Boolean(aiCfg.moves.ULTIMATE.grantBerserkFrames) &&
+          aiCfg.moves.ULTIMATE.hitboxes.length === 0 &&
+          !(aiCfg.moves.ULTIMATE.projectiles && aiCfg.moves.ULTIMATE.projectiles.length > 0);
+        // 卡红保满伤奥义：对手无替身且连击伤害已到 2600+（或进入红保前夕 / 斩杀线）立刻秒接满伤奥义！
+        const goodUltWindow = profile.proTactics
+          ? isPureBuffUlt ||
+            (oppNoSub && (opp.comboDamage >= 2400 || oppNearProtection || opp.hp <= 8200 || curStep >= 2 || opp.state === 'AIRBORNE' || opp.state === 'HITSTUN')) ||
+            opp.hp <= 4200 ||
+            ai.hp <= 5800
+          : opp.subCooldownFrames > 60 ||
+            opp.hp <= 4200 ||
+            opp.state === 'HITSTUN' ||
+            opp.state === 'AIRBORNE';
 
         if (
           canCancelUlt &&
@@ -447,12 +577,24 @@ export function computeAiInput(
           return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, InputBit.ULTIMATE);
         }
 
-        // 4.2 强化平A 取消派生（拾柒捡刀后）
+        // 4.15 武神专属：对手无替身且我方 2~3 豆带查克拉秘卷 -> 瞬发查克拉秒凑 4 豆接无解奥义！
+        if (
+          profile.proTactics &&
+          ai.scrollId === 'CHAKRA_SURGE' &&
+          ai.scrollCooldownFrames === 0 &&
+          ai.chakra >= 2 &&
+          ai.chakra < 4 &&
+          oppNoSub
+        ) {
+          return tapAction(ai, InputBit.SCROLL);
+        }
+
+        // 4.2 强化平A 取消派生（拾柒 / 牢大：优先消耗免费强化 A 打满伤害再接技能！）
         if (ai.empoweredBasicFrames > 0 && cw.nextMoves.includes('A_EMPOWERED')) {
           return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, InputBit.ATTACK);
         }
 
-        // 4.3 高阶段位在平A末段无缝取消接 1/2 技能续连！
+        // 4.3 高阶段位在平A末段（3A/4A后）无缝取消接 1/2 技能续连！绝不在 2A 就提前浪费高伤普攻段！
         const nearEndOfNormals =
           curStep >= 3 ||
           (curStep >= 2 && profile.bossReflex && opp.state === 'AIRBORNE');
@@ -464,12 +606,29 @@ export function computeAiInput(
             ai.skill1CooldownFrames === 0 && cw.nextMoves.includes('SKILL1');
           const s2Ready =
             ai.skill2CooldownFrames === 0 && cw.nextMoves.includes('SKILL2');
-          // 优先用非格挡型进攻技能续连
+          // 优先选能触发 SKILL_LINK 的起手技
+          const chain = chains[ai.ninjaId];
+          const preferS2First = Boolean(profile.proTactics && chain && chain.to === 'SKILL1');
+          if (preferS2First && s2Ready && !moveHasGuard(aiCfg.moves.SKILL2) && absDx <= getMoveReachFp(aiCfg.moves.SKILL2)) {
+            return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, InputBit.SKILL2);
+          }
           if (s1Ready && !moveHasGuard(aiCfg.moves.SKILL1) && absDx <= getMoveReachFp(aiCfg.moves.SKILL1)) {
             return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, InputBit.SKILL1);
           }
           if (s2Ready && !moveHasGuard(aiCfg.moves.SKILL2) && absDx <= getMoveReachFp(aiCfg.moves.SKILL2)) {
             return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, InputBit.SKILL2);
+          }
+          // 4.35 武神连段秘卷续连：双技能 CD 时用进攻秘卷延续连击！
+          if (
+            profile.proTactics &&
+            !oppNearProtection &&
+            ai.scrollCooldownFrames === 0 &&
+            (ai.scrollId === 'LIGHTNING_STRIKE' ||
+              ai.scrollId === 'FROST_SNOW' ||
+              ai.scrollId === 'WIND_VORTEX' ||
+              ai.scrollId === 'CYCLONE')
+          ) {
+            return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, InputBit.SCROLL);
           }
         }
 
@@ -478,7 +637,6 @@ export function computeAiInput(
           (m) => m === 'A2' || m === 'A3' || m === 'A4' || m === 'A5'
         );
         if (nextNormalSlot && normalStepNumber(nextNormalSlot) <= profile.maxNormalCombo) {
-          // 六道/影级：若对手保护条快满了，留一点空间或直接技能收尾
           if (!(profile.smartCounterplay && opp.protectionActive)) {
             return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, InputBit.ATTACK);
           }
@@ -512,9 +670,13 @@ export function computeAiInput(
     return bits;
   }
 
-  // ================= 6. 高阶防反与极限读招（暗部+ 专属角色防御 / 六道 1 帧顶招） =================
+  const aiInvulnActive = ai.invulnFrames > 4;
+  const aiArmorActive = hasSuperArmor(ai, aiCfg);
+
+  // ================= 6. 高阶防反与极限读招（暗部+ 专属角色防御 / 魔王&武神 1 帧顶招） =================
+  // 武神若自身正处于替身/起身无敌帧，直接跳过闪避，顶着对手攻击强行反打！
   const threat = isOpponentThreateningAttack(ai, opp, oppCfg);
-  if (threat.threatening && !oppInvuln) {
+  if (threat.threatening && !oppInvuln && !(profile.proTactics && aiInvulnActive)) {
     // 6.1 拥有格挡技的角色（狗狗君 2 技能帽子 / 奶蛙 1 技能大肚皮）：对手打非抓取攻击时精准开格挡反震回豆！
     if (profile.characterMastery && !threat.isGrab) {
       if (moveHasGuard(aiCfg.moves.SKILL2) && ai.skill2CooldownFrames === 0) {
@@ -529,13 +691,66 @@ export function computeAiInput(
       }
     }
 
-    // 6.2 六道 Boss：非抓取近身拼招时，精准顶出霸体技能（小黑子铁山靠 / 薄荷飞弹冲锋 / 狗爷滚球）硬吃反杀！
+    // 6.2 魔王/武神：非抓取近身拼招时，若已有主动霸体则绝不后撤直接硬顶反打；否则无敌奥义/霸体秘卷/霸体技反顶！
     if (profile.bossReflex && !threat.isGrab && !threat.isUltimate) {
-      if (moveHasSuperArmor(aiCfg.moves.SKILL1) && ai.skill1CooldownFrames === 0) {
+      const ultMove = aiCfg.moves.ULTIMATE;
+      const ultHasInvulnOrArmor = Boolean(ultMove.invulnWindow || ultMove.superArmorWindow);
+      if (
+        profile.proTactics &&
+        ultHasInvulnOrArmor &&
+        ai.chakra >= ultMove.chakraCost &&
+        (opp.subCooldownFrames > 30 || opp.hp <= 4200 || ai.hp <= 5600) &&
+        absDx <= Math.max(toFp(185), getMoveReachFp(ultMove)) &&
+        absDz <= toFp(56)
+      ) {
+        return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.ULTIMATE);
+      }
+      if (
+        profile.proTactics &&
+        !aiArmorActive &&
+        ai.scrollId === 'SUPER_ARMOR' &&
+        ai.scrollCooldownFrames === 0 &&
+        absDx <= toFp(185) &&
+        absDz <= toFp(50)
+      ) {
+        return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.SCROLL);
+      }
+      if (!aiArmorActive && moveHasSuperArmor(aiCfg.moves.SKILL2) && ai.skill2CooldownFrames === 0 && (aiCfg.moves.SKILL2.grantSuperArmorFrames || ai.ninjaId === 'bohe_cat')) {
+        return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.SKILL2);
+      }
+      if (!aiArmorActive && moveHasSuperArmor(aiCfg.moves.SKILL1) && ai.skill1CooldownFrames === 0) {
         return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.SKILL1);
       }
       if (ai.empoweredBasicFrames > 0 && aiCfg.moves.A_EMPOWERED) {
         return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.ATTACK);
+      }
+      // 6.25 武神无霸体/无格挡应对时：有先手控场秘卷直接抢反打断；否则比拼出招前摇帧，我方起手更快就直接「抢招打断」！
+      if (profile.proTactics && !aiArmorActive) {
+        if (
+          ai.scrollCooldownFrames === 0 &&
+          absDz <= toFp(48) &&
+          ((ai.scrollId === 'CYCLONE' && absDx <= toFp(125)) ||
+            (ai.scrollId === 'LIGHTNING_STRIKE' && absDx >= toFp(75) && absDx <= toFp(290)) ||
+            ((ai.scrollId === 'WIND_VORTEX' || ai.scrollId === 'FROST_SNOW') && absDx >= toFp(70) && absDx <= toFp(220)))
+        ) {
+          return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.SCROLL);
+        }
+        // 对手正处于出招前摇，若我方平A/技能生效帧比对手剩余前摇更快，直接抢先打断！
+        const oppMoveNow = getCurrentMove(opp, oppCfg);
+        if (oppMoveNow && !oppArmored && absDz <= toFp(34)) {
+          const nextOppHit = oppMoveNow.hitboxes.find((h) => h.startFrame > opp.stateFrame);
+          if (nextOppHit) {
+            const oppRem = nextOppHit.startFrame - opp.stateFrame;
+            const a1Start = getMoveFirstHitFrame(aiCfg.moves.A1);
+            if (
+              !(aiCfg.disableNormalWithoutWeapon && ai.weaponDropped) &&
+              absDx <= getMoveReachFp(aiCfg.moves.A1) &&
+              a1Start <= oppRem
+            ) {
+              return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.ATTACK);
+            }
+          }
+        }
       }
     }
 
@@ -547,8 +762,34 @@ export function computeAiInput(
     }
   }
 
+  // ================= 6.5 武神反霸体大师（Anti-Armor）：对手开霸体而我方无霸体/无敌时，有抓取立刻破霸体，没抓取绝不傻贴脸硬拼！ =================
+  if (profile.proTactics && oppArmored && !aiArmorActive && !aiInvulnActive && !oppInvuln) {
+    const faceBits = steerTowardX(ai.x, opp.x, toFp(4));
+    if (absDz <= toFp(36)) {
+      if (moveHasGrab(aiCfg.moves.SKILL2) && ai.skill2CooldownFrames === 0 && absDx <= getMoveReachFp(aiCfg.moves.SKILL2)) {
+        return faceBits | tapAction(ai, InputBit.SKILL2);
+      }
+      if (moveHasGrab(aiCfg.moves.SKILL1) && ai.skill1CooldownFrames === 0 && absDx <= getMoveReachFp(aiCfg.moves.SKILL1)) {
+        return faceBits | tapAction(ai, InputBit.SKILL1);
+      }
+    }
+    // 自己也有霸体秘卷/主动霸体技？直接开霸体对顶！
+    if (ai.scrollId === 'SUPER_ARMOR' && ai.scrollCooldownFrames === 0 && absDx <= toFp(185)) {
+      return faceBits | tapAction(ai, InputBit.SCROLL);
+    }
+    if (aiCfg.moves.SKILL2.grantSuperArmorFrames && ai.skill2CooldownFrames === 0 && absDx <= toFp(150)) {
+      return faceBits | tapAction(ai, InputBit.SKILL2);
+    }
+    // 无破霸体抓取且无自保霸体：如果近距离被对手霸体压脸，斜向拉扯拖完对手霸体时长，绝不平A硬碰硬白给！
+    if (absDx < toFp(158)) {
+      const kiteX = dx >= 0 ? InputBit.LEFT : InputBit.RIGHT;
+      return kiteX | pickSafeDodgeZ(ai.z, opp.z);
+    }
+  }
+
   // ================= 7. 躲避危险弹幕、地面裂痕与敌方驻场 AI 小狗（上忍+） =================
-  if (profile.dodgeHazards) {
+  // 武神在无敌帧或自带霸体时直接顶着普通飞行道具强冲贴脸，不白丢推进节奏！
+  if (profile.dodgeHazards && !(profile.proTactics && aiInvulnActive)) {
     // 7.1 地面持续伤害裂痕（狗爷 3 技能）
     for (const hz of world.hazardZones) {
       if (hz.ownerSlot === slot) continue;
@@ -565,6 +806,10 @@ export function computeAiInput(
     // 7.2 敌方高速飞行道具（飞刀/篮球/雪球/口水/小狗冲锋）
     for (const p of world.projectiles) {
       if (p.ownerSlot === slot) continue;
+      // 武神身披霸体且血量健康时，直接顶着非奥义普通飞行道具前冲抢攻，绝不被小飞刀/雪球吓跑！
+      if (profile.proTactics && aiArmorActive && !p.isUltimate && ai.hp > 5000 && absDx < toFp(220)) {
+        continue;
+      }
       const headingToAi = (ai.x - p.x) * p.facing >= -toFp(18);
       const distX = Math.abs(ai.x - p.x);
       const distZ = Math.abs(ai.z - p.z);
@@ -604,8 +849,34 @@ export function computeAiInput(
 
   // ================= 8. 识破无敌/红保/格挡：绝不乱交技能送豆（影级+） =================
   if (profile.smartCounterplay) {
-    // 8.1 对手处于无敌/倒地红保：保持 150px 黄金立回间距并微调 Z 轴准备起身压制
+    // 8.1 对手处于真正无敌/红保：
+    // 关键博弈：对手替身/起身无敌期间「可以出招但不能被打」，武神绝不贴脸 66px 吃白嫖反击！
+    // 无敌剩余 >6 帧时错开 Z 轴并拉开至 170px 诱骗对手无敌起手挥空，无敌剩余 <=6 帧瞬间回正抢先手！
     if (oppInvuln || opp.protectionActive) {
+      if (profile.proTactics) {
+        const oppStillLongInvuln =
+          opp.state === 'SUBSTITUTION' ||
+          opp.invulnFrames > 6 ||
+          opp.protectionActive;
+        if (oppStillLongInvuln) {
+          let bits = InputBit.NONE;
+          const baitGap = toFp(178);
+          if (absDx < baitGap - toFp(20)) {
+            bits |= dx >= 0 ? InputBit.LEFT : InputBit.RIGHT;
+          } else if (absDx > baitGap + toFp(36)) {
+            bits |= dx >= 0 ? InputBit.RIGHT : InputBit.LEFT;
+          }
+          // 若对手已起身/替身能出招且正对着我，略微错开 Z 轴防吃无敌抢招
+          if (opp.state !== 'KNOCKDOWN' && absDz < toFp(38)) {
+            bits |= pickSafeDodgeZ(ai.z, opp.z);
+          } else if (opp.state === 'KNOCKDOWN') {
+            bits |= steerTowardZ(ai.z, opp.z, toFp(12));
+          }
+          return bits;
+        }
+        // 对手无敌只剩最后 1~6 帧：立刻对轴压近，抢下无敌消失第 1 帧！
+        return steerTowardX(ai.x, opp.x, toFp(12)) | steerTowardZ(ai.z, opp.z, toFp(8));
+      }
       let bits = InputBit.NONE;
       const idealGap = toFp(150);
       if (absDx < idealGap - toFp(22)) {
@@ -686,13 +957,22 @@ export function computeAiInput(
       const ultReach = ultMove.grantBerserkFrames
         ? toFp(420)
         : Math.max(toFp(185), getMoveReachFp(ultMove));
-      const goodTime =
-        Boolean(ultMove.grantBerserkFrames) ||
-        oppRecovering ||
-        opp.subCooldownFrames > 45 ||
-        opp.hp <= 4600 ||
-        ai.hp <= 4800 ||
-        profile.rank <= 2;
+      // 武神绝不在对手手握替身时裸丢伤害奥义（仅纯变身如狗爹红眼、对手无替身、或斩杀线硬灌）！
+      const isPureBuffUlt =
+        Boolean(ultMove.grantBerserkFrames) &&
+        ultMove.hitboxes.length === 0 &&
+        !(ultMove.projectiles && ultMove.projectiles.length > 0);
+      const goodTime = profile.proTactics
+        ? isPureBuffUlt ||
+          (opp.subCooldownFrames > 30 && (oppRecovering || opp.bambooTrapFrames > 0 || opp.grabbedByTailFrames > 0 || absDx <= toFp(250))) ||
+          opp.hp <= 4200 ||
+          (ai.hp <= 5800 && absDx <= toFp(235))
+        : Boolean(ultMove.grantBerserkFrames) ||
+          oppRecovering ||
+          opp.subCooldownFrames > 45 ||
+          opp.hp <= 4600 ||
+          ai.hp <= 4800 ||
+          profile.rank <= 2;
 
       if (
         absDx <= ultReach &&
@@ -733,26 +1013,26 @@ export function computeAiInput(
       return faceBits | tapAction(ai, InputBit.SKILL2);
     }
 
-    // 9.35 泰迪专属博弈：中距飞竹困敌 + 近身贴脸/对手出招时主动炸气开霸体反打！
+    // 9.35 泰迪专属博弈：中距飞竹困敌（武神优先 1 技竹牢接 2 技「踏竹」连携！）+ 贴脸被攻时炸气开霸体反打！
     if (profile.characterMastery && aiCfg.appearance === 'TAIDI_PANDA') {
+      if (
+        ai.skill1CooldownFrames === 0 &&
+        opp.bambooTrapFrames === 0 &&
+        alignedZ &&
+        absDx >= (profile.proTactics ? toFp(85) : toFp(115)) &&
+        absDx <= (profile.proTactics ? toFp(280) : toFp(370)) &&
+        detRoll(world, slot, 73) < profile.skillAggression
+      ) {
+        return faceBits | tapAction(ai, InputBit.SKILL1);
+      }
       if (
         ai.skill2CooldownFrames === 0 &&
         ai.scrollArmorFrames <= 12 &&
         absDx <= toFp(138) &&
         absDz <= toFp(52) &&
-        (opp.state === 'ATTACK' || detRoll(world, slot, 71) < 55)
+        (opp.state === 'ATTACK' || opp.bambooTrapFrames > 0 || (!profile.proTactics && detRoll(world, slot, 71) < 55) || (profile.proTactics && ai.skill1CooldownFrames > 0))
       ) {
         return faceBits | tapAction(ai, InputBit.SKILL2);
-      }
-      if (
-        ai.skill1CooldownFrames === 0 &&
-        opp.bambooTrapFrames === 0 &&
-        alignedZ &&
-        absDx >= toFp(115) &&
-        absDx <= toFp(370) &&
-        detRoll(world, slot, 73) < profile.skillAggression
-      ) {
-        return faceBits | tapAction(ai, InputBit.SKILL1);
       }
     }
 
@@ -766,14 +1046,21 @@ export function computeAiInput(
       return faceBits | tapAction(ai, InputBit.ATTACK);
     }
 
-    // 9.45 通用秘卷智能释放（高手 Lv.3+ 按秘卷类型在最佳时机施放）
+    // 9.45 通用秘卷智能释放（高手 Lv.3+ 按秘卷类型在最佳时机施放；武神精准控距与控豆）
     if (ai.scrollCooldownFrames === 0 && profile.rank >= 3) {
       const sRoll = detRoll(world, slot, 67);
-      if (ai.scrollId === 'CHAKRA_SURGE' && ai.chakra <= 2 && sRoll < profile.skillAggression) {
+      if (
+        ai.scrollId === 'CHAKRA_SURGE' &&
+        (profile.proTactics
+          ? ai.chakra <= 2 || (ai.chakra === 3 && opp.subCooldownFrames > 35 && absDx <= toFp(240))
+          : ai.chakra <= 2) &&
+        sRoll < profile.skillAggression
+      ) {
         return tapAction(ai, InputBit.SCROLL);
       }
       if (
         ai.scrollId === 'SUPER_ARMOR' &&
+        ai.scrollArmorFrames <= 10 &&
         absDx <= toFp(190) &&
         absDz <= toFp(48) &&
         sRoll < profile.skillAggression
@@ -808,7 +1095,7 @@ export function computeAiInput(
       }
     }
 
-    // 9.5 主动 1/2 技能起手与中距离摸奖（按角色技能射程自动适配！）
+    // 9.5 主动 1/2 技能起手与中距离摸奖（按角色技能射程与 SKILL_LINK 链路自动适配！）
     const s1 = aiCfg.moves.SKILL1;
     const s2 = aiCfg.moves.SKILL2;
     const s1Ready = ai.skill1CooldownFrames === 0 && !moveHasGuard(s1) && !s1.randomCheatEffect;
@@ -823,6 +1110,27 @@ export function computeAiInput(
       const s2Matches = s2Ready && absDx <= s2Reach && (absDx >= toFp(60) || oppRecovering || justSubbedPunish || s2.projectiles === undefined);
 
       if (s1Matches && s2Matches) {
+        // 武神按帧数优势与距离选最优起手技：近身优先霸体/快起手，中远距优先弹幕或连携起手！
+        if (profile.proTactics) {
+          const s1Armor = moveHasSuperArmor(s1);
+          const s2Armor = moveHasSuperArmor(s2);
+          if (absDx <= toFp(155) && s2Armor && !s1Armor) {
+            return faceBits | tapAction(ai, InputBit.SKILL2);
+          }
+          if (absDx <= toFp(155) && s1Armor && !s2Armor) {
+            return faceBits | tapAction(ai, InputBit.SKILL1);
+          }
+          const s1Fast = getMoveFirstHitFrame(s1);
+          const s2Fast = getMoveFirstHitFrame(s2);
+          if (absDx <= toFp(122) && Math.abs(s1Fast - s2Fast) >= 3) {
+            return faceBits | tapAction(ai, s2Fast < s1Fast ? InputBit.SKILL2 : InputBit.SKILL1);
+          }
+          const chain = chains[ai.ninjaId];
+          if (chain) {
+            const preferS2ForChain = chain.to === 'SKILL1';
+            return faceBits | tapAction(ai, preferS2ForChain ? InputBit.SKILL2 : InputBit.SKILL1);
+          }
+        }
         // 如果两者都够得着，远距离优先飞行道具，近距离交替使用避免套路单一
         const preferS2 = Boolean(s2.projectiles && !s1.projectiles && absDx > toFp(165)) || detRoll(world, slot, 59) >= 52;
         return faceBits | tapAction(ai, preferS2 ? InputBit.SKILL2 : InputBit.SKILL1);
@@ -846,7 +1154,7 @@ export function computeAiInput(
     }
   }
 
-  // ================= 10. 2.5D 立回走位（暗部+ 具备主动错位拉扯骗技能！） =================
+  // ================= 10. 2.5D 立回走位（暗部+ 具备主动错位拉扯骗技能；武神拥有职业级 Z 轴骗招立回！） =================
   let moveBits = InputBit.NONE;
 
   // 处于版边劣势时，高阶 AI 尝试斜向绕出角落
@@ -858,10 +1166,36 @@ export function computeAiInput(
     return moveBits;
   }
 
-  // 暗部+ 立回骗招：当两个技能都在 CD 且距离危险时，做短周期斜向错位拉扯，等 CD 或抓破绽再贴脸
+  // 武神主动立回与抓空招确反（Footsies）：
+  // 1) 若对手正在挥空或收招，直接直线强冲贴脸抓后摇！
+  // 2) 双技能都进入 CD 且无强化平A时，仅做极短周期的斜向骗招错位（10/44 帧），其余时间保持高压贴脸平A压制与回豆！
   const bothSkillsOnCd = ai.skill1CooldownFrames > 0 && ai.skill2CooldownFrames > 0;
+  const oppHasSkillThreat = opp.skill1CooldownFrames === 0 || opp.skill2CooldownFrames === 0;
+  if (
+    profile.proTactics &&
+    !oppRecovering &&
+    !justSubbedPunish &&
+    ai.empoweredBasicFrames === 0 &&
+    ai.scrollArmorFrames === 0 &&
+    bothSkillsOnCd &&
+    oppHasSkillThreat &&
+    opp.state !== 'HITSTUN' &&
+    opp.state !== 'AIRBORNE' &&
+    absDx > toFp(120) &&
+    absDx < toFp(215) &&
+    (f + slot * 31) % 44 < 10
+  ) {
+    if (absDz < toFp(36)) {
+      moveBits |= pickSafeDodgeZ(ai.z, opp.z);
+    }
+    moveBits |= steerTowardX(ai.x, opp.x, toFp(16));
+    return moveBits;
+  }
+
+  // 宗师~魔王立回骗招：当两个技能都在 CD 且距离危险时，做短周期斜向错位拉扯（武神跳过该被动后撤，改用贴脸平A压制回豆！）
   const footsieWeave =
     profile.characterMastery &&
+    !profile.proTactics &&
     bothSkillsOnCd &&
     absDx > toFp(95) &&
     absDx < toFp(210) &&
@@ -875,13 +1209,14 @@ export function computeAiInput(
     return moveBits;
   }
 
-  // 默认积极对轴靠近（根据自身最佳起手距离动态调节）
-  const desiredCloseRange = profile.rank <= 1 ? toFp(110) : toFp(78);
-  if (absDz > toFp(18)) {
-    moveBits |= steerTowardZ(ai.z, opp.z, toFp(14));
+  // 默认积极对轴靠近（武神更紧的 Z 轴锁定与贴身压制距，先手率拉满！）
+  const desiredCloseRange = profile.rank <= 1 ? toFp(110) : profile.proTactics ? toFp(54) : toFp(78);
+  const zTol = profile.proTactics ? toFp(8) : toFp(14);
+  if (absDz > zTol) {
+    moveBits |= steerTowardZ(ai.z, opp.z, zTol);
   }
   if (absDx > desiredCloseRange) {
-    moveBits |= steerTowardX(ai.x, opp.x, toFp(14));
+    moveBits |= steerTowardX(ai.x, opp.x, toFp(12));
   } else if (absDx < toFp(48) && profile.rank <= 2 && f % 70 < 14) {
     moveBits |= dx >= 0 ? InputBit.LEFT : InputBit.RIGHT;
   }
