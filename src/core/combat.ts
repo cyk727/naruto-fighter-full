@@ -134,6 +134,7 @@ interface HitPayload {
   chakraGain: number;
   attackerFacing: 1 | -1;
   isUltimate: boolean;
+  thrust?: boolean;
   skill?: boolean;
   chargeFacing?: ProjectileEntity['facing'];
 }
@@ -265,7 +266,7 @@ function applyHitToDefender(
 
   defender.hp = Math.max(0, defender.hp - finalDamage);
   // 分级命中顿帧（快段 2f 保持多段衔接精确 / 实击 4f / 重击与技能 5~6f / 终结与奥义 7~8f）
-  const stop = payload.isUltimate
+  const stop = payload.isUltimate || (payload.thrust && !armored)
     ? Math.min(8, payload.hitstopFrames)
     : payload.hitstopFrames <= 3
       ? Math.min(2, payload.hitstopFrames)
@@ -308,7 +309,7 @@ function applyHitToDefender(
     isAir: defender.y > 0 || payload.launchY > 0,
     isUltimate: payload.isUltimate,
     chargeFacing: payload.chargeFacing,
-    skillImpactFacing: payload.skill && !armored ? payload.attackerFacing : undefined,
+    skillImpactFacing: (payload.skill || payload.thrust) && !armored ? payload.attackerFacing : undefined,
     blockedByArmor: armored,
     // Use the actual hit payload, including delayed projectiles, for impact accents.
     heavyContact: !armored && payload.hitstopFrames >= 5 &&
@@ -496,6 +497,7 @@ export function resolveCombatCollisions(
               chakraGain: hb.chakraGain,
               attackerFacing: move.visualStyle==='BELLY_BOUNCE' && defender.x!==attacker.x
                 ? (defender.x>attacker.x ? 1 : -1) : attacker.facing,
+              thrust: move.visualStyle==='DAGGER_EMPOWERED',
               skill: move.id.startsWith('SKILL'),
               isUltimate: attacker.currentMove === 'ULTIMATE',
             },

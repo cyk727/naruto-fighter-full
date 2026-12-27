@@ -27,11 +27,12 @@ export function advanceFeedback(world:WorldState){
     const panda=owner.ninjaId==='taidi_panda' && !ev.blockedByArmor
     const accent=(mint||kun||thunder||finisher||ev.heavyContact===true)&&!ev.blockedByArmor
     const heavy=ev.heavyContact
-    const power=panda ? (heavy ? (ev.isUltimate ? 2.4 : 1.85) : ev.isUltimate ? 1.45 : 1.2)
+    const thrust=owner.ninjaId==='shiqi_young' && owner.currentMove==='A_EMPOWERED' && !!ev.skillImpactFacing
+    const power=thrust?1.98:panda ? (heavy ? (ev.isUltimate ? 2.4 : 1.85) : ev.isUltimate ? 1.45 : 1.2)
       : heavy?(ev.isUltimate?2.15:1.8):ev.blockedByArmor?.82:charge?1.65:ev.isUltimate?1.42:finisher?1.35:1.08
     impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.skillImpactFacing??ev.chargeFacing??owner.facing,age:0,power,charge,accent,
       skill:!!ev.skillImpactFacing && !!heavy,
-      color:panda?(heavy?'#ffcf65':'#55eab2'):ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
+      color:thrust?'#ffc652':panda?(heavy?'#ffcf65':'#55eab2'):ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
   }
 }
 export function zoomImpact(ctx:Brush,cam:number,alpha=1){
@@ -164,7 +165,19 @@ export function paintSkill(ctx:Brush,m:MoveDef,t:number){
     for(let n=0;n<3;n++)sweep(ctx,18+n*6,-67+n*12,52,-1.2,.87,(q*2)%1,gold)
   }else if(id==='TAIL_SWEEP'){
     ctx.scale(1,.43);sweep(ctx,4,-96,85,-2.6,2.2,q,ice)
-  }else if(id==='DASH'||id==='DAGGER_EMPOWERED'||id==='DAGGER_THRUST'){
+  }else if(id==='DAGGER_EMPOWERED'){
+    // Keep the glint at the point. No duplicate body or persistent speed lines.
+    const drive=Math.min(1,Math.max(0,(t-start+2)/3),Math.max(0,(stop+2-t)/4))
+    ctx.globalAlpha*=drive
+    ctx.translate(59+6*Math.sin(q*Math.PI),-84+11*Math.sin(q*Math.PI))
+    ctx.rotate(-.045)
+    ctx.fillStyle='#ffbc42b0'
+    shard(ctx,-17,0,68,3.2)
+    ctx.fillStyle='#fffce3'
+    shard(ctx,-8,0,53,1.55)
+    ctx.rotate(Math.PI/2)
+    shard(ctx,-7,0,14,1.15)
+  }else if(id==='DASH'||id==='DAGGER_THRUST'){
     const dash=id==='DASH'
     if(!isMobileDevice){ctx.shadowColor=ice;ctx.shadowBlur=10}
     for(let n=-3;n<=3;n++){

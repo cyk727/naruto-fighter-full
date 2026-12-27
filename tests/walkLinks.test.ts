@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { listNinjas } from '../src/content/registry';
 import { createInitialWorld, stepWorld, InputBit as B, toFp } from '../src/core';
+import { skillTransition } from '../src/render/skillTransition';
 import { reachableDagger } from '../src/core/dagger';
 import { advanceStride, stridePhase, joinStride } from '../src/render/stride';
 
@@ -76,7 +77,7 @@ it.each([-1,1])('thrusts toward own blade once, including through hitstop (%i)',
   expect(a.facing).toBe(dir);
   expect(w.groundItems).toHaveLength(0);
   expect(w.events.filter(e=>e.type==='WEAPON_PICKUP')).toHaveLength(1);
-  for(let i=0;i<30;i++)step();
+  for(let i=0;i<38;i++)step();
   expect((a.x-blade.x)*dir).toBeGreaterThan(0);
   expect(Math.abs(a.z-blade.z)).toBeLessThan(toFp(5));
   step(B.ATTACK);
@@ -107,12 +108,79 @@ it('accepts a live hold when entering range and a dash cancel',()=>{
   expect(m.a.currentMove).toBe('A_EMPOWERED');
 });
 it('hits once at close and extended range, including after regular pickup',()=>{
-  for(const dx of [18,80,250,277,290]){
+  for(const dx of [18,80,250,277,290,350,368,369,400]){
     const {a,b,step}=match();
     b.x=a.x+toFp(dx);
     a.empoweredBasicFrames=90;
     step(B.ATTACK);
     for(let i=0;i<44;i++)step();
-    expect(b.maxHp-b.hp,String(dx)).toBe(dx<=277?1880:0);
+    expect(b.maxHp-b.hp,String(dx)).toBe(dx<=368?1880:0);
   }
+});
+
+it('extends travel without enlarging the dagger pickup or raising peak speed',()=>{
+  const {a,step}=match();
+  const start=a.x;
+  a.empoweredBasicFrames=200;
+  step(B.ATTACK);
+  for(let i=0;i<40;i++){
+    const x=a.x;
+    step();
+    expect(a.x-x).toBeLessThanOrEqual(toFp(16.5));
+  }
+  expect(a.x-start).toBeGreaterThan(toFp(265));
+  expect(a.x-start).toBeLessThan(toFp(275));
+});
+
+it.each([B.ATTACK,B.HOLD_ATTACK,B.SKILL1,B.SKILL2])('links a confirmed thrust into %i',key=>{
+  for(const dir of [-1,1] as const)for(const distance of [30,110,210,305,365]){
+    const {w,a,b,step}=match();
+    a.facing=dir;
+    b.x=a.x+dir*toFp(distance);
+    a.empoweredBasicFrames=200;
+    const hits=[];
+    let tap=false;
+    for(let tick=0;tick<60;tick++){
+      step(tick===0 ? B.ATTACK : key===B.HOLD_ATTACK || tap ? key : 0);
+      tap=false;
+      for(const e of w.events)if(e.type==='HIT'){
+        hits.push(a.currentMove);
+        if(hits.length===1){
+          expect(w.hitstopFrames).toBe(7);
+          expect(e.skillImpactFacing).toBe(dir);
+          expect(e.damage).toBe(1880);
+          tap=true;
+        }
+      }
+      if(hits.length===2)break;
+    }
+    expect(hits).toEqual(['A_EMPOWERED',key===B.SKILL1?'SKILL1':key===B.SKILL2?'SKILL2':'A2']);
+  }
+});
+
+it('does not latch a released hold or bypass the thrown knife cooldown',()=>{
+  const {a,b,step}=dropped();
+  a.skill1CooldownFrames=150;
+  b.x=a.x+toFp(330);
+  step(B.HOLD_ATTACK);
+  for(let i=0;i<60;i++)step(i===21?B.SKILL1:0);
+  expect(a.state).toBe('IDLE');
+  expect(b.maxHp-b.hp).toBe(1880);
+  expect(a.skill1CooldownFrames).toBeGreaterThan(0);
+});
+
+it.each(['A2','SKILL1','SKILL2'] as const)('moves the extended blade into %s over five ticks',slot=>{
+  const {a}=match();
+  const out={id:6,x:12,lift:2,tilt:4,height:1};
+  const dest={id:5,x:-4,lift:0,tilt:-3,height:.96};
+  skillTransition(a,boy.moves.A_EMPOWERED,10,12,out);
+  const xs=[];
+  for(let t=0;t<=5;t+=.5){
+    const p=skillTransition(a,boy.moves[slot],11+Math.floor(t),t,dest);
+    xs.push(p.x);
+    if(t===1.5)expect(p.id).toBe(slot==='A2'?35:slot==='SKILL1'?34:18);
+  }
+  expect(new Set(xs).size).toBe(11);
+  expect(xs).toEqual([...xs].sort((a,b)=>b-a));
+  expect(xs.at(-1)).toBe(dest.x);
 });

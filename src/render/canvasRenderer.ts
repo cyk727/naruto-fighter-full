@@ -418,6 +418,7 @@ export class CanvasRenderer {
         const bearFX=/^(BURROW_|CAP_|DOG_ARMY_)/.test(move.visualStyle);
         if (cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
           ctx.save();
+          if (move.visualStyle==='DAGGER_EMPOWERED' && f.moveHitIds.length) ctx.globalAlpha*=.28;
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
           const fxTime=drawingFrame(move,Math.max(0,f.stateFrame-1+interp));
           const art=drawingMove(move);

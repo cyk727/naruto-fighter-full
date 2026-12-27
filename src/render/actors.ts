@@ -110,6 +110,7 @@ const skillSteps: Partial<Record<MoveDef['visualStyle'],number[]>> = {
 
 // Frame numbers follow the painted sheet, left to right in each row.
 // The active pose is anchored to the first hit or projectile release.
+const thrustSteps=[0,17, 2,18, 4,19, 7,6, 11,35, 15,6, 18,19, 20,34, 22,18, 24,17, 26,32, 28,16]
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef,interp=1){
   if(!urls[kind])return
   if(kind==='SIKONG_THUNDER' && f){
@@ -189,7 +190,11 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
       ? sample(wind,a,start)
       : !recovering ? sample(hit,b,end-start+1) : sample(exit,c,m.totalFrames-end-1)
     switch(style){
-      case 'DAGGER_THRUST':case 'DAGGER_EMPOWERED':id=sequence([32,17,5,18],[19,35,6],[34,18,25,32,16,4]);break
+      case 'DAGGER_EMPOWERED':
+        // Set the rear foot, extend the blade, lower the shoulder and recover.
+        id=poseAt(thrustSteps,tFrac)??4
+        break
+      case 'DAGGER_THRUST':id=sequence([32,17,5,18],[19,35,6],[34,18,25,32,16,4]);break
       case 'DAGGER_UPSLASH':id=sequence([35,36,33,20,9],[37,21,7],[38,22,8,5,32]);break
       case 'DAGGER_DOWNSLASH':id=sequence([7,38,22,8],[39,23,36,9],[24,20,33,25,32,4]);break
       case 'DAGGER_THROW':id=sequence([32,5,10,40,28],[41,29,11],[29,46,30,12]);break
@@ -245,6 +250,14 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     x=!active?-4*Math.sin(af*Math.PI)+9*ease(Math.max(0,(af-.35)/.65)):!recovering?10+4*Math.sin(Math.PI*bf):10*(1-ease(cf))
     tilt=!active?-5*Math.sin(af*Math.PI):!recovering?6*Math.sin(Math.PI*bf):0
     stretch=!active?1-.04*Math.sin(af*Math.PI):!recovering?1+.045*Math.sin(Math.PI*bf):1-.02*Math.sin(Math.PI*cf)
+    if(style==='DAGGER_EMPOWERED'){
+      const drive=ease(Math.min(1,Math.max(0,(tFrac-2)/4)))*(1-ease(cf))
+      const brace=Math.sin(af*Math.PI)
+      x=12*drive-5*brace+2*Math.sin(bf*Math.PI)
+      tilt=3.5*drive-4*brace
+      stretch=1-.035*brace-.022*drive+.012*Math.sin(cf*Math.PI)
+      lift=2.2*Math.sin(bf*Math.PI)
+    }
     if(style==='DASH'){
       const drive=Math.sin(Math.PI*Math.min(1,tFrac/26))
       lift=4*drive

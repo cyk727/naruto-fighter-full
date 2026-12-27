@@ -655,6 +655,19 @@ export function stepFighterFSM(
         if(wave>=0)world.events.push({type:'LAUGH_WAVE',wave})
       }
 
+      // Brake on contact so the follow-up remains in front. Only spend
+      // forward momentum, never turn or follow a substitution across the stage.
+      const thrust = move.visualStyle === 'DAGGER_EMPOWERED';
+      const connected = thrust && fighter.moveHitIds.length > 0;
+      const gap = (opponent.x - fighter.x) * fighter.facing;
+      const canClose = connected && gap <= toFp(150) && opponent.state === 'AIRBORNE';
+      const activeEnd = thrust ? move.hitboxes[0].endFrame : 0;
+      if (connected && fighter.stateFrame <= activeEnd+5) {
+        const advance = canClose ? clampInt(gap-toFp(46),0,toFp(15)) : 0;
+        fighter.vx = fighter.facing * advance;
+        fighter.vz = 0;
+      }
+
       // 1.5 招式期间可自由操控方向移动（如狗爷 1 技能团成一个球滚撞）
       if (
         move.steerable &&
@@ -810,14 +823,17 @@ export function stepFighterFSM(
       // 3. 输入缓冲与取消派生（如 1A->2A->3A->4A 或普攻取消接螺旋丸/千鸟）
       if (move.cancelWindow) {
         // Never enqueue a future auto attack. Read the live hold only on a legal cancel frame.
-        const inWindow = fighter.stateFrame >= move.cancelWindow.startFrame &&
+        // Keep a buffered follow-up until the tip hit has closed to sword range.
+        const closing = canClose && gap > toFp(69) &&
+          fighter.stateFrame <= activeEnd+5;
+        const inWindow = !closing && fighter.stateFrame >= move.cancelWindow.startFrame &&
           fighter.stateFrame <= move.cancelWindow.endFrame;
         const queued = pickRequestedAttack(
           fighter,
           config,
           bits,
           move.cancelWindow.nextMoves,
-          inWindow && isNormalMoveSlot(moveSlot) &&
+          inWindow && (!thrust || connected || fighter.stateFrame>activeEnd) && isNormalMoveSlot(moveSlot) &&
           fighter.stateFrame >= Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + (move.autoLinkDelay ?? AUTO_LINK_DELAY))
         );
         if (queued) {
