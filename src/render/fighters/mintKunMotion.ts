@@ -1,5 +1,6 @@
+import { skillTransition } from '../skillTransition';
 import { drawingFrame } from '../../content/attackTempo';
-import { duoLinks, poseAt } from '../links';
+import { duoLinks, poseAt, skillLinks } from '../links';
 import { stridePhase } from '../stride';
 import type { FighterEntity, MoveDef } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
@@ -29,7 +30,7 @@ const kun: Tracks = {
   A2:[rest,[2,24,-4,0,3,.98],[4,26,-2,2,-6,1],[5,25,2,3,1,1],[6,6,9,3,7,1],[10,3,7,0,3,.99],[12,24,3,0,1,.97],[15,5,0,0,0,.97],[19,4,0,0,0,1]],
   A3:[rest,[2,24,-4,0,-4,.92],[4,25,1,1,3,1],[5,10,3,2,-5,1],[6,7,7,5,-7,1.04],[10,7,5,9,4,1],[13,10,4,4,-2,1],[16,25,2,0,2,.94],[20,5,0,0,0,.96],[23,4,0,0,0,1]],
   A4:[rest,[2,24,-4,0,0,.95],[3,25,-1,0,4,.98],[5,9,3,5,-5,1],[7,28,5,10,-9,1],[9,30,12,5,5,1.04],[12,30,11,1,11,.98],[15,31,7,0,0,.91],[19,24,3,0,0,1],[22,5,0,0,0,.97],[27,4,0,0,0,1]],
-  SKILL1:[rest,[2,5,-4,0,-5,.94],[4,26,-7,1,-9,1],[5,26,2,3,0,.98],[6,8,13,4,7,1],[10,8,11,2,4,.96],[12,27,10,3,3,1],[16,8,9,0,2,.98],[19,25,5,1,-3,1],[22,24,2,0,0,.96],[25,5,0,0,0,.97],[29,4,0,0,0,1]],
+  SKILL1:[rest,[2,5,-4,0,-5,.94],[4,26,-2,1,-4,1],[5,26,3,3,0,.98],[6,8,9,4,5,1],[10,8,11,2,4,.96],[12,27,10,3,3,1],[16,8,9,0,2,.98],[19,25,5,1,-3,1],[22,24,2,0,0,.96],[25,5,0,0,0,.97],[29,4,0,0,0,1]],
   SKILL2:[rest,[2,5,-3,0,-4,.94],[4,10,-6,1,-7,1],[6,28,-2,6,-6,1],[8,29,7,7,5,1.03],[11,11,9,2,7,1],[14,11,6,0,4,.96],[18,11,2,0,0,1],[22,5,0,0,-2,.96],[25,4,0,0,0,1]],
   ULTIMATE:[rest,[3,24,-4,0,-5,.94],[6,12,0,4,-8,1],[9,12,3,0,5,.95],[10,12,6,5,8,1],[14,12,-2,1,-7,.98],[17,10,-3,4,-5,1],[19,7,0,8,3,1],[22,28,2,11,-6,1],[23,30,9,4,7,1],[26,31,4,0,0,.93],[29,24,2,0,2,1],[32,6,4,3,5,1],[35,26,-6,1,-10,.95],[36,26,2,2,2,1],[37,8,15,5,8,1],[43,27,12,2,4,1],[48,8,7,0,1,.98],[51,25,3,1,-3,1],[54,15,0,4,-6,1.03],[60,15,0,0,0,1],[63,4,0,0,0,1]],
 };
@@ -62,6 +63,8 @@ export function sampleMotion(mint:boolean, move:MoveDef['id'], t:number) {
 }
 
 const mintSteps: TracksByMove = {
+  SKILL1:[0,0, 2,7, 4,2, 5,-1, 8,3, 11,-1, 15,3, 18,7, 21,-1, 24,0, 27,-1],
+  SKILL2:[0,0, 2,7, 4,2, 6,-1, 29,6, 31,7, 34,0, 36,-1],
   A1:[0,0, 2,1, 4,-1, 8,4, 11,0, 14,-1],
   A2:[0,0, 3,2, 5,-1, 8,1, 11,-1, 14,7, 17,-1],
   A3:[0,7, 3,2, 6,-1, 10,6, 13,3, 16,7, 19,0, 21,-1],
@@ -71,6 +74,8 @@ const mintSteps: TracksByMove = {
 };
 type TracksByMove = Partial<Record<MoveDef['id'],number[]>>;
 const kunSteps: TracksByMove = {
+  SKILL1:[0,8, 2,11, 4,10, 6,-1, 10,9, 12,-1, 17,10, 20,9, 23,8, 27,-1],
+  SKILL2:[0,8, 2,-1, 6,14, 8,-1, 21,8, 24,-1],
   A1:[1,8, 3,9, 4,-1, 8,9, 11,8, 14,-1],
   A2:[0,8, 3,10, 5,-1, 9,9, 12,-1, 15,8, 18,-1],
   A3:[0,8, 2,11, 4,13, 6,-1, 11,10, 14,9, 17,8, 21,-1],
@@ -84,10 +89,11 @@ const smoothState = new WeakMap<FighterEntity,{
 }>();
 
 export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, frames:readonly Rect[],
-  f:FighterEntity, m:MoveDef|undefined, time:number, mint:boolean, interp=1, links?:Atlas) {
+  f:FighterEntity, m:MoveDef|undefined, time:number, mint:boolean, interp=1, links?:Atlas, skill?:Atlas) {
   if (!base.image.width) return;
   const t=f.stateFrame;
-  const tFrac=drawingFrame(m,Math.max(0,t-1+interp));
+  const release = m?.projectiles?.[0]?.frame;
+  const tFrac=drawingFrame(m, t===release ? t : Math.max(0,t-1+interp));
   const tPose=Math.floor(tFrac+.5);
   const timeFrac=time>0?Math.max(0,time-1+interp):time;
   let pose=4, x=0, lift=0, tilt=0, height=1;
@@ -132,14 +138,19 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     height=prev.prevHeight+(prev.height-prev.prevHeight)*interp;
   }
 
-  const link=links?.image.width && m ? poseAt((mint?mintSteps:kunSteps)[m.id],tFrac) : undefined;
+  const step=links?.image.width && m ? poseAt((mint?mintSteps:kunSteps)[m.id],tFrac) : undefined;
+  const joined=skillTransition(f,m,time,tFrac,{id:pose,link:step,x,lift,tilt,height});
+  const link=joined.link;
+  ({id:pose,x,lift,tilt,height}=joined);
+  const shot=skill?.image.width && m?.id==='SKILL2'
+    ? poseAt([2,8, 4,9, 6,-1, 8,10, 12,-1, 15,11, 20,-1],tFrac) : undefined;
   const drawPose=(pVal:number,px:number,plift:number,ptilt:number,pheight:number)=>{
     const pflip=link===undefined && pVal<0;
     let pid=Math.abs(pVal);
     if (pid>=16 && !plus.image.width) pid=mint?9:5;
-    const {image,ratio}=link!==undefined?links!:pid>=16?plus:base;
-    const [sx,sy,w,h]=link!==undefined?duoLinks[link]:pid>=16?extra[pid-16]:frames[pid];
-    const scale=link!==undefined ? (mint ? .38 : .406) : pid>=16 ? .4 : .5;
+    const {image,ratio}=shot!==undefined?skill!:link!==undefined?links!:pid>=16?plus:base;
+    const [sx,sy,w,h]=shot!==undefined?skillLinks[shot]:link!==undefined?duoLinks[link]:pid>=16?extra[pid-16]:frames[pid];
+    const scale=shot!==undefined ? .36 : link!==undefined ? (mint ? .38 : .406) : pid>=16 ? .4 : .5;
     const dw=(w+6)*scale, dh=(h+6)*scale;
     c.save();
     c.imageSmoothingEnabled=true;

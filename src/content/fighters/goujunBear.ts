@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig, ProjectileSpawnDef } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -133,7 +133,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
     },
 
     // 1技能：用帽子将敌人吸进去（远距吸附拉进帽子口 → 多段吸入 → 吐飞浮空）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·帽子吸入',
       totalFrames: 40,
@@ -201,10 +201,10 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能：用帽子格挡（免疫非抓取伤害 + 单次施放最多回 1 豆反震，随时可取消反打）
-    SKILL2: {
+    SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·帽子格挡',
       totalFrames: 38,
@@ -219,7 +219,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
       },
       motions: [],
       hitboxes: [],
-    },
+    }),
 
     // 3技能（奥义）：召唤狗家军 — 8 只小狗全纵深波次冲锋 + 3 只 AI 精锐小狗留场持续作战 9 秒！
     ULTIMATE: pacedAttack({

@@ -37,12 +37,12 @@ export class Camera25D {
         // Let the camera settle between successive blows. Save the full kick for the last one.
         const lightWave = ev.isUltimate && !ev.heavyContact;
         const heavy = Boolean(ev.heavyContact);
-        const dir = ev.chargeFacing ?? world.fighters[ev.attackerSlot]?.facing ?? 1;
+        const dir = ev.skillImpactFacing ?? ev.chargeFacing ?? world.fighters[ev.attackerSlot]?.facing ?? 1;
         this.triggerShake(
           lightWave ? 7 : ev.isUltimate ? 18 : ev.heavyContact ? 11 : ev.isAir ? 8 : 6,
           lightWave ? 5 : ev.isUltimate ? 13 : ev.heavyContact ? 9.5 : ev.isAir ? 6.5 : 4.8
         );
-        this.kickX = Math.max(-14, Math.min(14, this.kickX + dir * (heavy ? 8.5 : 4.2)));
+        this.kickX = Math.max(-14, Math.min(14, this.kickX + dir * (heavy && ev.skillImpactFacing ? 11 : heavy ? 8.5 : 4.2)));
       } else if (ev.type === 'GUARD_SUCCESS') {
         this.triggerShake(7, 5.5);
       } else if (ev.type === 'SCROLL_CAST') {

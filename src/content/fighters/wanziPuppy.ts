@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -38,7 +38,7 @@ export const WANZI_PUPPY_CONFIG: NinjaConfig = {
     A5: GOUDIE_PUPPY_CONFIG.moves.A5,
 
     // 1技能：推雪球（大雪球向前滚动多段碾压推动敌人）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·推雪球',
       totalFrames: 26,
@@ -75,7 +75,7 @@ export const WANZI_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能：直接套狗爹 2 技能尾巴抓取缠绕
     SKILL2: GOUDIE_PUPPY_CONFIG.moves.SKILL2,

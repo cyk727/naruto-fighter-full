@@ -103,8 +103,9 @@ function attackFootwork(f:FighterEntity,cfg:NinjaConfig,bits:number){
   const first=m.motions[0]?.frame??m.hitboxes[0]?.startFrame??0;
   const last=Math.max(m.hitboxes.at(-1)?.endFrame??0,m.motions.at(-1)?.frame??0,
     m.projectiles?.at(-1)?.frame??0);
-  if(t>last && t>=m.totalFrames-5 && (v.x||v.z||light)){
-    const pct=100-(m.totalFrames-t)*14;
+  const exit = m.footworkEndFrame ?? m.totalFrames;
+  if(t>last && t>=exit-5 && (v.x||v.z||light)){
+    const pct=100-Math.max(0,exit-t)*14;
     f.vx=Math.trunc(v.x*pct/100);
     f.vz=Math.trunc(v.z*pct/100);
   }else if(light){

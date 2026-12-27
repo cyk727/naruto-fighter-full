@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -206,7 +206,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
     }),
 
     // 1技能·奔雷疾（化身奔雷高速突进 + 雷盾霸体 + 触发 4 秒天雷强化普攻！）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·奔雷疾',
       totalFrames: 26,
@@ -243,10 +243,10 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能·狂雷击（轰出高速爆裂球状闪电 + 强力击退 + 触发 4 秒天雷强化普攻！）
-    SKILL2: {
+    SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·狂雷击',
       totalFrames: 26,
@@ -283,7 +283,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 3技能（奥义）·雷霆万钧（4 豆全程无敌升空变身雷霆之王：5 雷鼓天雷轰顶 + 落地雷爆 + 8 秒雷霆觉醒！）
     ULTIMATE: pacedAttack({

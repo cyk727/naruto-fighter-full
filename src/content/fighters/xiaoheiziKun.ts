@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -173,7 +173,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
     }),
 
     // 1技能：招牌铁山靠（起手霸体 + 高速侧肩撞飞）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·铁山靠',
       totalFrames: 30,
@@ -209,10 +209,10 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能：只因篮球（高速弹跳旋转的篮球飞行道具，3段碾压推进）
-    SKILL2: {
+    SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·只因篮球',
       totalFrames: 26,
@@ -248,7 +248,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 3技能（奥义）：鸡你太美（聚光灯舞台开启，唱·跳·Rap·篮球全屏3段节奏轰炸！）
     ULTIMATE: pacedAttack({

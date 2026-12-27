@@ -21,6 +21,32 @@ export function drawingFrame(move: MoveDef | undefined, frame: number) {
   return track.poses[lo] + u * (track.poses[hi] - track.poses[lo]);
 }
 
+// Keep every input, impact, projectile and guard on its original tick.
+// Extend follow-through without delaying movement or a manual cancel.
+export function pacedSkill(source: MoveDef): MoveDef {
+  const last = source.totalFrames - 1;
+  const anchor = Math.max(source.hitboxes.at(-1)?.startFrame ?? 0,
+    source.projectiles?.at(-1)?.frame ?? 0, source.motions.at(-1)?.frame ?? 0,
+    source.steerable?.endFrame ?? 0, source.guardWindow?.endFrame ?? 0,
+    source.superArmorWindow?.endFrame ?? 0, 4);
+  const extra = Math.min(source.unlockStage2OnMissFrames ? 3 : 5,
+    Math.max(2, Math.round((last-anchor)*.26)));
+  const move: MoveDef = {
+    ...source,
+    totalFrames: source.totalFrames + extra,
+    footworkEndFrame: source.totalFrames,
+    hitboxes: source.hitboxes.map((h,i) => ({
+      ...h,
+      hitstopFrames: i === source.hitboxes.length-1 ? Math.max(5,h.hitstopFrames) : h.hitstopFrames,
+    })),
+    cancelWindow: source.cancelWindow && {
+      ...source.cancelWindow, endFrame: source.cancelWindow.endFrame + extra,
+    },
+  };
+  tracks.set(move, {source, poses:[0,anchor,last,last+1], ticks:[0,anchor,last+extra,last+1+extra]});
+  return move;
+}
+
 export function pacedAttack(source: MoveDef): MoveDef {
   const ult = source.id === 'ULTIMATE';
   const contact = source.hitboxes[0]?.startFrame ?? 0;

@@ -53,10 +53,11 @@ export function drawBoheMoveVisual(
   if (style === 'MINT_DASH_RUSH') {
     if (frame >= 4 && frame <= 20) {
       ctx.save();
+      ctx.globalAlpha *= Math.min(1,(frame-4)/2,(20-frame)/4);
       // 青粉高速冲锋突破风锥
       const grad = ctx.createLinearGradient(-45, -40, 88, -40);
       grad.addColorStop(0, 'rgba(45, 212, 191, 0)');
-      grad.addColorStop(0.55, 'rgba(94, 234, 212, 0.52)');
+      grad.addColorStop(0.55, 'rgba(94, 234, 212, 0.33)');
       grad.addColorStop(1, 'rgba(244, 114, 182, 0.88)');
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -72,7 +73,7 @@ export function drawBoheMoveVisual(
       for (let i = 0; i < 4; i++) {
         const yy = -62 + i * 16;
         ctx.beginPath();
-        ctx.moveTo(-58 - (frame * 5 + i * 13) % 28, yy);
+        ctx.moveTo(-65 - 12*Math.sin(frame*.34+i*1.5), yy);
         ctx.lineTo(44, yy);
         ctx.stroke();
       }
@@ -105,7 +106,7 @@ export function drawBoheMoveVisual(
     for(let j=0;j<count;j++){
       const v=((j+age*.082)%count)/count;
       const r=radius*(big ? .32+.72*v*v:.7+.28*Math.sin(Math.PI*v));
-      const phase=age*.29+j*2.4;
+      const phase=age*(big?.29:.235)+j*2.4;
       ctx.save();
       ctx.translate(Math.sin(phase)*v*7,-v*h);
       ctx.rotate(.12*Math.sin(phase*.45));

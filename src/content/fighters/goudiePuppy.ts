@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -223,7 +223,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
     }),
 
     // 1技能：召唤歪瓜、丸子（两只哈士奇兄弟上下双线冲锋）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·召唤歪瓜丸子',
       totalFrames: 26,
@@ -281,10 +281,10 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能：尾巴抓取（抓中用尾巴紧紧缠住强控，可破霸体；没抓中则无后续）
-    SKILL2: {
+    SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·尾巴缠绕',
       totalFrames: 30,
@@ -317,7 +317,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 3技能（奥义）：触发红眼并狂暴（爆发猩红冲击波 + 9 秒红眼狂暴变身）
     ULTIMATE: pacedAttack({

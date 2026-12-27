@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -124,7 +124,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
     }),
 
     // 1技能：吐水（口水）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·吐口水',
       totalFrames: 24,
@@ -161,10 +161,10 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能一段：向前扑（扑中直接抓取强控；没中则解锁 3.5 秒二段大尾巴横扫！）
-    SKILL2: {
+    SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·前扑抓取',
       totalFrames: 26,
@@ -201,10 +201,10 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能二段（一段扑空后解锁）：用尾巴扫向前方！
-    SKILL2_B: {
+    SKILL2_B: pacedSkill({
       id: 'SKILL2_B',
       name: '二技能二段·大尾前扫',
       totalFrames: 26,
@@ -236,7 +236,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 3技能（奥义）：蓄力一炮（口水）
     ULTIMATE: pacedAttack({

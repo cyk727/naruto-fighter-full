@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -38,7 +38,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
     A5: GOUDIE_PUPPY_CONFIG.moves.A5,
 
     // 1技能：外挂（无敌2.2s / 直接瞬身至敌人身后 / 加速5s 三选一）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·外挂',
       totalFrames: 16,
@@ -53,10 +53,10 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
       },
       motions: [],
       hitboxes: [],
-    },
+    }),
 
     // 2技能：向前方哈气，造成伤害与 4 秒冰霜减速
-    SKILL2: {
+    SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·寒冰哈气',
       totalFrames: 30,
@@ -93,7 +93,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 3技能（奥义）：从天而降召唤巨型冰柱砸落冰爆
     ULTIMATE: pacedAttack({

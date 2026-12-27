@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -173,7 +173,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
     }),
 
     // 1技能：弹力大肚皮（前 15 帧充气格挡免伤回豆 → 嘭！360° 弹力震飞）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·弹力大肚皮',
       totalFrames: 34,
@@ -207,10 +207,10 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能：长舌吸奶（超远距粉红长舌拉回敌人 + 自回 280 血）
-    SKILL2: {
+    SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·长舌吸奶',
       totalFrames: 32,
@@ -245,7 +245,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 3技能（奥义）：招牌捂肚魔性大笑（3 段范围音波精神轰炸 + 笑晕减速 + 自回 420 血 + 笑倒倒放彩蛋！）
     ULTIMATE: pacedAttack({

@@ -1,3 +1,6 @@
+import { drawingFrame } from '../../content/attackTempo';
+import { skillTransition } from '../skillTransition';
+import { skillLinks, poseAt } from '../links';
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
@@ -72,10 +75,12 @@ const taidiTracks: Tracks = {
     [6,17,-1,0,-2,1], [8,35,4,1,-3,1], [9,9,7,3,-5,1.02],
     [14,9,7,2,-4,1], [17,6,5,1,-2,1], [20,35,3,0,0,1],
     [23,34,1,0,1,.99], [27,32,0,0,0,1], settle(31)],
-  SKILL1: [rest, [2,10,-2,0,-2,1], [4,22,-5,0,-4,.99], [6,22,-4,0,-3,1],
-    [8,23,7,1,4,1], [14,23,6,0,2,1], [18,16,1,0,0,1], settle(24)],
-  SKILL2: [rest, [2,16,0,0,0,.99], [4,21,0,0,0,.98], [6,11,0,2,0,1.03],
-    [12,11,0,3,0,1.04], [17,11,0,0,0,1], [20,16,0,0,0,.99], settle(24)],
+  SKILL1: [[0,32,0,0,0,1], [2,10,-2,0,-2,1], [4,22,-5,0,-4,.99],
+    [6,22,-1,0,-1,1], [8,23,7,1,4,1], [12,23,6,0,2,1], [15,33,4,0,1,.99],
+    [18,16,1,0,0,1], [21,32,0,0,0,1], settle(24)],
+  SKILL2: [[0,32,0,0,0,1], [2,34,-1,0,-1,.99], [4,21,0,0,0,.97],
+    [6,11,0,2,0,1.03], [10,11,0,3,0,1.04], [14,37,0,1,0,1.01],
+    [17,16,0,0,0,.99], [21,32,0,0,0,1], settle(24)],
   ULTIMATE: [rest, [3,15,-2,0,-2,1], [7,24,-4,0,-3,.99],
     [10,26,-3,0,-2,1], [12,40,2,0,1,1], [14,25,9,0,3,1],
     [18,40,6,0,1,1], [21,41,1,0,-1,1], [24,45,2,1,-2,1],
@@ -144,12 +149,14 @@ export function drawTaidi(
   time: number,
   interp = 1,
   plus?: Atlas,
-  flow?: Atlas
+  flow?: Atlas,
+  skill?: Atlas
 ): void {
   if (!base.image.width) return;
 
   const t = f.stateFrame;
-  const tFrac = t > 0 ? Math.max(0, t - 1 + interp) : 0;
+  const release = m?.projectiles?.[0]?.frame;
+  const tFrac = drawingFrame(m,t===release ? t : Math.max(0,t-1+interp));
   const tPose = Math.floor(tFrac + 0.5);
   const timeFrac = time > 0 ? Math.max(0, time - 1 + interp) : time;
 
@@ -234,14 +241,20 @@ export function drawTaidi(
     height = prev.prevHeight + (prev.height - prev.prevHeight) * interp;
   }
 
+  const joined=skillTransition(f,m,time,tFrac,{id:pose,x,lift,tilt,height});
+  ({id:pose,x,lift,tilt,height}=joined);
+  const skillPose = skill?.image.width && m?.id==='SKILL1'
+    ? poseAt([2,12, 4,-1, 6,13, 8,14, 11,-1],tFrac)
+    : skill?.image.width && m?.id==='SKILL2' ? poseAt([6,15, 10,-1],tFrac) : undefined;
   const transition = pose >= 32 && flow?.image.width ? flow : undefined;
   if (pose >= 32 && !transition) pose = flowFallback[pose - 32];
   const extended = !transition && pose >= 16 && plus?.image.width ? plus : undefined;
   if (pose >= 16 && !transition && !extended) pose = fallback[pose - 16];
-  if (transition) x += flowPivot[pose - 32];
+  if (skillPose !== undefined) x += [1,-6,9,0][skillPose-12];
+  else if (transition) x += flowPivot[pose - 32];
   else if (extended) x += pivotX[pose - 16];
-  const { image, ratio } = transition ?? extended ?? base;
-  const scale = transition ? 0.435 : extended ? 0.465 : 0.56;
+  const { image, ratio } = skillPose !== undefined ? skill! : transition ?? extended ?? base;
+  const scale = skillPose !== undefined ? .427 : transition ? 0.435 : extended ? 0.465 : 0.56;
 
   c.save();
 
@@ -283,7 +296,7 @@ export function drawTaidi(
   c.imageSmoothingQuality = isMobileDevice ? 'low' : 'high';
 
   const paintPose = (pId: number, px: number, plift: number, ptilt: number, pheight: number) => {
-    const [sx, sy, w, h] = transition ? flowFrames[pId - 32] : extended ? extraFrames[pId - 16] : TAIDI_FRAMES[pId];
+    const [sx, sy, w, h] = skillPose !== undefined ? skillLinks[skillPose] : transition ? flowFrames[pId - 32] : extended ? extraFrames[pId - 16] : TAIDI_FRAMES[pId];
     const pad = Math.min(3, sx, sy, image.width / ratio - sx - w, image.height / ratio - sy - h);
     const dw = (w + pad * 2) * scale;
     const dh = (h + pad * 2) * scale;
@@ -480,8 +493,8 @@ export function drawTaidiMoveVisual(
   }
 
   if (style === 'BAMBOO_THROW') {
-    if (frame >= 6 && frame <= 16) {
-      const u = (frame - 6) / 10;
+    if (frame >= 8 && frame <= 18) {
+      const u = (frame - 8) / 10;
       ctx.save();
       ctx.globalAlpha *= 1 - u * 0.85;
       for (let i = 0; i < 4; i++) {
@@ -509,7 +522,7 @@ export function drawTaidiMoveVisual(
       // 爆裂球心光晕
       const r = 46 + u * 96;
       const g = ctx.createRadialGradient(8, -52, 6, 8, -52, r);
-      g.addColorStop(0, 'rgba(254, 249, 195, 0.92)');
+      g.addColorStop(0, 'rgba(254, 249, 195, 0.55)');
       g.addColorStop(0.42, 'rgba(52, 211, 153, 0.55)');
       g.addColorStop(1, 'rgba(16, 185, 129, 0)');
       ctx.fillStyle = g;

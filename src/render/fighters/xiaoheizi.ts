@@ -57,6 +57,7 @@ export function drawXiaoheiziMoveVisual(
   if (style === 'IRON_SHOULDER') {
     if (frame >= 5 && frame <= 18) {
       ctx.save();
+      ctx.globalAlpha *= Math.min(1,(frame-5)/2,(18-frame)/4);
       // 铁山靠金橙色冲击锥与音爆圆环
       const grad = ctx.createLinearGradient(0, -44, 84, -44);
       grad.addColorStop(0, 'rgba(250, 204, 21, 0.05)');

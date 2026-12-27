@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -175,7 +175,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
     }),
 
     // 1技能：掷刃（没命中则刀留地上并禁用平A，捡起触发强化平A）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·掷刃',
       totalFrames: 24,
@@ -212,10 +212,10 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           isWeaponThrow: true,
         },
       ],
-    },
+    }),
 
     // 2技能：疾步突进（高速前冲，无刀也可施放，用于贴脸或冲刺捡刀）
-    SKILL2: {
+    SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·疾步突进',
       totalFrames: 28,
@@ -251,7 +251,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 3技能（奥义）：刀分裂 — 短刀分裂为 5 把灵刃排阵齐射
     ULTIMATE: pacedAttack({

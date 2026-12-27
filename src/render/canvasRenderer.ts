@@ -282,8 +282,9 @@ export class CanvasRenderer {
 
     ctx.save();
 
-    if (f.invulnFrames > 0 && Math.floor(f.invulnFrames / 3) % 2 === 0) {
-      ctx.globalAlpha = 0.48;
+    if (f.invulnFrames > 0) {
+      const remaining = f.invulnFrames + 1 - interp;
+      ctx.globalAlpha *= 1 - Math.min(1,remaining/4) * (.25 + .13*Math.sin(remaining*.34));
     }
 
     const armored = hasSuperArmor(f, cfg);

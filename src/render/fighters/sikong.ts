@@ -1,3 +1,4 @@
+import { skillTransition } from '../skillTransition';
 import { drawingFrame } from '../../content/attackTempo';
 import { thunderLinks, poseAt } from '../links';
 import { stridePhase } from '../stride';
@@ -39,6 +40,8 @@ type Key = [frame: number, pose: number, forward: number, lift: number, tilt: nu
 type Tracks = Partial<Record<MoveDef['id'], Key[]>>;
 
 const thunderSteps: Partial<Record<MoveDef['id'],number[]>> = {
+  SKILL1:[0,0, 2,4, 4,2, 5,-1, 11,3, 14,-1, 17,4, 20,15, 23,0, 25,-1],
+  SKILL2:[0,0, 2,8, 5,9, 7,1, 8,-1, 13,3, 16,1, 19,8, 22,0, 25,-1],
   A1:[1,0, 3,1, 4,-1, 9,1, 12,0, 15,-1],
   A2:[1,2, 4,3, 6,-1, 10,3, 13,2, 17,0, 19,-1],
   A3:[1,4, 4,5, 6,-1, 11,6, 15,4, 18,15, 21,-1],
@@ -105,8 +108,8 @@ const sikongTracks: Tracks = {
     rest,
     [2, 3, -6, 0, -8, 0.89],
     [4, 3, 4, 2, 4, 0.96],
-    [5, 9, 16, 4, 8, 1.02],
-    [10, 9, 16, 3, 7, 0.99],
+    [5, 9, 10, 3, 6, 1.01],
+    [10, 9, 12, 3, 6, 0.99],
     [14, 9, 14, 1, 7, 0.96],
     [18, 3, 7, 0, 3, 0.95],
     [22, 10, 2, 0, -1, 0.98],
@@ -117,7 +120,7 @@ const sikongTracks: Tracks = {
     [2, 10, -5, 0, -6, 0.94],
     [5, 10, -8, 2, -10, 0.92],
     [7, 10, 3, 2, 0, 1],
-    [8, 11, 13, 3, 8, 1.04],
+    [8, 11, 8, 3, 6, 1.02],
     [14, 11, 9, 0, 4, 0.97],
     [19, 5, 4, 0, 1, 0.98],
     [25, 4, 0, 0, 0, 1],
@@ -282,7 +285,8 @@ export function drawSikong(
   if (!base.image.width) return;
 
   const t = f.stateFrame;
-  const tFrac = drawingFrame(m, Math.max(0, t - 1 + interp));
+  const release = m?.projectiles?.[0]?.frame;
+  const tFrac = drawingFrame(m,t===release ? t : Math.max(0, t - 1 + interp));
   const tPose = Math.floor(tFrac + 0.5);
   const timeFrac = time > 0 ? Math.max(0, time - 1 + interp) : time;
   let pose = 4;
@@ -348,7 +352,10 @@ export function drawSikong(
     height = prev.prevHeight + (prev.height - prev.prevHeight) * interp;
   }
 
-  const link = links?.image.width && m ? poseAt(thunderSteps[m.id], tFrac) : undefined;
+  const step = links?.image.width && m ? poseAt(thunderSteps[m.id], tFrac) : undefined;
+  const joined = skillTransition(f,m,time,tFrac,{id:pose,link:step,x,lift,tilt,height});
+  const link = joined.link;
+  ({id:pose,x,lift,tilt,height}=joined);
   const { image, ratio } = link !== undefined ? links! : base;
   const scale = link !== undefined ? 0.51 : 0.62;
 

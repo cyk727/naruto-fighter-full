@@ -134,6 +134,7 @@ interface HitPayload {
   chakraGain: number;
   attackerFacing: 1 | -1;
   isUltimate: boolean;
+  skill?: boolean;
   chargeFacing?: ProjectileEntity['facing'];
 }
 
@@ -307,6 +308,7 @@ function applyHitToDefender(
     isAir: defender.y > 0 || payload.launchY > 0,
     isUltimate: payload.isUltimate,
     chargeFacing: payload.chargeFacing,
+    skillImpactFacing: payload.skill && !armored ? payload.attackerFacing : undefined,
     blockedByArmor: armored,
     // Use the actual hit payload, including delayed projectiles, for impact accents.
     heavyContact: !armored && payload.hitstopFrames >= 5 &&
@@ -494,6 +496,7 @@ export function resolveCombatCollisions(
               chakraGain: hb.chakraGain,
               attackerFacing: move.visualStyle==='BELLY_BOUNCE' && defender.x!==attacker.x
                 ? (defender.x>attacker.x ? 1 : -1) : attacker.facing,
+              skill: move.id.startsWith('SKILL'),
               isUltimate: attacker.currentMove === 'ULTIMATE',
             },
             shouldGrant
@@ -578,7 +581,9 @@ export function resolveCombatCollisions(
           {
             damage: proj.damage,
             hitstunFrames: proj.hitstunFrames,
-            hitstopFrames: proj.hitstopFrames,
+            // A ricochet or multi-hit shot only gets the heavy accent on its last hit.
+            hitstopFrames: !proj.isUltimate && proj.hitsRemaining === 0
+              ? Math.max(5, proj.hitstopFrames) : proj.hitstopFrames,
             knockbackX: proj.knockbackX,
             launchY: proj.launchY,
             hitsGrounded: proj.hitsGrounded,
@@ -588,6 +593,7 @@ export function resolveCombatCollisions(
             applyTrapFrames: proj.applyTrapFrames,
             chakraGain: proj.chakraGain,
             attackerFacing: proj.facing,
+            skill: !proj.isUltimate,
             isUltimate: proj.isUltimate,
             chargeFacing: proj.kind === 'DOG_ARMY_PUPPY' ? proj.facing : undefined,
           },

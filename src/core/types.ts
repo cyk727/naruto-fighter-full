@@ -253,6 +253,8 @@ export interface MoveDef {
   visualStyle: MoveVisualStyle;
   /** Extra ticks before a held attack links. Taps and skills use the original cancel window. */
   autoLinkDelay?: number;
+  /** Full walking speed can return before the last recovery drawing. */
+  footworkEndFrame?: number;
   cancelWindow?: CancelWindow;
   invulnWindow?: FrameWindow;
   superArmorWindow?: FrameWindow;
@@ -494,6 +496,7 @@ export type GameEvent =
       isUltimate: boolean;
       blockedByArmor: boolean;
       heavyContact?: boolean;
+      skillImpactFacing?: Facing;
       chargeFacing?: Facing;
     }
   | {

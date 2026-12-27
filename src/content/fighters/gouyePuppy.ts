@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -108,7 +108,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
     }),
 
     // 1技能：团成一个球，撞击敌人，可控制 2.5D 方向
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·团球滚撞',
       totalFrames: 50,
@@ -199,7 +199,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能：套哈哈（前扑抓取 / 扑空解锁二段大尾前扫）
     SKILL2: HAHA_PUPPY_CONFIG.moves.SKILL2,

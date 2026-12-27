@@ -1,3 +1,4 @@
+import { pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -217,7 +218,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
     },
 
     // 1技能：翠竹困敌（投掷翠竹长枪，命中敌人后原地生出交叉竹牢死死困住敌人）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·翠竹困敌',
       totalFrames: 25,
@@ -254,10 +255,10 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能：炸气霸体（主动爆发周身真气波震飞近身敌人，并开启 3.8 秒持续霸体）
-    SKILL2: {
+    SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·炸气霸体',
       totalFrames: 25,
@@ -291,7 +292,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 3技能（奥义）：竹林连斩（在大片翠绿竹林中高速穿梭斩击敌人，终结巨型十字斩）
     ULTIMATE: {

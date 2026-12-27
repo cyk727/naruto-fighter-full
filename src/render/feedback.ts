@@ -3,7 +3,7 @@ import type {WorldState,MoveDef} from '../core/types'
 import {isMobileDevice} from './actors'
 
 type Brush=CanvasRenderingContext2D
-type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean,accent:boolean,guard?:boolean}
+type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean,accent:boolean,guard?:boolean,skill?:boolean}
 let impacts:Impact[]=[]
 export function advanceFeedback(world:WorldState){
   if(world.frame<=1)impacts=[]
@@ -29,7 +29,8 @@ export function advanceFeedback(world:WorldState){
     const heavy=ev.heavyContact
     const power=panda ? (heavy ? (ev.isUltimate ? 2.4 : 1.85) : ev.isUltimate ? 1.45 : 1.2)
       : heavy?(ev.isUltimate?2.15:1.8):ev.blockedByArmor?.82:charge?1.65:ev.isUltimate?1.42:finisher?1.35:1.08
-    impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.chargeFacing??owner.facing,age:0,power,charge,accent,
+    impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.skillImpactFacing??ev.chargeFacing??owner.facing,age:0,power,charge,accent,
+      skill:!!ev.skillImpactFacing && !!heavy,
       color:panda?(heavy?'#ffcf65':'#55eab2'):ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
   }
 }
@@ -88,6 +89,18 @@ export function paintImpact(ctx:Brush,cam:number,alpha=1){
         ctx.fillStyle=j%2?i.color:'#fffad3'
         shard(ctx,8+52*t,0,(j===0?78:42)*(1-t),2)
       }
+      ctx.restore()
+    }
+    if(i.skill && t<.72){
+      // A short pressure front travels out of the contact, clear of the caster.
+      ctx.save()
+      const u=t/.72
+      ctx.globalAlpha*=1-u
+      ctx.strokeStyle=i.color
+      ctx.lineWidth=3*(1-u)
+      ctx.beginPath()
+      ctx.ellipse(8+32*u,0,5+15*u,14+38*Math.sqrt(u),0,-1.5,1.5)
+      ctx.stroke()
       ctx.restore()
     }
     if(i.charge){

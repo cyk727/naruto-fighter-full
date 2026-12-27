@@ -1,4 +1,4 @@
-import { pacedAttack } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -174,7 +174,7 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
     }),
 
     // 1技能：薄荷飞弹冲锋（起手霸体 + 超高速直线前冲 2 段撞飞）
-    SKILL1: {
+    SKILL1: pacedSkill({
       id: 'SKILL1',
       name: '一技能·薄荷飞弹冲锋',
       totalFrames: 30,
@@ -228,10 +228,10 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 2技能：猫耳回旋斩（化作小风团持续往前冲 + 冲刺中可微调方向追击 + 3 段轻吸附连斩！）
-    SKILL2: {
+    SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·猫耳回旋斩',
       totalFrames: 38,
@@ -307,7 +307,7 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 3技能（奥义）：薄荷超强龙卷风（4 豆全程无敌，化身巨型青粉龙卷风一路往前狂卷，方向可控！）
     ULTIMATE: pacedAttack({

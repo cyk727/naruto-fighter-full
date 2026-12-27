@@ -198,7 +198,7 @@ export class SoundEngine {
     switch (ev.type) {
       case 'HIT': {
         const heavy = !!ev.heavyContact;
-        this.playHit(ev.isUltimate, ev.blockedByArmor, ev.isAir, !!ev.chargeFacing, heavy);
+        this.playHit(ev.isUltimate, ev.blockedByArmor, ev.isAir, !!ev.chargeFacing, heavy, heavy && !!ev.skillImpactFacing);
         this.vibrate(heavy ? 35 : ev.isUltimate ? 28 : 12);
         break;
       }
@@ -320,7 +320,7 @@ export class SoundEngine {
     src.stop(now + 0.1);
   }
 
-  private playHit(isUltimate: boolean, armored: boolean, isAir: boolean, charge: boolean, heavy: boolean): void {
+  private playHit(isUltimate: boolean, armored: boolean, isAir: boolean, charge: boolean, heavy: boolean, skill: boolean): void {
     const ctx = this.getContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -331,7 +331,7 @@ export class SoundEngine {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = armored ? 'square' : 'triangle';
-    const baseFreq = heavy ? 156 : charge ? 132 : isUltimate ? 196 : isAir ? 245 : 172;
+    const baseFreq = skill ? 190 : heavy ? 156 : charge ? 132 : isUltimate ? 196 : isAir ? 245 : 172;
     osc.frequency.setValueAtTime(baseFreq, now);
     osc.frequency.exponentialRampToValueAtTime(heavy ? 34 : charge ? 32 : 40, now + (heavy || isUltimate ? 0.19 : 0.095));
     gain.gain.setValueAtTime(heavy ? 0.34 : isUltimate ? 0.27 : 0.18, now);
@@ -344,15 +344,16 @@ export class SoundEngine {
     // 2. 重拳/浮空/奥义/连段次低频胸口闷响（Sub-Bass Body Thump）
     const sub = ctx.createOscillator();
     const subGain = ctx.createGain();
+    const thumpAt = now + (skill ? 0.012 : 0);
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(heavy || isUltimate ? 96 : 82, now);
-    sub.frequency.exponentialRampToValueAtTime(32, now + (heavy || isUltimate ? 0.16 : 0.075));
-    subGain.gain.setValueAtTime(heavy ? 0.32 : isUltimate ? 0.26 : isAir ? 0.16 : 0.12, now);
-    subGain.gain.exponentialRampToValueAtTime(0.001, now + (heavy || isUltimate ? 0.18 : 0.085));
+    sub.frequency.setValueAtTime(skill ? 118 : heavy || isUltimate ? 96 : 82, thumpAt);
+    sub.frequency.exponentialRampToValueAtTime(32, thumpAt + (heavy || isUltimate ? 0.16 : 0.075));
+    subGain.gain.setValueAtTime(heavy ? 0.32 : isUltimate ? 0.26 : isAir ? 0.16 : 0.12, thumpAt);
+    subGain.gain.exponentialRampToValueAtTime(0.001, thumpAt + (heavy || isUltimate ? 0.18 : 0.085));
     sub.connect(subGain);
     subGain.connect(ctx.destination);
-    sub.start(now);
-    sub.stop(now + 0.19);
+    sub.start(thumpAt);
+    sub.stop(thumpAt + 0.19);
 
     // 3. 清脆肉感皮鞭打击爆裂瞬态（Crispy Snap Crack）
     const noise = ctx.createBufferSource();

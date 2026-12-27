@@ -1,5 +1,5 @@
-import { drawingFrame } from '../../content/attackTempo';
-import { buddiesLinks, poseAt } from '../links';
+import { drawingFrame, drawingMove } from '../../content/attackTempo';
+import { buddiesLinks, poseAt, skillLinks } from '../links';
 import { stridePhase } from '../stride';
 import {fromFp} from '../../core/constants'
 import type {FighterEntity, MoveDef} from '../../core/types'
@@ -118,9 +118,9 @@ const bearSteps: Partial<Record<MoveDef['id'],number[]>> = {
   ULTIMATE:[1,0, 4,4, 7,5, 10,-1, 14,6, 18,-1, 23,6, 28,-1,
     32,6, 37,5, 40,-1, 44,4, 47,7, 50,-1],
 }
-export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef,interp=1,links?:typeof extra){
+export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef,interp=1,links?:typeof extra,skill?:typeof extra){
   const tf=drawingFrame(m,Math.max(0,f.stateFrame-1+interp))
-  const t=m?.id==='ULTIMATE'?Math.floor(tf):f.stateFrame
+  const t=m?.id==='ULTIMATE'||m?.id.startsWith('SKILL')?Math.floor(tf):f.stateFrame
   let id=0,x=0,y=0,pose=-1,tilt=0,height=1
   const style=m?.visualStyle
   const burrow=style==='BURROW_HIDE'||style==='BURROW_ERUPT'
@@ -171,7 +171,7 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     x=7*Math.sin(Math.PI*unit(t/24))
   }else if(style==='CAP_SUCTION'||style==='CAP_GUARD'){
     const suction=style==='CAP_SUCTION'
-    const remaining=m!.totalFrames-t
+    const remaining=drawingMove(m!).totalFrames-t
     id=12
     if(t<2||remaining<=1)id=12
     else if(t<4||remaining<=3)pose=8
@@ -204,16 +204,20 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     height=1+.018*Math.sin(tf*.095)
   }
   const link=links?.image.width && m ? poseAt(bearSteps[m.id],tf) : undefined
+  const cap=skill?.image.width && style==='CAP_SUCTION'
+    ? poseAt([0,0, 2,1, 4,2, 6,3, 10,-1, 20,3, 23,-1, 31,3, 34,2, 37,1, 39,0],tf)
+    : skill?.image.width && style==='CAP_GUARD'
+      ? poseAt([0,0, 2,1, 4,2, 6,-1, 31,2, 34,1, 36,0],tf) : undefined
   const useExtra=pose>=0 && extra.image.width>0
   const curTag=useExtra?100+pose:id
   const sp=smoothPose(f,x,y,tilt,height,burrow||f.state==='MOVE',interp)
   x=sp.x;y=sp.y;tilt=sp.tilt;height=sp.height
-  const scale=link===undefined?.36:.354
+  const scale=cap!==undefined ? .36 : link===undefined ? .36 : .354
   const drawSprite=(tag:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
     const isEx=tag>=100 && extra.image.width>0
-    const [sx,sy,w,h]=link!==undefined?buddiesLinks[link]:isEx?extraRects[tag-100]:rects[tag%100]
-    const img=link!==undefined?links!.image:isEx?extra.image:sheet
-    const rt=link!==undefined?links!.ratio:isEx?extra.ratio:ratio
+    const [sx,sy,w,h]=cap!==undefined?skillLinks[cap]:link!==undefined?buddiesLinks[link]:isEx?extraRects[tag-100]:rects[tag%100]
+    const img=cap!==undefined?skill!.image:link!==undefined?links!.image:isEx?extra.image:sheet
+    const rt=cap!==undefined?skill!.ratio:link!==undefined?links!.ratio:isEx?extra.ratio:ratio
     c.save()
     c.globalAlpha*=alpha
     c.translate(ox,oy)
@@ -227,10 +231,10 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
   if(style==='CAP_SUCTION'){
     c.save()
     c.translate(x+(pose===14?-3:-16),-1)
-    vortex(c,t)
+    vortex(c,tf)
     c.restore()
   }
-  if(style==='CAP_GUARD'&&t>=2&&t<=34){
+  if(style==='CAP_GUARD'&&f.stateFrame>=2&&f.stateFrame<=34){
     const flash=f.moveGrantedGuardChakra
     // The shield follows the lifted cap down to the blocking position.
     const lift=pose===8?1:pose===9?.38:pose===10?.26:0

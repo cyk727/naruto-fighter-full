@@ -1,5 +1,5 @@
 import { drawingFrame } from '../../content/attackTempo';
-import { buddiesLinks, poseAt } from '../links';
+import { buddiesLinks, poseAt, skillLinks } from '../links';
 import { stridePhase } from '../stride';
 import type {FighterEntity, MoveDef} from '../../core/types'
 
@@ -70,7 +70,7 @@ function pulse(c:Brush,u:number,x:number,y:number,r:number,aspect:number){
   }
   c.restore()
 }
-function tongue(c:Brush,t:number,skill:boolean){
+function tongue(c:Brush,t:number,skill:boolean,mouthX:number,mouthY:number){
   const end=skill?15:14
   const u=unit((t-4)/3)*unit((end+6-t)/6)
   if(!u)return
@@ -78,7 +78,7 @@ function tongue(c:Brush,t:number,skill:boolean){
   const y=skill?-49:-54-24*Math.sin((t-6)*.32)
   c.save()
   c.lineCap='round'
-  c.beginPath();c.moveTo(28,-74)
+  c.beginPath();c.moveTo(mouthX,mouthY)
   c.bezierCurveTo(45,-69,x*.78,y+12*Math.sin(t*.67),x,y)
   for(const [color,w] of [['#6d2039',11],['#ff5981',8],['#ffbdd3',2]] as const){
     c.strokeStyle=color;c.lineWidth=w;c.stroke()
@@ -112,7 +112,7 @@ const frogSteps: Partial<Record<MoveDef['id'],number[]>> = {
   ULTIMATE:[1,12, 5,13, 9,-1, 13,14, 17,15, 20,13, 22,-1,
     26,14, 29,15, 32,12, 34,14, 38,-1, 41,15, 44,-1],
 }
-export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveDef,interp=1,links?:Atlas){
+export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveDef,interp=1,links?:Atlas,skill?:Atlas){
   const tf=drawingFrame(m,Math.max(0,f.stateFrame-1+interp))
   const t=m?Math.floor(tf):f.stateFrame
   let id=0,x=0,y=0,tilt=0,height=1
@@ -186,10 +186,14 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
   const pose=f.state==='MOVE'?{x,y,tilt,height}:smoothPose(f,x,y,tilt,height,interp)
   x=pose.x;y=pose.y;tilt=pose.tilt;height=pose.height
   const link=links?.image.width && m ? poseAt(frogSteps[m.id],tf) : undefined
-  const s=link===undefined?.405:.42
+  const step=skill?.image.width && m?.id==='SKILL1'
+    ? poseAt([0,4, 3,-1, 6,6, 9,-1, 12,5, 16,-1, 24,5, 27,6, 30,4, 33,-1],tf)
+    : skill?.image.width && m?.id==='SKILL2'
+      ? poseAt([0,4, 3,6, 4,7, 8,-1, 18,7, 21,6, 25,4, 29,-1],tf) : undefined
+  const s=step!==undefined ? .416 : link===undefined ? .405 : .42
   const drawSprite=(pid:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
-    const {image,ratio}=link!==undefined?links!:pid>=16?plus:base
-    const [sx,sy,w,h]=link!==undefined?buddiesLinks[link]:frames[pid]
+    const {image,ratio}=step!==undefined?skill!:link!==undefined?links!:pid>=16?plus:base
+    const [sx,sy,w,h]=step!==undefined?skillLinks[step]:link!==undefined?buddiesLinks[link]:frames[pid]
     c.save()
     c.globalAlpha*=alpha
     c.translate(ox,oy)
@@ -200,7 +204,13 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
     c.restore()
   }
   drawSprite(id,x,y,tilt,height,1)
-  if(m?.visualStyle==='TONGUE_PULL')tongue(c,t,m.id==='SKILL2')
+  if(m?.visualStyle==='TONGUE_PULL'){
+    // Attach the tongue to the mouth in each drawing, including the forward lean.
+    const mx=(step===7?30:27)/Math.sqrt(height)
+    const my=(step===7?-86:-73)*height
+    tongue(c,tf,m.id==='SKILL2',x+mx*Math.cos(tilt)-my*Math.sin(tilt),
+      y+my*Math.cos(tilt)+mx*Math.sin(tilt))
+  }
   if(m?.visualStyle==='FROG_LAUGH')laugh(c,tf)
   c.restore()
 }
