@@ -20,7 +20,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
   primaryColor: '#10b981',
   accentColor: '#34d399',
   headbandColor: '#f8fafc',
-  maxHp: 20800,
+  maxHp: 20600,
   moveSpeedX: 5.8,
   moveSpeedZ: 4.0,
   hurtbox: {
@@ -222,7 +222,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·翠竹困敌',
       totalFrames: 25,
-      cooldownFrames: Math.round(6.5 * FIXED_FPS),
+      cooldownFrames: Math.round(6.8 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'BAMBOO_THROW',
       cancelWindow: {
@@ -245,9 +245,9 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           lifetimeFrames: 42,
           maxHits: 1,
           hitIntervalFrames: 8,
-          damage: 1480,
-          hitstunFrames: 62,
-          applyTrapFrames: 62,
+          damage: 1420,
+          hitstunFrames: 56,
+          applyTrapFrames: 56,
           hitstopFrames: 5,
           knockbackX: 0,
           launchY: 0,
@@ -257,16 +257,16 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
       ],
     }),
 
-    // 2技能：炸气霸体（主动爆发周身真气波震飞近身敌人，并开启 3.8 秒持续霸体）
+    // 2技能：炸气霸体（主动爆发周身真气波震飞近身敌人，并开启 3.4 秒持续霸体）
     SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·炸气霸体',
       totalFrames: 25,
-      cooldownFrames: Math.round(9.5 * FIXED_FPS),
+      cooldownFrames: Math.round(9.4 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'PANDA_KI_BURST',
       superArmorWindow: { startFrame: 2, endFrame: 23 },
-      grantSuperArmorFrames: Math.round(3.8 * FIXED_FPS),
+      grantSuperArmorFrames: Math.round(3.7 * FIXED_FPS),
       cancelWindow: {
         startFrame: 15,
         endFrame: 23,
@@ -283,7 +283,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           width: 170,
           height: 100,
           zHalfWidth: 58,
-          damage: 1520,
+          damage: 1490,
           hitstunFrames: 26,
           hitstopFrames: 6,
           knockbackX: 7.4,

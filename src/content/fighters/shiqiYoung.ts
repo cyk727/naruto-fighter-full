@@ -22,7 +22,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
   primaryColor: '#243b6b', // 深靛蓝云纹袍
   accentColor: '#d4af37', // 鎏金云纹与刀芒
   headbandColor: '#4b3621', // 深棕皮具护腕
-  maxHp: 20100, // 高风险拾刀爆发刺客定位
+  maxHp: 20300, // 高风险拾刀爆发刺客定位
   moveSpeedX: 6.0,
   moveSpeedZ: 3.9,
   hurtbox: {
@@ -250,7 +250,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           width: 68,
           height: 60,
           zHalfWidth: 30,
-          damage: 1920,
+          damage: 2020,
           hitstunFrames: 22,
           hitstopFrames: 4,
           knockbackX: 4.5,
