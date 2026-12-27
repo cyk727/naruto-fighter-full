@@ -42,7 +42,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·外挂',
       totalFrames: 16,
-      cooldownFrames: Math.round(5.5 * FIXED_FPS),
+      cooldownFrames: Math.round(4.6 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'WAIGUA_CHEAT',
       randomCheatEffect: true,
@@ -55,14 +55,15 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
       hitboxes: [],
     }),
 
-    // 2技能：向前方哈气，造成伤害与 4 秒冰霜减速
+    // 2技能：向前方哈气，造成伤害与 4 秒冰霜减速（蓄力吐息中段带霸体防轻拳打断）
     SKILL2: rangedSkill({
       id: 'SKILL2',
       name: '二技能·寒冰哈气',
       totalFrames: 30,
-      cooldownFrames: Math.round(4.8 * FIXED_FPS),
+      cooldownFrames: Math.round(4.1 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'ICE_BREATH',
+      superArmorWindow: { startFrame: 2, endFrame: 8 },
       cancelWindow: {
         startFrame: 19,
         endFrame: 28,
@@ -83,7 +84,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
           lifetimeFrames: 38,
           maxHits: 3,
           hitIntervalFrames: 7,
-          damage: 1310,
+          damage: 1560,
           hitstunFrames: 20,
           hitstopFrames: 3,
           knockbackX: 3.2,

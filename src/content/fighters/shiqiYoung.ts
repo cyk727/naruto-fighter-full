@@ -22,7 +22,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
   primaryColor: '#243b6b', // 深靛蓝云纹袍
   accentColor: '#d4af37', // 鎏金云纹与刀芒
   headbandColor: '#4b3621', // 深棕皮具护腕
-  maxHp: 20300, // 高风险拾刀爆发刺客定位
+  maxHp: 20900, // 高风险拾刀爆发刺客定位（补强生存容错）
   moveSpeedX: 6.0,
   moveSpeedZ: 3.9,
   hurtbox: {
@@ -187,7 +187,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·掷刃',
       totalFrames: 24,
-      cooldownFrames: 5 * FIXED_FPS,
+      cooldownFrames: Math.round(4.4 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'DAGGER_THROW',
       cancelWindow: {
@@ -210,7 +210,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           lifetimeFrames: 25,
           maxHits: 1,
           hitIntervalFrames: 6,
-          damage: 2150,
+          damage: 2600,
           hitstunFrames: 24,
           hitstopFrames: 5,
           knockbackX: 5.5,
@@ -227,10 +227,10 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
       id: 'SKILL2',
       name: '二技能·疾步突进',
       totalFrames: 28,
-      cooldownFrames: Math.round(5.5 * FIXED_FPS),
+      cooldownFrames: Math.round(4.8 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'DASH',
-      superArmorWindow: { startFrame: 3, endFrame: 14 },
+      superArmorWindow: { startFrame: 2, endFrame: 17 },
       cancelWindow: {
         startFrame: DASH_THRUST_FRAME,
         endFrame: 26,
@@ -250,7 +250,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           width: 68,
           height: 60,
           zHalfWidth: 30,
-          damage: 2020,
+          damage: 2450,
           hitstunFrames: 22,
           hitstopFrames: 4,
           knockbackX: 4.5,

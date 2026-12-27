@@ -47,3 +47,13 @@ for(const [id,slot] of [['haha_puppy','SKILL1'],['wanzi_puppy','SKILL1'],['waigu
     }
   });
 }
+it('goudie_puppy twin puppies release at frames 14 and 16 in sync with the drawing',()=>{
+  const fighters:[NinjaConfig,NinjaConfig]=[getNinjaConfig('goudie_puppy'),pair[0]];
+  const w=createInitialWorld(...fighters);
+  const move=fighters[0].moves.SKILL1;
+  expect(drawingFrame(move,16)).toBe(10);
+  for(let t=0;t<=16;t++){
+    stepWorld(w,{p1:t===0 ? InputBit.SKILL1 : 0,p2:0},fighters);
+    expect(w.projectiles).toHaveLength(t<14?0:t<16?1:2);
+  }
+});

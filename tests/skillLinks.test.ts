@@ -29,7 +29,7 @@ describe.each(fighters)('$id skill links', cfg => {
     for (const m of Object.values(cfg.moves).filter(m=>m.id.startsWith('SKILL'))) {
       const source = drawingMove(m);
       expect(m.totalFrames).toBeGreaterThan(source.totalFrames);
-      const delay = ['SPIT_DROOL','PUSH_SNOWBALL','ICE_BREATH','BASKETBALL_THROW','THUNDER_ORB_CAST'].includes(m.visualStyle ?? '') ? 6 : 0;
+      const delay = (['SPIT_DROOL','PUSH_SNOWBALL','ICE_BREATH','BASKETBALL_THROW','THUNDER_ORB_CAST'].includes(m.visualStyle ?? '') || (cfg.id === 'goudie_puppy' && m.id === 'SKILL1')) ? 6 : 0;
       expect(m.cancelWindow?.startFrame).toBe(source.cancelWindow && source.cancelWindow.startFrame + delay);
       expect(m.projectiles).toEqual(source.projectiles?.map(p => ({...p, frame:p.frame+delay})));
       expect(m.footworkEndFrame).toBe(source.totalFrames + delay);

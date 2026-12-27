@@ -1,4 +1,4 @@
-import { pacedAttack, pacedSkill } from '../attackTempo';
+import { pacedAttack, pacedSkill, rangedSkill } from '../attackTempo';
 import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -222,8 +222,8 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
       ],
     }),
 
-    // 1技能：召唤歪瓜、丸子（两只哈士奇兄弟上下双线冲锋）
-    SKILL1: pacedSkill({
+    // 1技能：召唤歪瓜、丸子（两只哈士奇兄弟上下双线冲锋，14帧起手前摇）
+    SKILL1: rangedSkill({
       id: 'SKILL1',
       name: '一技能·召唤歪瓜丸子',
       totalFrames: 26,
@@ -319,7 +319,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
       ],
     }),
 
-    // 3技能（加成性奥义）：触发红眼并狂暴（爆发猩红冲击波 + 11 秒强力红眼狂暴 + 3.5 秒初始霸体）
+    // 3技能（加成性奥义）：触发红眼并狂暴（爆发猩红冲击波 + 8.5 秒红眼狂暴 + 1.5 秒开启霸体）
     ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·红眼狂暴',
@@ -328,8 +328,8 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
       chakraCost: 4,
       visualStyle: 'BERSERK_ROAR',
       invulnWindow: { startFrame: 0, endFrame: 38 },
-      grantBerserkFrames: 11 * FIXED_FPS,
-      grantSuperArmorFrames: Math.round(3.5 * FIXED_FPS),
+      grantBerserkFrames: Math.round(8.5 * FIXED_FPS),
+      grantSuperArmorFrames: Math.round(1.5 * FIXED_FPS),
       motions: [],
       hitboxes: [
         {
@@ -341,7 +341,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           width: 220,
           height: 150,
           zHalfWidth: 95,
-          damage: 3100,
+          damage: 2650,
           hitstunFrames: 34,
           hitstopFrames: 8,
           knockbackX: 8.5,

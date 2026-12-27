@@ -37,14 +37,15 @@ export const WANZI_PUPPY_CONFIG: NinjaConfig = {
     A4: GOUDIE_PUPPY_CONFIG.moves.A4,
     A5: GOUDIE_PUPPY_CONFIG.moves.A5,
 
-    // 1技能：推雪球（大雪球向前滚动多段碾压推动敌人）
+    // 1技能：推雪球（大雪球向前滚动多段碾压推动敌人，推球前摇中段自带霸体）
     SKILL1: rangedSkill({
       id: 'SKILL1',
       name: '一技能·推雪球',
       totalFrames: 26,
-      cooldownFrames: Math.round(4.5 * FIXED_FPS),
+      cooldownFrames: Math.round(4.0 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'PUSH_SNOWBALL',
+      superArmorWindow: { startFrame: 2, endFrame: 8 },
       cancelWindow: {
         startFrame: 16,
         endFrame: 24,
@@ -65,7 +66,7 @@ export const WANZI_PUPPY_CONFIG: NinjaConfig = {
           lifetimeFrames: 58,
           maxHits: 4,
           hitIntervalFrames: 7,
-          damage: 1240,
+          damage: 1450,
           hitstunFrames: 24,
           hitstopFrames: 3,
           knockbackX: 2.6,

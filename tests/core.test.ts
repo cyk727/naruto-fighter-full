@@ -310,14 +310,14 @@ describe('狗爹（小时候）专属战斗机制', () => {
     expect(wMiss.fighters[0].state).toBe('IDLE');
   });
 
-  it('3技能触发红眼狂暴：赋予660帧（11秒）狂暴与初始霸体、移速与伤害提升且技能CD翻倍冷却', () => {
+  it('3技能触发红眼狂暴：赋予510帧（8.5秒）狂暴与开启霸体、移速与伤害提升且技能CD翻倍冷却', () => {
     const world = createInitialWorld(GOUDIE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
     world.fighters[0].chakra = 4;
     world.fighters[0].skill1CooldownFrames = 200;
 
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
-    expect(world.fighters[0].berserkFrames).toBe(660);
-    expect(world.fighters[0].scrollArmorFrames).toBeGreaterThanOrEqual(200);
+    expect(world.fighters[0].berserkFrames).toBe(510);
+    expect(world.fighters[0].scrollArmorFrames).toBeGreaterThanOrEqual(80);
     expect(world.events.some((e) => e.type === 'BERSERK_START')).toBe(true);
 
     // 推进 10 帧，狂暴期间技能 CD 应减少 20 帧（2x 冷却加速）

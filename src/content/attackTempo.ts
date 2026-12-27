@@ -36,6 +36,12 @@ export function rangedSkill(source: MoveDef): MoveDef {
     move.cancelWindow.startFrame += delay;
     move.cancelWindow.endFrame += delay;
   }
+  if (move.superArmorWindow) {
+    move.superArmorWindow = {
+      startFrame: move.superArmorWindow.startFrame + delay,
+      endFrame: move.superArmorWindow.endFrame + delay,
+    };
+  }
   track.ticks = track.ticks.map(t => t === 0 ? 0 : t + delay);
   return move;
 }
