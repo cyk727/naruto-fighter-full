@@ -43,6 +43,7 @@ export const ROUND_TRANSITION_FRAMES = 90; // 3v3 换人过渡演出 1.5 秒（9
 export const ROUND_WIN_HEAL_PCT = 15; // 3v3 胜方存活角色进入下一小局时回复 15% 最大血量
 
 export const SUB_COOLDOWN_FRAMES = 15 * FIXED_FPS; // 替身术 15 秒 CD (900 帧)
+export const SUB_CHAKRA_COST = 1; // 替身术消耗 1 颗奥义豆（无豆不可替身）
 export const SUB_STATE_FRAMES = 6; // 替身硬直极短，便于反手起手
 export const SUB_INVULN_FRAMES = 38; // 替身后无敌帧
 export const SUB_TELEPORT_OFFSET_PX = 105; // 替身瞬移到对手身后的距离

@@ -1,4 +1,4 @@
-import { pacedSkill } from '../attackTempo';
+import { pacedAttack, pacedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -30,11 +30,10 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
   },
   moves: {
     // 平A ①：平推掌
-    A1: {
+    A1: pacedAttack({
       id: 'A1',
       name: '平A一段·翠掌平推',
       totalFrames: 19,
-      autoLinkDelay: 5,
       cooldownFrames: 0,
       chakraCost: 0,
       visualStyle: 'PANDA_PALM',
@@ -63,14 +62,13 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ②：上挑掌
-    A2: {
+    A2: pacedAttack({
       id: 'A2',
       name: '平A二段·斜掌上挑',
       totalFrames: 22,
-      autoLinkDelay: 5,
       cooldownFrames: 0,
       chakraCost: 0,
       visualStyle: 'PANDA_UPPER_PALM',
@@ -99,14 +97,13 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ③：熊猫猛撞（击退）
-    A3: {
+    A3: pacedAttack({
       id: 'A3',
       name: '平A三段·熊猫猛撞',
       totalFrames: 25,
-      autoLinkDelay: 5,
       cooldownFrames: 0,
       chakraCost: 0,
       visualStyle: 'PANDA_RAM',
@@ -138,14 +135,13 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ④：跃空下砸（扫地弹地）
-    A4: {
+    A4: pacedAttack({
       id: 'A4',
       name: '平A四段·跃空重砸',
       totalFrames: 28,
-      autoLinkDelay: 5,
       cooldownFrames: 0,
       chakraCost: 0,
       visualStyle: 'PANDA_SLAM',
@@ -177,10 +173,10 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ⑤：冲天上勾（高挑击飞）
-    A5: {
+    A5: pacedAttack({
       id: 'A5',
       name: '平A五段·冲天上勾',
       totalFrames: 32,
@@ -215,7 +211,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 1技能：翠竹困敌（投掷翠竹长枪，命中敌人后原地生出交叉竹牢死死困住敌人）
     SKILL1: pacedSkill({

@@ -1,4 +1,4 @@
-import { FIXED_FPS, MAX_CHAKRA } from '../core/constants';
+import { FIXED_FPS, MAX_CHAKRA, SUB_CHAKRA_COST } from '../core/constants';
 import { getScrollDef } from '../core/scrolls';
 import { reachableDagger } from '../core/dagger';
 import { readyLink } from '../core/skillChains';
@@ -330,6 +330,11 @@ export class TouchControls {
     showRoute(this.btnSkill1,'SKILL1','1技');
     showRoute(this.btnSkill2,'SKILL2',second?'扫尾':'2技');
     this.updateCooldownBadge(this.btnSubstitute, fighter.subCooldownFrames);
+    const subNoChakra = fighter.subCooldownFrames === 0 && fighter.chakra < SUB_CHAKRA_COST;
+    this.btnSubstitute.el.classList.toggle('disabled', subNoChakra);
+    if (subNoChakra && this.btnSubstitute.cdEl && this.btnSubstitute.cdEl.textContent !== '缺豆') {
+      this.btnSubstitute.cdEl.textContent = '缺豆';
+    }
     if (this.btnScroll) {
       this.updateCooldownBadge(this.btnScroll, fighter.scrollCooldownFrames);
       const def = getScrollDef(fighter.scrollId);
@@ -363,9 +368,10 @@ export class TouchControls {
       if(this.btnUltimate.cdEl.textContent!==value)this.btnUltimate.cdEl.textContent=value;
     }
 
-    // 处于受击/浮空/倒地且替身就绪时，替身按钮闪烁提示
+    // 处于受击/浮空/倒地且替身就绪（冷却完毕且至少 1 颗豆）时，替身按钮闪烁提示
     const canSubNow =
       fighter.subCooldownFrames === 0 &&
+      fighter.chakra >= SUB_CHAKRA_COST &&
       (fighter.state === 'HITSTUN' ||
         fighter.state === 'AIRBORNE' ||
         fighter.state === 'KNOCKDOWN');

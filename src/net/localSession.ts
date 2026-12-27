@@ -3,7 +3,7 @@ import {
   computeAiInput,
 } from '../core/aiController';
 import type { AiDifficulty } from '../core/aiController';
-import { MAX_CHAKRA, toFp } from '../core/constants';
+import { MAX_CHAKRA, SUB_CHAKRA_COST, toFp } from '../core/constants';
 import { DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL } from '../core/scrolls';
 import type { ScrollId } from '../core/scrolls';
 import {
@@ -167,6 +167,7 @@ export class LocalSession implements ISession {
           dummy.subCooldownFrames === 0 &&
           (dummy.prevInputBits & InputBit.SUBSTITUTE) === 0
         ) {
+          if (dummy.chakra < SUB_CHAKRA_COST) dummy.chakra = SUB_CHAKRA_COST;
           return InputBit.SUBSTITUTE;
         }
         return InputBit.NONE;

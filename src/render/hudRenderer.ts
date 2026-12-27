@@ -1,4 +1,4 @@
-import { FIXED_FPS, MAX_CHAKRA } from '../core/constants';
+import { FIXED_FPS, MAX_CHAKRA, SUB_CHAKRA_COST } from '../core/constants';
 import { readyLink } from '../core/skillChains';
 import { reachableDagger } from '../core/dagger';
 import { getScrollDef } from '../core/scrolls';
@@ -196,7 +196,7 @@ function drawPlayerBar(
       color: fighter.weaponDropped ? '#64748b' : '#38bdf8',
     },
     fighter.skill2Stage2Frames>0 ? {label:'扫尾'+(fighter.skill2Stage2Frames/60).toFixed(1),cd:0,color:'#ffda64'} : { label: '2技', cd: fighter.skill2CooldownFrames, color: '#a855f7' },
-    { label: '替身', cd: fighter.subCooldownFrames, color: '#f97316' },
+    { label: fighter.subCooldownFrames === 0 && fighter.chakra < SUB_CHAKRA_COST ? '缺豆' : '替身', cd: fighter.subCooldownFrames, color: fighter.subCooldownFrames === 0 && fighter.chakra < SUB_CHAKRA_COST ? '#657288' : '#f97316' },
     { label: scrollDef.shortName, cd: fighter.scrollCooldownFrames, color: scrollDef.color },
   ];
 
@@ -223,7 +223,7 @@ function drawPlayerBar(
 
     ctx.font = 'bold 10.5px "Segoe UI", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = b.cd > 0 ? '#f4b79c' : '#ecf9ff';
+    ctx.fillStyle = b.cd > 0 ? '#f4b79c' : b.label === '缺豆' ? '#94a3b8' : '#ecf9ff';
     const text = b.cd > 0 ? `${Math.ceil(b.cd / FIXED_FPS)}s` : b.label;
     ctx.fillText(text, bx + bw / 2, by + 14);
   });

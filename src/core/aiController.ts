@@ -6,6 +6,7 @@ import {
   ARENA_MIN_Z,
   PROTECTION_DAMAGE_THRESHOLD,
   PROTECTION_HIT_THRESHOLD,
+  SUB_CHAKRA_COST,
   toFp,
 } from './constants';
 import { chains, readyLink } from './skillChains';
@@ -399,8 +400,12 @@ export function computeAiInput(
   const oppGuarding = isFighterGuarding(opp, oppCfg);
   const oppArmored = hasSuperArmor(opp, oppCfg);
 
-  // ================= 1. 受击替身决策（分档智能交替身 + 武神替身经济学） =================
-  if ((ai.state === 'HITSTUN' || ai.state === 'AIRBORNE') && ai.subCooldownFrames === 0) {
+  // ================= 1. 受击替身决策（分档智能交替身 + 扣 1 豆替身经济学） =================
+  if (
+    (ai.state === 'HITSTUN' || ai.state === 'AIRBORNE') &&
+    ai.subCooldownFrames === 0 &&
+    ai.chakra >= SUB_CHAKRA_COST
+  ) {
     const oppDoingUlt = opp.state === 'ATTACK' && opp.currentMove === 'ULTIMATE';
     const trapped = ai.bambooTrapFrames > 0 || ai.grabbedByTailFrames > 0;
     const nearRedProtection =
@@ -420,6 +425,10 @@ export function computeAiInput(
       }
       if (trapped && (absDx < toFp(260) || opp.chakra >= 4)) {
         return tapAction(ai, InputBit.SUBSTITUTE);
+      }
+      // 替身需消耗 1 豆：若满 4 豆且血量健康(>6800)，不在轻拳小伤(<1350)上白白打断满豆节奏！
+      if (ai.chakra >= 4 && ai.hp > 6800 && ai.comboDamage < 1350 && ai.comboCount < 3) {
+        return InputBit.NONE;
       }
       if (ai.comboCount >= 2 || ai.comboDamage >= 900) {
         return tapAction(ai, InputBit.SUBSTITUTE);
@@ -549,7 +558,7 @@ export function computeAiInput(
           cw.nextMoves.includes('ULTIMATE') &&
           ai.chakra >= aiCfg.moves.ULTIMATE.chakraCost &&
           profile.ultimateChance > 0;
-        const oppNoSub = opp.subCooldownFrames > 35;
+        const oppNoSub = opp.subCooldownFrames > 35 || opp.chakra < SUB_CHAKRA_COST;
         const oppNearProtection =
           opp.comboDamage >= PROTECTION_DAMAGE_THRESHOLD - 1800 ||
           opp.comboCount >= PROTECTION_HIT_THRESHOLD - 2;
@@ -699,21 +708,11 @@ export function computeAiInput(
         profile.proTactics &&
         ultHasInvulnOrArmor &&
         ai.chakra >= ultMove.chakraCost &&
-        (opp.subCooldownFrames > 30 || opp.hp <= 4200 || ai.hp <= 5600) &&
+        (opp.subCooldownFrames > 30 || opp.chakra < SUB_CHAKRA_COST || opp.hp <= 4200 || ai.hp <= 5600) &&
         absDx <= Math.max(toFp(185), getMoveReachFp(ultMove)) &&
         absDz <= toFp(56)
       ) {
         return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.ULTIMATE);
-      }
-      if (
-        profile.proTactics &&
-        !aiArmorActive &&
-        ai.scrollId === 'SUPER_ARMOR' &&
-        ai.scrollCooldownFrames === 0 &&
-        absDx <= toFp(185) &&
-        absDz <= toFp(50)
-      ) {
-        return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.SCROLL);
       }
       if (!aiArmorActive && moveHasSuperArmor(aiCfg.moves.SKILL2) && ai.skill2CooldownFrames === 0 && (aiCfg.moves.SKILL2.grantSuperArmorFrames || ai.ninjaId === 'bohe_cat')) {
         return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.SKILL2);
@@ -724,18 +723,8 @@ export function computeAiInput(
       if (ai.empoweredBasicFrames > 0 && aiCfg.moves.A_EMPOWERED) {
         return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.ATTACK);
       }
-      // 6.25 武神无霸体/无格挡应对时：有先手控场秘卷直接抢反打断；否则比拼出招前摇帧，我方起手更快就直接「抢招打断」！
+      // 6.25 武神无霸体/无格挡应对时：比拼出招前摇帧，我方平A起手更快就直接「抢招打断」（秘卷有9帧蓄力，贴脸受威胁时不硬拍秘卷）！
       if (profile.proTactics && !aiArmorActive) {
-        if (
-          ai.scrollCooldownFrames === 0 &&
-          absDz <= toFp(48) &&
-          ((ai.scrollId === 'CYCLONE' && absDx <= toFp(125)) ||
-            (ai.scrollId === 'LIGHTNING_STRIKE' && absDx >= toFp(75) && absDx <= toFp(290)) ||
-            ((ai.scrollId === 'WIND_VORTEX' || ai.scrollId === 'FROST_SNOW') && absDx >= toFp(70) && absDx <= toFp(220)))
-        ) {
-          return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.SCROLL);
-        }
-        // 对手正处于出招前摇，若我方平A/技能生效帧比对手剩余前摇更快，直接抢先打断！
         const oppMoveNow = getCurrentMove(opp, oppCfg);
         if (oppMoveNow && !oppArmored && absDz <= toFp(34)) {
           const nextOppHit = oppMoveNow.hitboxes.find((h) => h.startFrame > opp.stateFrame);
@@ -964,12 +953,13 @@ export function computeAiInput(
         !(ultMove.projectiles && ultMove.projectiles.length > 0);
       const goodTime = profile.proTactics
         ? isPureBuffUlt ||
-          (opp.subCooldownFrames > 30 && (oppRecovering || opp.bambooTrapFrames > 0 || opp.grabbedByTailFrames > 0 || absDx <= toFp(250))) ||
+          ((opp.subCooldownFrames > 30 || opp.chakra < SUB_CHAKRA_COST) && (oppRecovering || opp.bambooTrapFrames > 0 || opp.grabbedByTailFrames > 0 || absDx <= toFp(250))) ||
           opp.hp <= 4200 ||
           (ai.hp <= 5800 && absDx <= toFp(235))
         : Boolean(ultMove.grantBerserkFrames) ||
           oppRecovering ||
           opp.subCooldownFrames > 45 ||
+          opp.chakra < SUB_CHAKRA_COST ||
           opp.hp <= 4600 ||
           ai.hp <= 4800 ||
           profile.rank <= 2;
@@ -1046,13 +1036,13 @@ export function computeAiInput(
       return faceBits | tapAction(ai, InputBit.ATTACK);
     }
 
-    // 9.45 通用秘卷智能释放（高手 Lv.3+ 按秘卷类型在最佳时机施放；武神精准控距与控豆）
-    if (ai.scrollCooldownFrames === 0 && profile.rank >= 3) {
+    // 9.45 通用秘卷智能释放（高手 Lv.3+ 按秘卷类型在最佳时机施放；蓄力期间不重复按键）
+    if (ai.scrollCooldownFrames === 0 && ai.scrollWindupFrames === 0 && profile.rank >= 3) {
       const sRoll = detRoll(world, slot, 67);
       if (
         ai.scrollId === 'CHAKRA_SURGE' &&
         (profile.proTactics
-          ? ai.chakra <= 2 || (ai.chakra === 3 && opp.subCooldownFrames > 35 && absDx <= toFp(240))
+          ? ai.chakra <= 2 || (ai.chakra === 3 && (opp.subCooldownFrames > 35 || opp.chakra < SUB_CHAKRA_COST) && absDx <= toFp(240))
           : ai.chakra <= 2) &&
         sRoll < profile.skillAggression
       ) {

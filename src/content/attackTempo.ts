@@ -68,9 +68,11 @@ export function pacedSkill(source: MoveDef): MoveDef {
 
 export function pacedAttack(source: MoveDef): MoveDef {
   const ult = source.id === 'ULTIMATE';
+  const empowered = source.id === 'A_EMPOWERED';
+  const normalChain = !ult && !empowered;
   const contact = source.hitboxes[0]?.startFrame ?? 0;
-  // Preserve the first press and manual cancel. Stretch the follow-through.
-  const scale = ult ? 1.26 : 1.19;
+  // Preserve crisp first press and skill cancels; stretch normal chain follow-through smoothly at 60/120 Hz.
+  const scale = ult ? 1.26 : normalChain ? 1.42 : 1.19;
   // Preserve the cadence of dagger volleys and dog summons (including ally AI).
   const lastSpawn = source.spawnMinions?.at(-1)?.frame ?? source.projectiles?.at(-1)?.frame;
   const anchor = lastSpawn ?? (ult ? 0 : contact);
@@ -84,13 +86,14 @@ export function pacedAttack(source: MoveDef): MoveDef {
     motions: source.motions.map(timed),
     hitboxes: source.hitboxes.map((hit,i) => ({
       ...window(hit),
+      hitstunFrames: normalChain ? hit.hitstunFrames + 6 : hit.hitstunFrames,
       hitstopFrames: Math.max(hit.hitstopFrames, ult
         ? (i === source.hitboxes.length-1 ? 8 : 4)
         : (source.hitboxes.length > 1 ? 3 : 4)),
     })),
   };
   if (!ult && source.cancelWindow) {
-    move.autoLinkDelay = 5;
+    move.autoLinkDelay = normalChain ? 8 : 5;
     move.cancelWindow = {...source.cancelWindow,endFrame:at(source.cancelWindow.endFrame)};
   }
   if (source.invulnWindow) move.invulnWindow = window(source.invulnWindow);

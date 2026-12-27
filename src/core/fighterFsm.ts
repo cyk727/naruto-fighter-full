@@ -10,6 +10,7 @@ import {
   MAX_CHAKRA,
   SLOW_SPEED_PCT,
   SPEED_BOOST_PCT,
+  SUB_CHAKRA_COST,
   SUB_COOLDOWN_FRAMES,
   SUB_INVULN_FRAMES,
   SUB_LOG_LIFETIME_FRAMES,
@@ -266,7 +267,7 @@ function tryTriggerSubstitution(
   if (!isJustPressed(bits, fighter.prevInputBits, InputBit.SUBSTITUTE)) {
     return false;
   }
-  if (fighter.subCooldownFrames > 0) {
+  if (fighter.subCooldownFrames > 0 || fighter.chakra < SUB_CHAKRA_COST) {
     return false;
   }
   const canSub =
@@ -276,6 +277,8 @@ function tryTriggerSubstitution(
   if (!canSub) {
     return false;
   }
+
+  fighter.chakra = Math.max(0, fighter.chakra - SUB_CHAKRA_COST);
 
   const fromX = fighter.x;
   const fromZ = fighter.z;

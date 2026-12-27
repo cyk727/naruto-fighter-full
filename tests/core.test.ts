@@ -67,10 +67,11 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(w1.fighters[1].hp).toBe(w2.fighters[1].hp);
   });
 
-  it('triggers Substitution Jutsu (替身术) during hitstun, spawns a log decoy, and starts 15s cooldown', () => {
+  it('triggers Substitution Jutsu (替身术) during hitstun, costs 1 chakra, spawns a log decoy, and starts 15s cooldown', () => {
     const world = createInitialWorld(CONFIGS[0], CONFIGS[1]);
     world.fighters[0].x = toFp(500);
     world.fighters[1].x = toFp(545);
+    const startChakra = world.fighters[1].chakra;
 
     stepWorld(world, { p1: InputBit.ATTACK, p2: InputBit.NONE }, CONFIGS);
     for (let i = 0; i < 8; i++) {
@@ -81,11 +82,27 @@ describe('2.5D Deterministic Fighting Core', () => {
     stepWorld(world, { p1: InputBit.NONE, p2: InputBit.SUBSTITUTE }, CONFIGS);
 
     expect(world.fighters[1].state).toBe('SUBSTITUTION');
+    expect(world.fighters[1].chakra).toBe(startChakra - 1);
     expect(world.fighters[1].subCooldownFrames).toBe(SUB_COOLDOWN_FRAMES);
     expect(world.fighters[1].invulnFrames).toBeGreaterThan(0);
     expect(world.decoys.length).toBe(1);
     expect(world.fighters[1].x).toBeLessThan(world.fighters[0].x);
     expect(world.events.some((e) => e.type === 'SUBSTITUTION')).toBe(true);
+
+    // 无豆（0 查克拉）时即使替身不在冷却中也无法触发替身
+    const wNoChakra = createInitialWorld(CONFIGS[0], CONFIGS[1]);
+    wNoChakra.fighters[0].x = toFp(500);
+    wNoChakra.fighters[1].x = toFp(545);
+    wNoChakra.fighters[1].chakra = 0;
+    stepWorld(wNoChakra, { p1: InputBit.ATTACK, p2: InputBit.NONE }, CONFIGS);
+    for (let i = 0; i < 8; i++) {
+      stepWorld(wNoChakra, { p1: InputBit.NONE, p2: InputBit.NONE }, CONFIGS);
+    }
+    expect(wNoChakra.fighters[1].state).toBe('HITSTUN');
+    stepWorld(wNoChakra, { p1: InputBit.NONE, p2: InputBit.SUBSTITUTE }, CONFIGS);
+    expect(wNoChakra.fighters[1].state).toBe('HITSTUN');
+    expect(wNoChakra.fighters[1].subCooldownFrames).toBe(0);
+    expect(wNoChakra.decoys.length).toBe(0);
   });
 
   it('respects 2.5D Z-axis separation (错位走位可躲避攻击)', () => {
