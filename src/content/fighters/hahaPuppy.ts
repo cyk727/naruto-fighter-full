@@ -1,4 +1,4 @@
-import { pacedAttack, pacedSkill } from '../attackTempo';
+import { pacedAttack, pacedSkill, rangedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -124,7 +124,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
     }),
 
     // 1技能：吐水（口水）
-    SKILL1: pacedSkill({
+    SKILL1: rangedSkill({
       id: 'SKILL1',
       name: '一技能·吐口水',
       totalFrames: 24,

@@ -21,7 +21,7 @@ describe('Naiwa',()=>{
   it('pulls and heals once on a tongue hit',()=>{
     const {a,b,run,events}=fight(200)
     run(30,B.SKILL2)
-    expect(a.hp).toBe(a.maxHp-1720)
+    expect(a.hp).toBe(a.maxHp-1480)
     expect(b.x-a.x).toBeLessThan(toFp(110))
     expect(events.filter(e=>e.type==='HEAL')).toHaveLength(1)
   })
@@ -63,7 +63,7 @@ describe('Naiwa',()=>{
     a.chakra=4
     run(90,B.ULTIMATE)
     expect(a.chakra).toBe(0)
-    expect(a.hp).toBe(a.maxHp-1580)
+    expect(a.hp).toBe(a.maxHp-1250)
     expect(events.filter(e=>e.type==='LAUGH_WAVE')).toHaveLength(3)
     expect(events.filter(e=>e.type==='HIT')).toHaveLength(3)
     expect(b.slowFrames).toBeGreaterThan(0)

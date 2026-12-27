@@ -1,4 +1,4 @@
-import { pacedAttack, pacedSkill } from '../attackTempo';
+import { pacedAttack, pacedSkill, rangedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -212,7 +212,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
     }),
 
     // 2技能：只因篮球（高速弹跳旋转的篮球飞行道具，3段碾压推进）
-    SKILL2: pacedSkill({
+    SKILL2: rangedSkill({
       id: 'SKILL2',
       name: '二技能·只因篮球',
       totalFrames: 26,

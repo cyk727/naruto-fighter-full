@@ -22,7 +22,7 @@ import {
 import { beginLink, readyLink, stepLink } from './skillChains';
 import { reachableDagger } from './dagger';
 import { applyScrollHit } from './combat';
-import { getScrollDef } from './scrolls';
+import { getScrollDef, SCROLL_WINDUP_FRAMES } from './scrolls';
 import { getDepthAxis, getHorizontalAxis, isJustPressed } from './input';
 import { clampInt } from './physics';
 import type {
@@ -406,18 +406,18 @@ function tryTriggerScroll(
   opponentConfig: NinjaConfig,
   bits: number
 ): boolean {
-  if (fighter.scrollCooldownFrames > 0) return false;
-  if (!isJustPressed(bits, fighter.prevInputBits, InputBit.SCROLL)) return false;
-  if (
-    fighter.state !== 'IDLE' &&
-    fighter.state !== 'MOVE' &&
-    fighter.state !== 'ATTACK'
-  ) {
+  // Casting runs alongside movement and attacks. Only completed casts spend cooldown.
+  if (fighter.state !== 'IDLE' && fighter.state !== 'MOVE' && fighter.state !== 'ATTACK') {
+    fighter.scrollWindupFrames = 0;
     return false;
   }
-
-  const def = getScrollDef(fighter.scrollId);
-  fighter.scrollCooldownFrames = def.cooldownFrames;
+  if (fighter.scrollWindupFrames === 0) {
+    if (fighter.scrollCooldownFrames > 0 || !isJustPressed(bits, fighter.prevInputBits, InputBit.SCROLL)) return false;
+    fighter.scrollWindupFrames = SCROLL_WINDUP_FRAMES;
+    return false;
+  }
+  if (--fighter.scrollWindupFrames > 0) return false;
+  fighter.scrollCooldownFrames = getScrollDef(fighter.scrollId).cooldownFrames;
 
   let targetX = clampInt(fighter.x + fighter.facing * toFp(150), ARENA_MIN_X, ARENA_MAX_X);
   let targetZ = fighter.z;
@@ -594,6 +594,7 @@ export function stepFighterFSM(
   if (fighter.slowFrames > 0) fighter.slowFrames -= 1;
 
   if (fighter.state === 'KO') {
+    fighter.scrollWindupFrames = 0;
     fighter.stateFrame += 1;
     fighter.prevInputBits = bits;
     return;
@@ -601,11 +602,12 @@ export function stepFighterFSM(
 
   // 优先检查替身术（受击/浮空/倒地均可瞬间触发）
   if (tryTriggerSubstitution(world, fighter, opponent, bits)) {
+    fighter.scrollWindupFrames = 0;
     fighter.prevInputBits = bits;
     return;
   }
 
-  // 检查通用秘卷释放（自由态或攻击态均可瞬发，不打断动作连贯性）
+  // 检查通用秘卷释放（自由态或攻击态均可蓄力，不打断动作连贯性）
   tryTriggerScroll(world, fighter, opponent, opponentConfig, bits);
 
   if (!(bits & InputBit.HOLD_ATTACK)) fighter.autoRepeatDelay = 0;

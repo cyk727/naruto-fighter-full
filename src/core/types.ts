@@ -359,6 +359,7 @@ export interface FighterEntity {
   skill2CooldownFrames: number;
   /** 通用秘卷 ID 与冷却/霸体持续帧 */
   scrollId: ScrollId;
+  scrollWindupFrames: number;
   scrollCooldownFrames: number;
   scrollArmorFrames: number;
   /** 二技能二段（SKILL2_B）可用剩余窗口帧数（如哈哈 2 技能扑空后解锁甩尾横扫） */

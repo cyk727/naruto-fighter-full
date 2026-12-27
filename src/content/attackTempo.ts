@@ -21,6 +21,25 @@ export function drawingFrame(move: MoveDef | undefined, frame: number) {
   return track.poses[lo] + u * (track.poses[hi] - track.poses[lo]);
 }
 
+// Opt-in for single-shot skills. Stretch the anticipation, preserving recovery
+// and the original art frame at projectile release.
+export function rangedSkill(source: MoveDef): MoveDef {
+  const move = pacedSkill(source);
+  const track = tracks.get(move)!;
+  const delay = 6;
+  const release = source.projectiles![0].frame;
+  move.projectiles = source.projectiles!.map(p => ({...p, frame: p.frame + delay}));
+  move.motions = source.motions.map(m => ({...m, frame: Math.round(m.frame * (release + delay) / release)}));
+  move.totalFrames += delay;
+  move.footworkEndFrame = source.totalFrames + delay;
+  if (move.cancelWindow) {
+    move.cancelWindow.startFrame += delay;
+    move.cancelWindow.endFrame += delay;
+  }
+  track.ticks = track.ticks.map(t => t === 0 ? 0 : t + delay);
+  return move;
+}
+
 // Keep every input, impact, projectile and guard on its original tick.
 // Extend follow-through without delaying movement or a manual cancel.
 export function pacedSkill(source: MoveDef): MoveDef {

@@ -1,4 +1,4 @@
-import { pacedAttack, pacedSkill } from '../attackTempo';
+import { pacedAttack, pacedSkill, rangedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -246,7 +246,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
     }),
 
     // 2技能·狂雷击（轰出高速爆裂球状闪电 + 强力击退 + 触发 4 秒天雷强化普攻！）
-    SKILL2: pacedSkill({
+    SKILL2: rangedSkill({
       id: 'SKILL2',
       name: '二技能·狂雷击',
       totalFrames: 26,

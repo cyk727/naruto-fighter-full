@@ -955,7 +955,7 @@ describe('小黑子（练习两年半）专属战斗机制', () => {
     let hits = 0;
     let spawnedBasketball = false;
     stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 46; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
       hits += world.events.filter((event) => event.type === 'HIT').length;
       if (world.projectiles.some((p) => p.kind === 'BASKETBALL')) {
@@ -1164,7 +1164,7 @@ describe('7 档原创段位确定性 AI 强度与战术校验', () => {
     world.fighters[1].x = toFp(580);
 
     stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, pair);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 16; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
     }
 
@@ -1266,6 +1266,7 @@ describe('6 大通用秘卷、练功房与角色彩蛋台词系统', () => {
     const w1 = createInitialWorld(pair[0], pair[1], ['SUPER_ARMOR', 'CHAKRA_SURGE']);
     w1.fighters[1].chakra = 1;
     stepWorld(w1, { p1: InputBit.SCROLL, p2: InputBit.SCROLL }, pair);
+    for (let i=0; i<9; i++) stepWorld(w1, { p1: 0, p2: 0 }, pair);
     expect(w1.fighters[0].scrollArmorFrames).toBeGreaterThan(200);
     expect(w1.fighters[1].chakra).toBe(3);
 
@@ -1274,6 +1275,7 @@ describe('6 大通用秘卷、练功房与角色彩蛋台词系统', () => {
     w2.fighters[0].x = toFp(420);
     w2.fighters[1].x = toFp(680);
     stepWorld(w2, { p1: InputBit.SCROLL, p2: InputBit.NONE }, pair);
+    for (let i=0; i<9; i++) stepWorld(w2, { p1: 0, p2: 0 }, pair);
     expect(w2.fighters[1].hp).toBeLessThan(GOUDIE_PUPPY_CONFIG.maxHp - 500);
 
     // 3. 风杀阵生成吸附区域 + 气旋加速击飞
@@ -1281,6 +1283,7 @@ describe('6 大通用秘卷、练功房与角色彩蛋台词系统', () => {
     w3.fighters[0].x = toFp(450);
     w3.fighters[1].x = toFp(620);
     stepWorld(w3, { p1: InputBit.SCROLL, p2: InputBit.SCROLL }, pair);
+    for (let i=0; i<9; i++) stepWorld(w3, { p1: 0, p2: 0 }, pair);
     expect(w3.hazardZones.some((h) => h.kind === 'WIND_VORTEX')).toBe(true);
     expect(w3.fighters[1].speedBoostFrames).toBeGreaterThan(150);
   });

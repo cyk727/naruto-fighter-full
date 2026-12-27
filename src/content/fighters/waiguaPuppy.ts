@@ -1,4 +1,4 @@
-import { pacedAttack, pacedSkill } from '../attackTempo';
+import { pacedAttack, pacedSkill, rangedSkill } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -56,7 +56,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
     }),
 
     // 2技能：向前方哈气，造成伤害与 4 秒冰霜减速
-    SKILL2: pacedSkill({
+    SKILL2: rangedSkill({
       id: 'SKILL2',
       name: '二技能·寒冰哈气',
       totalFrames: 30,

@@ -1,3 +1,4 @@
+import { getScrollDef, SCROLL_WINDUP_FRAMES } from '../core/scrolls';
 import { drawingFrame, drawingMove } from '../content/attackTempo';
 import { bladeDestination } from '../core/skillChains';
 import { reachableDagger } from '../core/dagger';
@@ -294,6 +295,20 @@ export class CanvasRenderer {
     const altitude = fromFp(ry);
     const sy = groundY - altitude;
 
+    if (f.scrollWindupFrames > 0) {
+      const scroll = getScrollDef(f.scrollId);
+      const progress = 1 - (f.scrollWindupFrames - interp) / SCROLL_WINDUP_FRAMES;
+      ctx.save();
+      ctx.translate(sx, sy - 147);
+      ctx.fillStyle = '#121325';
+      ctx.fillRect(-35, -19, 70, 26);
+      ctx.fillStyle = scroll.color;
+      ctx.font = 'bold 15px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(scroll.shortName, 0, -3);
+      ctx.fillRect(-33, 1, 66 * progress, 4);
+      ctx.restore();
+    }
     // 地面投影
     const phase=stridePhase(f,interp);
     const bounds=f.ninjaId.endsWith('_puppy')||f.ninjaId==='goujun_bear'||f.ninjaId==='bohe_cat';

@@ -67,6 +67,7 @@ function createFighter(
     skill1CooldownFrames: 0,
     skill2CooldownFrames: 0,
     scrollId,
+    scrollWindupFrames: 0,
     scrollCooldownFrames: 0,
     scrollArmorFrames: 0,
     skill2Stage2Frames: 0,
@@ -607,6 +608,7 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.subCooldownFrames);
     mix(f.skill1CooldownFrames);
     mix(f.skill2CooldownFrames);
+    mix(f.scrollWindupFrames);
     mix(f.scrollCooldownFrames);
     mix(f.scrollArmorFrames);
     mix(f.skill2Stage2Frames);

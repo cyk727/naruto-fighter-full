@@ -15,7 +15,8 @@ describe.each(fighters.filter(c => expected[c.id]))('$id pacing', cfg => {
     for (const move of Object.values(cfg.moves)) {
       const source = drawingMove(move);
       if (move.id === 'ULTIMATE') expect(move.totalFrames).toBeGreaterThan(source.totalFrames);
-      expect(move.cancelWindow?.startFrame).toBe(source.cancelWindow?.startFrame);
+      const delay = ['SPIT_DROOL','PUSH_SNOWBALL','ICE_BREATH','BASKETBALL_THROW','THUNDER_ORB_CAST'].includes(move.visualStyle ?? '') ? 6 : 0;
+      expect(move.cancelWindow?.startFrame).toBe(source.cancelWindow && source.cancelWindow.startFrame + delay);
       for (let i=0; i<move.hitboxes.length; ++i) {
         expect(drawingFrame(move,move.hitboxes[i].startFrame)).toBe(source.hitboxes[i].startFrame);
       }
