@@ -101,15 +101,16 @@ function vortex(c:Brush,t:number){
 export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef,interp=1){
   const t=f.stateFrame
   const tf=t>0?Math.max(0,t-1+interp):0
+  const tp=Math.floor(tf+.5)
   let id=0,x=0,y=0,pose=-1,tilt=0,height=1,trail=false
   const style=m?.visualStyle
   const burrow=style==='BURROW_HIDE'||style==='BURROW_ERUPT'
   c.save()
   if(f.state==='MOVE'){
-    const stride=t%14
-    const arc=Math.sin((tf%14)*Math.PI/14)
-    id=stride<3?1:stride<8?2:stride<12?3:1
-    y=-7*arc
+    const stride=tp%18
+    const arc=Math.sin((tf%18)*Math.PI/18)
+    id=stride<4?1:stride<10?2:stride<15?3:1
+    y=-6.5*arc
     tilt=.06+.03*arc
     height=.97+.05*arc
   }else if(f.state==='KO'||f.state==='KNOCKDOWN'){

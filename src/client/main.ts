@@ -101,6 +101,7 @@ const btnQuickReset = document.getElementById('btn-quick-reset') as HTMLButtonEl
 const btnOpenOnline = document.getElementById('btn-open-online') as HTMLButtonElement;
 const btnCloseOnline = document.getElementById('btn-close-online') as HTMLButtonElement;
 const btnToggleBoxes = document.getElementById('btn-toggle-boxes') as HTMLButtonElement;
+const btnFpsMode = document.getElementById('btn-fps-mode') as HTMLButtonElement;
 const btnToggleTouch = document.getElementById('btn-toggle-touch') as HTMLButtonElement;
 const btnFullscreen = document.getElementById('btn-fullscreen') as HTMLButtonElement;
 
@@ -120,12 +121,14 @@ const AI_TIER_STORAGE_KEY = 'naruto_fighter_ai_tier';
 const P1_SCROLL_KEY = 'naruto_fighter_p1_scroll';
 const P2_SCROLL_KEY = 'naruto_fighter_p2_scroll';
 const STAGE_STORAGE_KEY = 'naruto_fighter_stage_choice';
+const FPS_MODE_STORAGE_KEY = 'naruto_fighter_fps_mode';
 let aiDifficulty: AiDifficulty = DEFAULT_AI_DIFFICULTY;
 let selectedScrolls: [ScrollId, ScrollId] = [DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL];
 let stageChoice: StageChoice = 'HOME';
 let matchRule: MatchRule = 'STANDARD';
 let draftStageChoice: StageChoice = 'HOME';
 let draftMatchRule: MatchRule = 'STANDARD';
+let fpsCapMode: '120' | '60' = '120';
 let practiceOptions: PracticeOptions = { ...DEFAULT_PRACTICE_OPTIONS };
 const matchStats = new MatchStatsTracker();
 let latestSummary: MatchSummary | null = null;
@@ -141,6 +144,8 @@ try {
     stageChoice = st;
     draftStageChoice = st;
   }
+  const fm = window.localStorage.getItem(FPS_MODE_STORAGE_KEY);
+  if (fm === '60' || fm === '120') fpsCapMode = fm;
 } catch {
   // 忽略隐私模式存储限制
 }
@@ -234,6 +239,8 @@ function syncToolbarState(): void {
   }
   btnToggleTouch.classList.toggle('active', touchControls.isEnabled());
   btnToggleBoxes.classList.toggle('active', renderer.showDebugBoxes);
+  btnFpsMode.textContent = fpsCapMode === '60' ? '60Hz' : '120Hz';
+  btnFpsMode.classList.toggle('active', fpsCapMode === '120');
   syncPracticePanel();
 }
 
@@ -752,6 +759,20 @@ btnToggleBoxes.addEventListener('click', () => {
   syncToolbarState();
 });
 
+btnFpsMode.addEventListener('click', () => {
+  fpsCapMode = fpsCapMode === '120' ? '60' : '120';
+  try {
+    window.localStorage.setItem(FPS_MODE_STORAGE_KEY, fpsCapMode);
+  } catch { /* ignore */ }
+  syncToolbarState();
+  showToast(
+    fpsCapMode === '60'
+      ? '已切换 60Hz 原生锁帧模式（招式 1:1 帧感最扎实）'
+      : '已切换 120Hz 同相高刷模式（节拍器锁相 + 丝滑插值）',
+    2200
+  );
+});
+
 btnToggleTouch.addEventListener('click', () => {
   touchControls.setEnabled(!touchControls.isEnabled());
   syncToolbarState();
@@ -852,10 +873,14 @@ function loop(now: number): void {
     return;
   }
   accumulatorMs += deltaMs;
-  // 固定 60Hz 确定性步进（单次最多追 2 步防死循环卡顿）+ 120Hz 严格单调亚帧渲染
-  const rawDue = Math.floor(accumulatorMs / FIXED_DT_MS);
+  // 120Hz 节拍器容差（+0.8ms）：消除 8.33ms×2=16.66ms < 16.667ms 的浮点微差，确保严格 1-0-1-0 均匀出帧！
+  const rawDue = Math.floor((accumulatorMs + 0.8) / FIXED_DT_MS);
   const due = Math.min(2, rawDue);
   if (rawDue > 2) accumulatorMs = due * FIXED_DT_MS;
+  if (fpsCapMode === '60' && due < 1) {
+    requestAnimationFrame(loop);
+    return;
+  }
   for(let stepIndex=0; stepIndex<due; stepIndex++){
     renderer.captureSnapshot(activeSession.getWorld());
     const online = activeSession instanceof OnlineRoomSession ? activeSession : null;
@@ -868,13 +893,13 @@ function loop(now: number): void {
       renderer.captureSnapshot(online.getWorld());
       if (online.consumeFrame().stepped) advanceMatch(online);
     }
-    accumulatorMs -= FIXED_DT_MS;
+    accumulatorMs = Math.max(0, accumulatorMs - FIXED_DT_MS);
   }
 
   const world = activeSession.getWorld();
   const status = activeSession.getStatus();
-  const renderAlpha = Math.max(0, Math.min(1, accumulatorMs / FIXED_DT_MS));
-  renderer.render(world, activeSession.configs, status, renderAlpha, liveFps);
+  const renderAlpha = fpsCapMode === '60' ? 1 : Math.max(0, Math.min(1, accumulatorMs / FIXED_DT_MS));
+  renderer.render(world, activeSession.configs, status, renderAlpha, fpsCapMode === '60' ? Math.min(60, liveFps) : liveFps);
 
   if (due > 0) {
     // 实时同步手机端按键 CD / 奥义豆 / 受击替身高亮状态

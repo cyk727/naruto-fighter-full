@@ -63,6 +63,7 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
   if (!base.image.width) return;
   const t=f.stateFrame;
   const tFrac=t>0?Math.max(0,t-1+interp):0;
+  const tPose=Math.floor(tFrac+.5);
   const timeFrac=time>0?Math.max(0,time-1+interp):time;
   let pose=4, x=0, lift=0, tilt=0, height=1;
   let afterimage=false;
@@ -70,16 +71,16 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     ({pose,x,lift,tilt,height}=sampleMotion(mint,m.id,tFrac));
     const start=m.hitboxes[0]?.startFrame??m.projectiles?.[0]?.frame??5;
     const end=m.hitboxes.at(-1)?.endFrame??start+6;
-    afterimage=(m.id==='SKILL1'||m.id==='SKILL2'||m.id==='A4'||m.id==='ULTIMATE') && t>=start-1 && t<=end+1;
+    afterimage=(m.id==='SKILL1'||m.id==='SKILL2'||m.id==='A4'||m.id==='ULTIMATE') && tPose>=start-1 && tPose<=end+1;
   } else if (f.state==='MOVE') {
-    const period=mint?12:16;
+    const period=mint?16:20;
     const phase=(tFrac%period)/period;
-    pose=mint ? Math.floor((t%period)/period*4) : [0,25,1,2,2,1,25,3][Math.floor((t%period)/period*8)];
+    pose=mint ? Math.floor((tPose%period)/period*4) : [0,25,1,2,2,1,25,3][Math.floor((tPose%period)/period*8)];
     lift=2.8*(1-Math.cos(phase*4*Math.PI));
     tilt=3.8*Math.sin(phase*2*Math.PI);
     height=1+.034*Math.sin(phase*4*Math.PI);
   } else if (f.state==='KO'||f.state==='KNOCKDOWN') pose=14;
-  else if (f.state==='WAKEUP') { pose=t<5?14:t<8?(mint?23:31):t<11?5:4; height=t<5?.92:1.04; }
+  else if (f.state==='WAKEUP') { pose=tPose<5?14:tPose<8?(mint?23:31):tPose<11?5:4; height=tPose<5?.92:1.04; }
   else if (f.state==='HITSTUN'||f.state==='AIRBORNE') {
     pose=13; x=-7*Math.exp(-tFrac/5); tilt=-13*Math.exp(-tFrac/6); height=1+.06*Math.exp(-tFrac/4);
   } else height=1+.018*Math.sin(timeFrac*.095);

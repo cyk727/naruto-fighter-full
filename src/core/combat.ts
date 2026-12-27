@@ -262,9 +262,14 @@ function applyHitToDefender(
   );
 
   defender.hp = Math.max(0, defender.hp - finalDamage);
-  // Short beats for jabs, heavier accents for launches and finishers.
-  const stop = payload.isUltimate ? Math.min(6,payload.hitstopFrames)
-    : payload.hitstopFrames <= 4 ? Math.min(2,payload.hitstopFrames) : Math.min(4,payload.hitstopFrames);
+  // 分级命中顿帧（快段 2f 保持多段衔接精确 / 实击 4f / 重击与技能 5~6f / 终结与奥义 7~8f）
+  const stop = payload.isUltimate
+    ? Math.min(8, payload.hitstopFrames)
+    : payload.hitstopFrames <= 3
+      ? Math.min(2, payload.hitstopFrames)
+      : payload.hitstopFrames === 4
+        ? 4
+        : Math.min(6, payload.hitstopFrames);
   world.hitstopFrames = Math.max(world.hitstopFrames, stop);
 
   if (grantChakra && payload.chakraGain > 0) {

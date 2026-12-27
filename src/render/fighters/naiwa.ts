@@ -95,11 +95,12 @@ function laugh(c:Brush,t:number){
 export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveDef,interp=1){
   const t=f.stateFrame
   const tf=t>0?Math.max(0,t-1+interp):0
+  const tp=Math.floor(tf+.5)
   let id=0,x=0,y=0,tilt=0,height=1,trail=false
   c.save()
   if(f.state==='MOVE'){
-    id=[2,2,1,3,3,1][Math.floor(t/2)%6]
-    const bounce=Math.abs(Math.sin((tf+1)*Math.PI/6))
+    id=[2,2,1,3,3,1][Math.floor(tp/3)%6]
+    const bounce=Math.abs(Math.sin((tf+1)*Math.PI/9))
     y=-6.5*bounce
     tilt=.055+.025*bounce
     height=.97+.06*bounce

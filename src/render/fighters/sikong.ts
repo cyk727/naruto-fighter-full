@@ -268,6 +268,7 @@ export function drawSikong(
 
   const t = f.stateFrame;
   const tFrac = t > 0 ? Math.max(0, t - 1 + interp) : 0;
+  const tPose = Math.floor(tFrac + 0.5);
   const timeFrac = time > 0 ? Math.max(0, time - 1 + interp) : time;
   let pose = 4;
   let x = 0;
@@ -279,21 +280,21 @@ export function drawSikong(
   if (m && f.state === 'ATTACK') {
     ({ pose, x, lift, tilt, height } = sampleSikongMotion(m.id, tFrac));
     afterimage =
-      (m.visualStyle === 'THUNDER_DASH' && t >= 4 && t <= 16) ||
-      (m.visualStyle === 'THUNDER_EMPOWERED' && t >= 4 && t <= 13) ||
-      (m.visualStyle === 'THUNDER_ASCEND' && t >= 35 && t <= 46);
+      (m.visualStyle === 'THUNDER_DASH' && tPose >= 4 && tPose <= 16) ||
+      (m.visualStyle === 'THUNDER_EMPOWERED' && tPose >= 4 && tPose <= 13) ||
+      (m.visualStyle === 'THUNDER_ASCEND' && tPose >= 35 && tPose <= 46);
   } else if (f.state === 'MOVE') {
-    const period = 14;
+    const period = 18;
     const phase = (tFrac % period) / period;
-    pose = Math.floor(((t % period) / period) * 4);
+    pose = Math.floor(((tPose % period) / period) * 4);
     lift = 3.0 * (1 - Math.cos(phase * 4 * Math.PI));
     tilt = 4.2 * Math.sin(phase * 2 * Math.PI);
     height = 1 + 0.032 * Math.sin(phase * 4 * Math.PI);
   } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
     pose = 14;
   } else if (f.state === 'WAKEUP') {
-    pose = t < 5 ? 14 : t < 10 ? 15 : 4;
-    height = t < 5 ? 0.92 : 1.04;
+    pose = tPose < 5 ? 14 : tPose < 10 ? 15 : 4;
+    height = tPose < 5 ? 0.92 : 1.04;
   } else if (f.state === 'HITSTUN' || f.state === 'AIRBORNE') {
     pose = 13;
     x = -6 * Math.exp(-tFrac / 5);

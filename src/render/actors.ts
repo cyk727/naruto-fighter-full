@@ -104,30 +104,31 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   }
   const boy=kind==='SHIQI_YOUNG', t=f?.stateFrame??time, state=f?.state??'MOVE'
   const tFrac=t>0?Math.max(0,t-1+interp):0
+  const tPose=Math.floor(tFrac+.5)
   const timeFrac=time>0?Math.max(0,time-1+interp):time
   const style=m?.visualStyle
   const start=Math.max(1,m?.hitboxes[0]?.startFrame??m?.projectiles?.[0]?.frame??6)
   const end=Math.max(start+1,m?.hitboxes.at(-1)?.endFrame??start+6)
-  const active=t>=start, recovering=t>end, idle=boy&&f?.weaponDropped?12:4
-  const step=Math.floor(t/3)%4
+  const active=tPose>=start, recovering=tPose>end, idle=boy&&f?.weaponDropped?12:4
+  const step=Math.floor(tPose/4)%4
   let id=idle, x=0, lift=0, tilt=0, stretch=1
   if(state==='KO'||state==='KNOCKDOWN')id=14
-  else if(state==='WAKEUP'){id=t<4?14:boy?24:21;stretch=.94+.06*Math.min(1,tFrac/10)}
+  else if(state==='WAKEUP'){id=tPose<4?14:boy?24:21;stretch=.94+.06*Math.min(1,tFrac/10)}
   else if(state==='HITSTUN'||state==='AIRBORNE'){
     id=13
     x=-7*Math.exp(-tFrac/5)
     tilt=-12*Math.exp(-tFrac/6)
     stretch=1+.05*Math.exp(-tFrac/4)
   }else if(state==='MOVE'||style==='DASH'){
-    id=boy?step:[32,0,33,3,34,1,35,2][Math.floor(t/2)%8]
-    // Match the vertical bounce to the actual stride, keeping contact poses grounded (120Hz continuous curve).
-    lift=boy ? 3-3*Math.cos((tFrac-3)*Math.PI/6) : 4+4*Math.sin(tFrac*Math.PI/8)
-    tilt=boy ? 4.5 : 3*Math.sin(tFrac*Math.PI/8)
-    if(style==='DASH'){id=!active?25:recovering?27:[42,26,43,3][step];tilt=9;stretch=.95}
+    id=boy?step:[32,0,33,3,34,1,35,2][Math.floor(tPose/3)%8]
+    // 舒展自然的奔跑步频（与 120Hz 亚帧位置严格同相，告别急促小碎步）
+    lift=boy ? 3-3*Math.cos((tFrac-4)*Math.PI/8) : 3.5+3.5*Math.sin(tFrac*Math.PI/12)
+    tilt=boy ? 4.5 : 3*Math.sin(tFrac*Math.PI/12)
+    if(style==='DASH'){id=!active?25:recovering?27:[42,26,43,3][Math.floor(tPose/3)%4];tilt=9;stretch=.95}
     else if(boy&&f?.weaponDropped)id=[42,26,43,27][step]
   }else if(m){
-    // 0..15 original sheet, 16..31 handoff and recovery poses.
-    const a=t/start,b=(t-start)/(end-start+1),c=(t-end-1)/Math.max(1,m.totalFrames-end-1)
+    // 0..15 original sheet, 16..31 handoff and recovery poses（姿态严格对齐 tPose 避免 120Hz 提前 1 帧跳变）
+    const a=tPose/start,b=(tPose-start)/(end-start+1),c=(tPose-end-1)/Math.max(1,m.totalFrames-end-1)
     const sample=(seq:number[],q:number)=>seq[Math.max(0,Math.min(seq.length-1,Math.floor(q*seq.length)))]
     const sequence=(wind:number[],hit:number[],exit:number[])=>!active?sample(wind,a):!recovering?sample(hit,b):sample(exit,c)
     switch(style){
