@@ -7,8 +7,8 @@ import type { NinjaConfig } from '../../core/types';
  * - 造型：银灰中分头 + 鹅黄圆滚小鸡 + 腮红大眼 + 黑色高领背带裤 + 橘色篮球
  * - 平A（4段·鸡本功运球连招）：① 胯下运球拍击 → ② 转身背运肘击 → ③ 单手转球顶飞 → ④ 背带裤滑步暴扣
  * - 1技能·铁山靠：招牌侧肩猛撞，自带起手霸体与高速突进，强力撞飞并扫地
- * - 2技能·只因篮球：向前拍出高速弹跳旋转的篮球飞行道具，3段弹跳碾压推进并扫地
- * - 3技能（奥义）·鸡你太美：消耗4豆开启聚光灯舞台，狂秀「唱·跳·Rap·篮球」魔性舞步，音符与篮球弹幕3段全屏横扫终结！
+ * - 2技能·只因篮球：向前拍出高速弹跳旋转的篮球飞行道具，再次点击召回，往返最多三次命中
+ * - 3技能（奥义）·鸡你太美：消耗4豆开启聚光灯舞台，运球、转身、撞飞、暴扣。
  */
 export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
   id: 'xiaoheizi_kun',
@@ -177,7 +177,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·铁山靠',
       totalFrames: 30,
-      cooldownFrames: Math.round(6.8 * FIXED_FPS),
+      cooldownFrames: Math.round(7 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'IRON_SHOULDER',
       superArmorWindow: { startFrame: 4, endFrame: 15 },
@@ -211,12 +211,12 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
       ],
     }),
 
-    // 2技能：只因篮球（高速弹跳旋转的篮球飞行道具，3段碾压推进）
+    // 2技能：只因篮球（高速弹跳旋转的篮球飞行道具，可召回或用铁山靠撞飞）
     SKILL2: rangedSkill({
       id: 'SKILL2',
       name: '二技能·只因篮球',
       totalFrames: 26,
-      cooldownFrames: Math.round(6.8 * FIXED_FPS),
+      cooldownFrames: Math.round(8 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'BASKETBALL_THROW',
       cancelWindow: {
@@ -250,7 +250,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
       ],
     }),
 
-    // 3技能（奥义）：鸡你太美（聚光灯舞台开启，唱·跳·Rap·篮球全屏3段节奏轰炸！）
+    // 3技能（奥义）：鸡你太美（聚光灯舞台开启，唱·跳·Rap·篮球四段连击暴扣！）
     ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·鸡你太美',
@@ -302,17 +302,25 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
         {
           id: 'kun_ult_super_shoulder',
           startFrame: 37,
-          endFrame: 48,
+          endFrame: 42,
           offsetX: 70,
           offsetY: 0,
           width: 300,
           height: 175,
           zHalfWidth: 118,
-          damage: 2720,
-          hitstunFrames: 36,
-          hitstopFrames: 8,
-          knockbackX: 13.8,
-          launchY: 13.8,
+          damage: 1250,
+          hitstunFrames: 32,
+          hitstopFrames: 3,
+          knockbackX: 2,
+          launchY: 12,
+          hitsGrounded: true,
+          chakraGain: 0,
+        },
+        {
+          id:'kun_dunk', startFrame:47, endFrame:51,
+          offsetX:70, offsetY:0, width:300, height:200, zHalfWidth:118,
+          damage:1470, hitstunFrames:36, hitstopFrames:8,
+          knockbackX:5, launchY:0,
           hitsGrounded: true,
           forceKnockdown: true,
           chakraGain: 0,

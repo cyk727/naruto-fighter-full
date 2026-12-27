@@ -33,7 +33,7 @@ const SPECIAL_PAIRS: readonly BanterPair[] = [
   {
     a: 'xiaoheizi_kun',
     b: 'naiwa_frog',
-    lineA: '厉不厉害你鸡哥？先吃我一记铁山靠！',
+    lineA: '你也是练习两年半的？',
     lineB: '鹅哈哈哈哈哈哈哈笑死本蛙了！',
     winA: '练习两年半，专治魔性大笑！',
     winB: '鹅哈哈哈！运球运到蛙肚皮上啦！',
@@ -132,6 +132,7 @@ const DEFAULT_INTRO: Record<string, string> = {
   xiaoheizi_kun: '练习两年半，唱跳Rap篮球！',
   bohe_cat: '哼！别惹生气的薄荷猫猫！',
   sikong_thunder: '以雷霆，击碎黑暗！',
+  jingen: '你盯着我，还是盯着我的影子？',
   taidi_panda: '翠竹在手，炸气霸体，泰迪参上！',
 };
 
@@ -147,6 +148,7 @@ const DEFAULT_WIN: Record<string, string> = {
   xiaoheizi_kun: '只因你太美～收工！',
   bohe_cat: '哼哼，龙卷风横扫全场 :3',
   sikong_thunder: '雷霆之王，敬肘不吃吃罚肘！',
+  jingen: '刀收了，影子也该回来了。',
   taidi_panda: '竹林连斩收工！该啃根竹子休息啦～',
 };
 

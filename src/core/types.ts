@@ -41,6 +41,8 @@ export type MoveSlot =
   | 'A5'
   | 'A_EMPOWERED'
   | 'SKILL1'
+  | 'SKILL1_B'
+  | 'SKILL1_C'
   | 'SKILL2'
   | 'SKILL2_B'
   | 'ULTIMATE';
@@ -119,6 +121,7 @@ export type MoveVisualStyle =
   | 'THUNDER_DASH'
   | 'THUNDER_ORB_CAST'
   | 'THUNDER_ASCEND'
+  | 'MOON_SCYTHE' | 'MIRROR_STEP' | 'MOON_REAPER'
   | 'PANDA_PALM'
   | 'PANDA_UPPER_PALM'
   | 'PANDA_RAM'
@@ -130,6 +133,8 @@ export type MoveVisualStyle =
   | 'ULTIMATE';
 
 export interface HitboxDef {
+  echoOnly?: boolean;
+  executeBelowPct?: number;
   id: string;
   startFrame: number;
   endFrame: number;
@@ -301,6 +306,7 @@ export interface NinjaConfig {
     | 'XIAOHEIZI_KUN'
     | 'BOHE_CAT'
     | 'SIKONG_THUNDER'
+    | 'JINGEN'
     | 'TAIDI_PANDA';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
@@ -349,6 +355,11 @@ export interface FighterEntity {
   moveGrantedChakra: boolean;
   moveGrantedGuardChakra: boolean;
   linkedSkill: boolean;
+  kun?: {caught:number; idle:number; fire:number; good:number; feathers:number; low:number; victory:number; dunk:number; rimX:number; rimZ:number};
+  jingen?: {
+    x:number; z:number; facing:Facing; life:number; echo:boolean;
+    stage:number; window:number; executionAt:number;
+  };
   bufferedMove: MoveSlot | null;
   bufferedFacing: Facing | 0;
   stopFacing: Facing | 0;
@@ -394,6 +405,7 @@ export interface FighterEntity {
 }
 
 export interface ProjectileEntity {
+  ballMode?: 'return'|'fire';
   id: number;
   ownerSlot: PlayerSlot;
   kind: ProjectileKind;
@@ -489,6 +501,7 @@ export interface DecoyEntity {
 }
 
 export type GameEvent =
+  | {type:'BALL_BOUNCE';pitch:number}
   | {type:'SKILL_LINK';slot:PlayerSlot;x:number;z:number;label:string}
   | { type:'LAUGH_WAVE'; wave:number }
   | { type: 'HEAL'; slot: PlayerSlot; x: number; z: number; y: number; amount: number }

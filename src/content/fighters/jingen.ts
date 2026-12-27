@@ -1,0 +1,68 @@
+import { pacedAttack, pacedSkill } from '../attackTempo';
+import { FIXED_FPS } from '../../core/constants';
+import type { HitboxDef, MoveDef, MoveSlot, NinjaConfig } from '../../core/types';
+
+function cut(id:string, frame:number, damage:number, extra:Partial<HitboxDef>={}):HitboxDef {
+  return {
+    id:'jg_'+id, startFrame:frame, endFrame:frame+2, offsetX:58, offsetY:0,
+    width:118, height:100, zHalfWidth:31, damage, hitstunFrames:19,
+    hitstopFrames:3, knockbackX:1.6, launchY:0, hitsGrounded:false, chakraGain:0, ...extra
+  };
+}
+
+function basic(id:MoveSlot, name:string, next:MoveSlot|null, damage:number):MoveDef {
+  return pacedAttack({
+    id,name,visualStyle:'MOON_SCYTHE',totalFrames:next?19:24,cooldownFrames:0,chakraCost:0,
+    motions:[{frame:3,vx:3.6}],
+    cancelWindow:{startFrame:11,endFrame:17,nextMoves:[...(next?[next]:[]),'SKILL1','SKILL2','ULTIMATE']},
+    hitboxes:[cut(id,5,damage,next?(id==='A3'?{pullToOffsetX:52,knockbackX:0}:{}):{launchY:8,knockbackX:7,hitstopFrames:6}),
+      // pacedAttack maps frame 8 to 11, six ticks after contact.
+      cut(id+'_mirror',8,damage/5,{echoOnly:true,knockbackX:0,hitstunFrames:7,hitstopFrames:2})]
+  });
+}
+
+function slash(i:0|1|2):MoveDef {
+  const slots=['SKILL1','SKILL1_B','SKILL1_C'] as const;
+  const damage=[780,880,1120][i];
+  const last=i===2;
+  return pacedSkill({
+    id:slots[i],name:['一技能·三段斩','二段·回月斩','三段·破空斩'][i],
+    visualStyle:'MOON_SCYTHE',totalFrames:last?27:20,
+    cooldownFrames:7*FIXED_FPS,chakraCost:0,
+    motions:[{frame:2,vx:[11,9,8][i]}],
+    cancelWindow:last?{startFrame:13,endFrame:19,nextMoves:['ULTIMATE']}:{startFrame:12,endFrame:19,nextMoves:['SKILL1','SKILL2','A1','ULTIMATE']},
+    hitboxes:[
+      cut('slash'+i,6,damage,{chakraGain:i===0?1:0,knockbackX:last?4:2,launchY:last?10:0,
+        width:last?152:120,hitstopFrames:last?6:3}),
+      cut('echo'+i,10,damage/2,{echoOnly:true,width:last?152:120,knockbackX:last?6:1,
+        launchY:last?10:0,hitstopFrames:2})
+    ]
+  });
+}
+
+export const JINGEN_CONFIG:NinjaConfig={
+  id:'jingen', name:'金根（小时候）', title:'镜影镰客', appearance:'JINGEN',
+  portraitUrl:'/assets/fighters/jingen.webp', portraitCrop:{x:.32,y:.035,size:.4},
+  primaryColor:'#284981',accentColor:'#80eaff',headbandColor:'#e4f4ff',
+  maxHp:19400, moveSpeedX:6.3,moveSpeedZ:4.3,hurtbox:{width:48,height:82,zHalfWidth:24},
+  moves:{
+    A1:basic('A1','平A·探锋','A2',350), A2:basic('A2','平A·回刃','A3',380),
+    A3:basic('A3','平A·勾月','A4',450), A4:basic('A4','平A·挑月',null,650),
+    SKILL1:slash(0), SKILL1_B:slash(1), SKILL1_C:slash(2),
+    SKILL2:pacedSkill({
+      id:'SKILL2',name:'二技能·镜影分身',visualStyle:'MIRROR_STEP',totalFrames:18,
+      cooldownFrames:12*FIXED_FPS,chakraCost:0,
+      motions:[],hitboxes:[],cancelWindow:{startFrame:9,endFrame:17,nextMoves:['SKILL1','A1','ULTIMATE']}
+    }),
+    ULTIMATE:pacedAttack({
+      id:'ULTIMATE',name:'奥义·断月连斩',visualStyle:'MOON_REAPER',totalFrames:57,
+      cooldownFrames:0,chakraCost:4,motions:[{frame:5,vx:5}],
+      invulnWindow:{startFrame:1,endFrame:42},
+      hitboxes:[9,16,22,28,34,41].map((t,i)=>cut('moon'+i,t,[980,1050,1100,1160,1250,1860][i],{
+        offsetX:79,width:170,height:168,zHalfWidth:43,hitstopFrames:i===5?8:3,
+        launchY:i===0?9:i===5?0:5, forceKnockdown:i===5,knockbackX:i===5?11:0.5,
+        executeBelowPct:i===0?20:undefined,breaksArmor:true
+      }))
+    })
+  }
+};

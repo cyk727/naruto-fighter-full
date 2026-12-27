@@ -26,10 +26,10 @@ import { InputBit } from './types';
  * - PUPPY（萌新）：呆萌木桩，慢节奏、少放技能、绝不开大
  * - ROOKIE（新秀）：初入江湖，会基础对轴连招与偶尔放技能
  * - VETERAN（高手）：决斗老油条，会完整连招取消、躲弹幕裂痕与找机会开大
- * - MASTER（宗师）：抓后摇大师，全 12 角色专属套路 + 主动 Z 轴拉扯确反 + 追踪可控技
+ * - MASTER（宗师）：抓后摇大师，全阵容专属套路 + 主动 Z 轴拉扯确反 + 追踪可控技
  * - OVERLORD（霸主）：心理博弈王，识破格挡不送豆、识破红保/无敌、替身瞬间反打、精准斩杀
  * - DEMON_KING（魔王）：满级终极 Boss，1 帧极限反应、读招精准防反/霸体顶招、清小狗与无缝斩杀链
- * - MYTHIC（武神）：职业赛场级 AI——全 12 角色技能连携(SKILL_LINK)、替身经济学(卡红保省替身)、骗替身+无解卡保护奥义斩杀、压起身与 Z 轴微走位立回！
+ * - MYTHIC（武神）：职业赛场级 AI——全阵容技能连携(SKILL_LINK)、替身经济学(卡红保省替身)、骗替身+无解卡保护奥义斩杀、压起身与 Z 轴微走位立回！
  */
 export type AiDifficulty =
   | 'PUPPY'
@@ -484,8 +484,11 @@ export function computeAiInput(
     return bits;
   }
 
-  // ================= 3.5 武神专属：全 12 角色「技能连携 (SKILL_LINK)」确认命中后精准派生 =================
+  // ================= 3.5 武神专属：全阵容「技能连携 (SKILL_LINK)」确认命中后精准派生 =================
   if (profile.proTactics) {
+    if(ai.kun && (ai.state==='IDLE'||ai.state==='MOVE') && world.projectiles.some(p=>
+      p.kind==='BASKETBALL' && p.ownerSlot===slot && !p.ballMode && (p.x-opp.x)*p.facing>toFp(32)
+      && (opp.x-ai.x)*p.facing>0))return tapAction(ai,InputBit.SKILL2);
     const link = readyLink(world, ai);
     if (link && !oppInvuln && !oppGuarding && ai.bufferedMove !== link.to) {
       const linkBit = link.to === 'SKILL1' ? InputBit.SKILL1 : InputBit.SKILL2;
@@ -518,7 +521,7 @@ export function computeAiInput(
                 : Math.max(link.earliest, 8);
         if (
           ai.stateFrame >= minLinkFrame &&
-          (!needsHitConfirm || hitConfirmed || (ai.ninjaId === 'xiaoheizi_kun' && absDx <= toFp(165) && ai.stateFrame >= 16)) &&
+          (!needsHitConfirm || hitConfirmed || (ai.ninjaId === 'xiaoheizi_kun' && absDx <= toFp(275) && ai.stateFrame >= 16)) &&
           (absDx <= toFp(275) || ai.ninjaId === 'waigua_puppy')
         ) {
           return steerTowardX(ai.x, opp.x, toFp(6)) | tapAction(ai, linkBit);
@@ -1003,6 +1006,14 @@ export function computeAiInput(
       return faceBits | tapAction(ai, InputBit.SKILL2);
     }
 
+    if (profile.characterMastery && aiCfg.id === 'jingen' && alignedZ && absDx <= toFp(146)) {
+      if (opp.hp * 5 < opp.maxHp && ai.chakra >= 4 && !oppInvuln && !oppGuarding)
+        return faceBits | tapAction(ai, InputBit.ULTIMATE);
+      if (ai.skill1CooldownFrames === 0 && !oppInvuln && !oppGuarding) {
+        if ((ai.jingen?.life ?? 0) > 0 || ai.jingen?.window) return faceBits | tapAction(ai, InputBit.SKILL1);
+        if (ai.skill2CooldownFrames === 0) return faceBits | tapAction(ai, InputBit.SKILL2);
+      }
+    }
     // 9.35 泰迪专属博弈：中距飞竹困敌（武神优先 1 技竹牢接 2 技「踏竹」连携！）+ 贴脸被攻时炸气开霸体反打！
     if (profile.characterMastery && aiCfg.appearance === 'TAIDI_PANDA') {
       if (

@@ -1,3 +1,4 @@
+import { isExecuting } from '../core/jingen';
 import { prepareActors } from '../render/actors';
 import {soundEngine} from '../audio/soundEngine';
 const soundButton = document.getElementById('sound-toggle')!;
@@ -326,7 +327,7 @@ function showCard(id:string,button:HTMLButtonElement){
 let started = false;
 const byId = (id:string) => document.getElementById(id)!;
 const cast = listNinjas().filter(c => c.id !== 'prototype' || location.search.includes('debug=1'));
-const styles:Record<string,string> = {taidi_panda:'翠竹 · 霸体',sikong_thunder:'雷霆 · 觉醒',bohe_cat:'疾风 · 追击',xiaoheizi_kun:'运球 · 突进',naiwa_frog:'太极 · 回复',goujun_bear:'遁地 · 召唤',haha_puppy:'水炮 · 连抓',gouye_puppy:'滚撞 · 裂地',wanzi_puppy:'雪球 · 抓取',shiqi_young:'短刃 · 突进',goudie_puppy:'近战 · 狂暴',waigua_puppy:'冰系 · 控制'};
+const styles:Record<string,string> = {jingen:'镜影 · 斩杀',taidi_panda:'翠竹 · 霸体',sikong_thunder:'雷霆 · 觉醒',bohe_cat:'疾风 · 追击',xiaoheizi_kun:'运球 · 突进',naiwa_frog:'太极 · 回复',goujun_bear:'遁地 · 召唤',haha_puppy:'水炮 · 连抓',gouye_puppy:'滚撞 · 裂地',wanzi_puppy:'雪球 · 抓取',shiqi_young:'短刃 · 突进',goudie_puppy:'近战 · 狂暴',waigua_puppy:'冰系 · 控制'};
 const modes = document.querySelectorAll<HTMLButtonElement>('[data-mode]');
 function refreshRosterModal(){
   const live = activeSession.mode === 'online';
@@ -910,7 +911,7 @@ function loop(now: number): void {
     touchControls.syncKeyboardVisual(inputManager.peekP1KeyboardBits());
   }
 
-  if (world.winnerSlot !== null && !resultShown) {
+  if (world.winnerSlot !== null && !resultShown && !world.fighters.some(f=>isExecuting(f,world.frame) || (f.kun && world.frame-f.kun.victory<72))) {
     resultShown = true;
     const summary = matchStats.buildSummary(
       world,

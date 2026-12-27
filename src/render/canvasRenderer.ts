@@ -40,6 +40,9 @@ import {
   drawWanziMoveVisual,
 } from './fighters/wanziRenderer';
 import { cutIn, finisher } from './finisher';
+import { kunShow } from './fighters/kunShow';
+import { isExecuting, executionAge } from '../core/jingen';
+import { drawExecution, drawMirror } from './fighters/jingen';
 import { renderHud } from './hudRenderer';
 import { VfxSystem } from './vfxSystem';
 
@@ -264,6 +267,15 @@ export class CanvasRenderer {
 
     for (const item of items) {
       if (item.kind === 'fighter') {
+        const owner=item.entity;
+        const mirror=owner.jingen;
+        if(mirror){
+          ctx.save();
+          ctx.translate(fromFp(mirror.x)-camX,GROUND_BASE_Y+fromFp(mirror.z));
+          const move=owner.state==='ATTACK' && owner.currentMove ? item.cfg.moves[owner.currentMove] : undefined;
+          drawMirror(ctx,owner,move,world.frame,interp);
+          ctx.restore();
+        }
         this.drawFighter(ctx, item.entity, item.cfg, camX, world.frame, interp);
       } else if(item.kind==='ally'){
         const m=item.entity;
@@ -296,6 +308,7 @@ export class CanvasRenderer {
 
     // 3. 粒子与飘字特效 + 角色彩蛋互动台词与实时快捷表情气泡（全 120Hz 亚帧插值）
     paintImpact(ctx,camX,interp);
+    for(const f of world.fighters)if(f.kun)kunShow(ctx,world,f,camX,GROUND_BASE_Y);
     this.vfx.render(ctx, camX, GROUND_BASE_Y, interp);
     this.drawBanterBubbles(ctx, world, configs, camX);
     this.drawEmoteBubbles(ctx, world, camX);
@@ -305,6 +318,8 @@ export class CanvasRenderer {
 
     // 5. 顶部 HUD、实测帧率徽标与底部同步信息
     renderHud(ctx, world, configs, status, w, h, liveFps);
+    for(const f of world.fighters)if(isExecuting(f,world.frame))
+      drawExecution(ctx,f,executionAge(f,world.frame));
   }
 
   private drawFighter(
@@ -315,6 +330,9 @@ export class CanvasRenderer {
     worldFrame: number,
     interp = 1
   ): void {
+    // End the frozen attack visually after the finishing impact.
+    if(f.kun && worldFrame-f.kun.victory>=12 && worldFrame-f.kun.victory<72)
+      f={...f,state:'IDLE',currentMove:null};
     const prev = this.prevFighters[f.slot];
     const smoothPos =
       prev &&
@@ -602,7 +620,7 @@ export class CanvasRenderer {
         const end = move.hitboxes.at(-1)?.endFrame ?? start+5;
         const quick=/^MINT_CLAW|^MINT_DASH_RUSH|^DAGGER_|^PUPPY_|^CLAW_|^TAIL_SWEEP|^DASH/.test(move.visualStyle);
         const bearFX=/^(BURROW_|CAP_|DOG_ARMY_)/.test(move.visualStyle);
-        if (cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
+        if (cfg.appearance!=='JINGEN' && cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
           ctx.save();
           if (move.visualStyle==='DAGGER_EMPOWERED' && f.moveHitIds.length) ctx.globalAlpha*=.28;
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);

@@ -1,3 +1,4 @@
+import { outbound } from '../core/basketball';
 import { FIXED_FPS, MAX_CHAKRA, SUB_CHAKRA_COST } from '../core/constants';
 import { getScrollDef } from '../core/scrolls';
 import { reachableDagger } from '../core/dagger';
@@ -293,6 +294,7 @@ export class TouchControls {
     }
   }
 
+  private holdSlash=false;
   public sampleBits(): number {
     let bits = this.enabled ? (this.stickBits || this.tapDirection) : InputBit.NONE;
     this.tapDirection=0;
@@ -312,6 +314,8 @@ export class TouchControls {
         break;
       }
     }
+    if(this.holdSlash && Array.from(this.activeButtonPointers.values()).includes(InputBit.SKILL1))
+      bits|=InputBit.SKILL1;
     this.lastPulse=bits;
     return bits;
   }
@@ -334,7 +338,10 @@ export class TouchControls {
   public syncFighterUi(fighter: FighterEntity, world: WorldState): void {
 
     this.updateCooldownBadge(this.btnSkill1, fighter.skill1CooldownFrames);
-    const second = fighter.skill2Stage2Frames > 0;
+    const j=fighter.jingen;
+    this.holdSlash=!!j;
+    const recall=!!outbound(world,fighter);
+    const second = recall || fighter.skill2Stage2Frames > 0 || !!j?.life;
     this.updateCooldownBadge(this.btnSkill2, second ? 0 : fighter.skill2CooldownFrames);
     this.btnSkill2.el.classList.toggle('empowered',second);
     const link=readyLink(world,fighter);
@@ -346,7 +353,19 @@ export class TouchControls {
       if(label && label.textContent!==text)label.textContent=text;
     };
     showRoute(this.btnSkill1,'SKILL1','1技');
-    showRoute(this.btnSkill2,'SKILL2',second?'扫尾':'2技');
+    showRoute(this.btnSkill2,'SKILL2',recall?'召回':j?.life?'换影':second?'扫尾':'2技');
+    const blade=this.btnSkill1.el;
+    blade.classList.toggle('slash-window',!!j?.window);
+    if(j){
+      const stage=j.window?j.stage+1:Math.max(1,j.stage);
+      const label=this.btnSkill1.labelEl;
+      const text=['','一段','二段','三段'][stage];
+      if(label && label.textContent!==text)label.textContent=text;
+      if(j.window)blade.style.setProperty('--window-deg',j.window*5+'deg');
+    }
+    const enemy=world.fighters[1-fighter.slot];
+    this.btnUltimate.el.classList.toggle('execution-ready',!!j && enemy.hp>0 &&
+      enemy.hp*5<enemy.maxHp && fighter.chakra>=MAX_CHAKRA);
     this.updateCooldownBadge(this.btnSubstitute, fighter.subCooldownFrames);
     const subNoChakra = fighter.subCooldownFrames === 0 && fighter.chakra < SUB_CHAKRA_COST;
     this.btnSubstitute.el.classList.toggle('disabled', subNoChakra);

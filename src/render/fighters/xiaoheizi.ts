@@ -184,6 +184,19 @@ export function drawBasketballProjectile(
   const spin = -p.remainingFrames * 0.38 * p.facing;
 
   ctx.save();
+  if(p.ballMode){
+    const fire=p.ballMode==='fire';
+    ctx.save();ctx.translate(sx,cy);ctx.scale(p.facing,1);
+    ctx.shadowBlur=15;ctx.shadowColor=fire?'#ff4321':'#46eaff';
+    for(let i=0;i<3;i++){
+      ctx.fillStyle=fire?['#ff4119','#ff9820','#fff791'][i]:['#19aeeb','#63ebff','#cdffff'][i];
+      const h=r*(1.18-i*.28), length=(fire?116:70)-17*i;
+      ctx.beginPath();ctx.moveTo(0,-h);
+      for(let j=1;j<8;j++)ctx.lineTo(-length*((j%2?.82:.38)+.14*Math.sin(spin+j)),h*(j/4-1));
+      ctx.lineTo(0,h);ctx.arc(0,0,h,Math.PI/2,-Math.PI/2,true);ctx.fill();
+    }
+    ctx.restore();
+  }
   // 橘色高速拖尾残影
   for (let i = 1; i <= 3; i++) {
     ctx.fillStyle = `rgba(249, 115, 22, ${0.26 - i * 0.06})`;

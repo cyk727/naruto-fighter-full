@@ -20,9 +20,10 @@ export const chains: Record<string,Route> = {
   gouye_puppy: {to:'SKILL2',label:'滚扑',earliest:11,tip:'1技滚撞命中 → 提前按 2 技，收球后顺势前扑抓取。'},
   goujun_bear: {to:'SKILL1',label:'反吸',earliest:4,tip:'2技格挡成功 → 立即接 1 技，转向对手用帽子反吸。'},
   naiwa_frog: {to:'SKILL1',label:'反弹',earliest:11,tip:'2技长舌拉中 → 提前接 1 技，用肚皮把拉回的对手弹飞。'},
-  xiaoheizi_kun: {to:'SKILL1',label:'跟球',earliest:16,tip:'2技拍球 → 1技跟球，向前多踏一步，接铁山靠。'},
+  xiaoheizi_kun: {to:'SKILL1',label:'跟球',earliest:16,tip:'2技出球后接1技，撞球打出火焰重击。再按2技可召回普通球。'},
   bohe_cat: {to:'SKILL2',label:'回旋',earliest:14,tip:'1技冲锋命中 → 2技回旋，转向对手起旋，之后仍可用摇杆控制。'},
   sikong_thunder: {to:'SKILL2',label:'回雷',earliest:11,tip:'1技突进命中 → 2技回雷，穿过对手后转身发射雷球。'},
+  jingen: {to:'SKILL1', label:'双镰', earliest:9, tip:'先留影再分段斩击。前两刀后可换影，第三刀消耗分身。'},
   taidi_panda: {to:'SKILL2',label:'踏竹',earliest:14,tip:'1技竹牢困住对手 → 2技踏竹，向竹牢迈进再炸气。距离太远时仍需先走近。'},
 };
 
@@ -38,6 +39,11 @@ export function bladeDestination(w:WorldState, f:FighterEntity){
 export function readyLink(w:WorldState,f:FighterEntity):Route|undefined{
   const route=chains[f.ninjaId];
   if(!route || (route.to==='SKILL1' ? f.skill1CooldownFrames : f.skill2CooldownFrames || f.skill2Stage2Frames))return;
+  if(f.ninjaId==='jingen'){
+    const free=f.state==='IDLE'||f.state==='MOVE';
+    const chain=f.state==='ATTACK' && (f.currentMove==='SKILL2'||f.currentMove?.startsWith('A'));
+    return f.jingen && f.jingen.life>0 && (free||chain) ? route : undefined;
+  }
   if(f.ninjaId==='shiqi_young'){
     if((f.state==='MOVE'||f.state==='IDLE'||(f.state==='ATTACK' && f.currentMove==='SKILL1')) &&
         bladeDestination(w,f))return route;

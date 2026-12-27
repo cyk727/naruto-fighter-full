@@ -1,0 +1,185 @@
+import {LockstepDriver} from '../src/net/lockstepDriver';
+import {expect,it} from 'vitest';
+import {getNinjaConfig} from '../src/content/registry';
+import {createInitialWorld,stepWorld,InputBit as B,toFp,computeWorldHash,cloneWorldState} from '../src/core';
+
+const j=getNinjaConfig('jingen'), target=getNinjaConfig('goudie_puppy');
+function duel(gap=86){
+  const w=createInitialWorld(j,target);
+  const [a,b]=w.fighters;
+  a.x=toFp(400); b.x=a.x+toFp(gap); a.chakra=4;
+  const tick=(bits=0)=>stepWorld(w,{p1:bits,p2:0},[j,target]);
+  function play(key:number,n=100){
+    let hits=0;
+    for(let i=0;i<n;i++){
+      tick(i && key!==B.SKILL1?0:key);
+      hits+=w.events.filter(e=>e.type==='HIT').length;
+    }
+    return hits;
+  }
+  return {w,a,b,tick,play};
+}
+it('lands three cuts alone or six with an active mirror',()=>{
+  expect(duel().play(B.SKILL1)).toBe(3);
+  const {a,w,play}=duel();
+  play(B.SKILL2,50);
+  const snapshot=cloneWorldState(w);
+  expect(snapshot.fighters[0].jingen!.life).toBeGreaterThan(0);
+  snapshot.fighters[0].jingen!.life=0;
+  expect(computeWorldHash(snapshot)).not.toBe(computeWorldHash(w));
+  expect(play(B.SKILL1)).toBe(6);
+  expect(a.jingen!.life).toBe(0);
+});
+it('expires after five seconds',()=>{
+  const {a,play}=duel();play(B.SKILL2,301);
+  expect(a.jingen!.life).toBe(0);
+  expect(play(B.SKILL1)).toBe(3);
+});
+it('launches then lands all six ultimate hits',()=>{
+  const {a,b,play}=duel();
+  expect(play(B.ULTIMATE,110)).toBe(6);
+  expect(a.chakra).toBe(0);
+  expect(b.maxHp-b.hp).toBeGreaterThanOrEqual(5000);
+  expect(b.maxHp-b.hp).toBeLessThanOrEqual(7200);
+});
+it.each([-1,0,1])('checks strict 20 percent threshold before first damage (%i HP)',delta=>{
+  const {a,b,tick}=duel();
+  b.hp=b.maxHp/5+delta;
+  tick(B.ULTIMATE);
+  for(let n=0;n<28 && !a.moveHitIds.length;n++)tick();
+  expect(a.moveHitIds).toContain('jg_moon0');
+  if(delta<0)expect(b.hp).toBe(0);
+  else {expect(b.hp).toBeGreaterThan(0);expect(b.vy).toBeGreaterThan(0);}
+});
+it('cannot execute through invulnerability or across the map',()=>{
+  for(const gap of [85,600]){
+    const {b,play}=duel(gap); b.hp=3000;
+    if(gap===85)b.invulnFrames=150;
+    play(B.ULTIMATE); expect(b.hp).toBe(3000);
+  }
+});
+
+it('respects guard before checking execute',()=>{
+  const bear=getNinjaConfig('goujun_bear');
+  const w=createInitialWorld(j,bear);
+  const [a,b]=w.fighters;
+  a.chakra=4;b.hp=2000;b.x=a.x+toFp(80);
+  for(let i=0;i<14;i++)stepWorld(w,{p1:i?0:B.ULTIMATE,p2:i?0:B.SKILL2},[j,bear]);
+  expect(a.moveHitIds).toContain('jg_moon0');
+  expect(b.hp).toBe(2000);
+});
+it('executes the active fighter only and hands over to the reserve',()=>{
+  const w=createInitialWorld([j,target,j],[target,j,target]);
+  const [a,b]=w.fighters;
+  a.chakra=4;b.hp=2000;b.x=a.x+toFp(80);
+  for(let i=0;i<115;i++)stepWorld(w,{p1:i?0:B.ULTIMATE,p2:0},[j,target],getNinjaConfig);
+  expect(w.winnerSlot).toBeNull();
+  expect(w.teams[1].activeIndex).toBe(1);
+  expect(w.fighters[1].hp).toBe(j.maxHp);
+});
+it('replays a mirror chain on the original no-countdown driver',()=>{
+  const d=new LockstepDriver([j,target],0);
+  let hits=0;
+  for(let i=1;i<=160;i++){
+    const p1=i===60?B.SKILL2:i>=69?B.SKILL1:i<60?B.RIGHT:0;
+    d.receiveBundle(i,{p1,p2:0});
+    hits+=d.stepIfReady().events.filter(e=>e.type==='HIT').length;
+  }
+  expect(hits).toBe(6);
+  const hash=computeWorldHash(d.world);
+  expect(d.rollbackAndResimulate(65,160)).toBe(true);
+  expect(computeWorldHash(d.world)).toBe(hash);
+});
+it('allows manual redirection, then times out into seven seconds of cooldown',()=>{
+  const {a,tick}=duel(600);
+  tick(B.SKILL1);
+  for(let i=0;i<26;i++)tick();
+  tick();
+  expect(a.state).toBe('IDLE');
+  expect(a.jingen!.stage).toBe(1);
+  tick(B.LEFT|B.SKILL1);
+  expect(a.facing).toBe(-1);
+  expect(a.currentMove).toBe('SKILL1_B');
+  for(let i=0;i<17;i++)tick();
+  expect(a.jingen!.window).toBe(72);
+  for(let i=0;i<72;i++)tick();
+  expect(a.jingen!.stage).toBe(0);
+  expect(a.skill1CooldownFrames).toBe(420);
+});
+it('leaves the mirror in place and swaps once without resetting cooldown',()=>{
+  const {a,tick}=duel(400);
+  const {x,z}=a;
+  tick(B.SKILL2|B.UP);
+  expect(a.z).toBeLessThan(z);
+  expect(a.invulnFrames).toBe(7);
+  for(let i=0;i<26;i++)tick(B.LEFT);
+  expect(a.jingen!.x).toBe(x);
+  tick(B.SKILL2);
+  expect([a.x,a.z]).toEqual([x,z]);
+  expect(a.jingen!.life).toBe(0);
+  expect(a.invulnFrames).toBe(4);
+  expect(a.skill2CooldownFrames).toBe(693);
+});
+it('cannot swap out of hitstun',()=>{
+  const {a,tick}=duel();
+  tick(B.SKILL2);tick();
+  const x=a.x;
+  a.state='HITSTUN';a.currentMove=null;a.stateFrame=0;a.hitstunFrames=25;
+  tick(B.SKILL2);
+  expect(a.x).toBe(x);expect(a.jingen!.life).toBeGreaterThan(0);
+});
+it('allows shadow-only normal hits from the original position, without chakra gain',()=>{
+  const {a,b,tick,play}=duel();
+  tick(B.SKILL2|B.LEFT);play(0,26);
+  a.x=toFp(140); a.chakra=1;
+  expect(play(B.ATTACK,26)).toBe(1);
+  expect(b.maxHp-b.hp).toBe(70);
+  expect(a.chakra).toBe(1);
+});
+it('does not double hits when shadow is far away',()=>{
+  const {a,b,tick,play}=duel(480);
+  tick(B.SKILL2);play(0,26);
+  a.x=b.x-toFp(90);
+  expect(play(B.SKILL1)).toBe(3);
+});
+it('supports two separate casts, a blink, then a mirrored third cut',()=>{
+  const {a,tick}=duel(500);
+  tick(B.SKILL1);
+  for(let i=0;i<30;i++)tick();
+  tick(B.SKILL1);
+  for(let i=0;i<30;i++)tick();
+  tick(B.SKILL2);
+  for(let i=0;i<10;i++)tick();
+  tick(B.SKILL1);
+  expect(a.currentMove).toBe('SKILL1_C');
+  expect(a.jingen!.echo).toBe(true);
+  expect(a.jingen!.life).toBe(0);
+  for(let i=0;i<37;i++)tick();
+  expect(a.skill1CooldownFrames).toBeGreaterThan(400);
+});
+it('cancels the launcher into an ultimate without resetting the slash cooldown',()=>{
+  const {a,b,tick}=duel();
+  for(let i=0;i<120 && a.currentMove!=='SKILL1_C';i++)tick(B.SKILL1);
+  for(let i=0;i<25 && a.stateFrame<12;i++)tick();
+  expect(b.y).toBeGreaterThan(0);
+  tick(B.ULTIMATE);
+  expect(a.currentMove).toBe('ULTIMATE');
+  expect(a.skill1CooldownFrames).toBe(420);
+  for(let i=0;i<14;i++)tick();
+  expect(a.moveHitIds).toContain('jg_moon0');
+});
+it('镜影留场时开大不产生虚假的同步挥镰',()=>{
+  const {a,play,tick}=duel(500);
+  play(B.SKILL2,32);
+  tick(B.ULTIMATE);
+  expect(a.currentMove).toBe('ULTIMATE');
+  expect(a.jingen!.life).toBeGreaterThan(0);
+  expect(a.jingen!.echo).toBe(false);
+});
+it('普攻结束后镜影回到待机，不残留攻击标记',()=>{
+  const {a,play}=duel(500);
+  play(B.SKILL2,32);play(B.ATTACK,40);
+  expect(a.state).toBe('IDLE');
+  expect(a.jingen!.life).toBeGreaterThan(0);
+  expect(a.jingen!.echo).toBe(false);
+});

@@ -1,3 +1,4 @@
+import { advanceBall } from './basketball';
 import {
   ARENA_MAX_X,
   ARENA_MAX_Z,
@@ -57,6 +58,8 @@ function createFighter(
     moveGrantedChakra: false,
     moveGrantedGuardChakra: false,
     linkedSkill: false,
+    ...(config.id==='xiaoheizi_kun' ? {kun:{caught:-1000,idle:0,fire:-1000,good:-1000,feathers:-1000,low:-1000,victory:-1000,dunk:-1000,rimX:0,rimZ:0}} : {}),
+    ...(config.id==='jingen' ? {jingen:{x:0,z:0,facing,life:0,echo:false,stage:0,window:0,executionAt:-1}} : {}),
     bufferedMove: null,
     bufferedFacing: 0,
     stopFacing: 0,
@@ -273,13 +276,8 @@ export function stepWorld(
 
   // 3. 飞行道具推进与生命周期清理（投掷主武器未命中则插在地上等待拾取）
   for (const proj of world.projectiles) {
-    proj.x += proj.vx;
-    proj.remainingFrames -= 1;
-    if(proj.kind==='BASKETBALL'){
-      // Twelve-frame parabolic bounces. Drawing and collision share one fixed-point height.
-      const phase=(78-proj.remainingFrames)%12;
-      proj.y=Math.trunc(toFp(28)*phase*(12-phase)/36);
-    }
+    if(proj.kind==='BASKETBALL') advanceBall(world,proj);
+    else {proj.x+=proj.vx;proj.remainingFrames--;}
     if (proj.hitCooldownFrames > 0) proj.hitCooldownFrames -= 1;
   }
 
@@ -545,8 +543,8 @@ export function cloneWorldState(world: WorldState): WorldState {
       { ...world.teams[1], rosterIds: [...world.teams[1].rosterIds] },
     ],
     fighters: [
-      { ...world.fighters[0], moveHitIds: [...world.fighters[0].moveHitIds] },
-      { ...world.fighters[1], moveHitIds: [...world.fighters[1].moveHitIds] },
+      { ...world.fighters[0], ...(world.fighters[0].kun ? {kun:{...world.fighters[0].kun!}} : {}), ...(world.fighters[0].jingen ? {jingen:{...world.fighters[0].jingen!}} : {}), moveHitIds: [...world.fighters[0].moveHitIds] },
+      { ...world.fighters[1], ...(world.fighters[1].kun ? {kun:{...world.fighters[1].kun!}} : {}), ...(world.fighters[1].jingen ? {jingen:{...world.fighters[1].jingen!}} : {}), moveHitIds: [...world.fighters[1].moveHitIds] },
     ],
     projectiles: world.projectiles.map((p) => ({ ...p })),
     decoys: world.decoys.map((d) => ({ ...d })),
@@ -606,6 +604,12 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.stateFrame);
     mix(f.moveGrantedGuardChakra ? 1 : 0);
     mix(f.linkedSkill ? 1 : 0);
+    if(f.jingen){
+      const j=f.jingen;
+      mix(j.x);mix(j.z);mix(j.life);mix(j.facing);mix(j.echo?1:0);
+      mix(j.stage);mix(j.window);mix(j.executionAt);
+      for(const id of f.moveHitIds)for(const ch of id)mix(ch.charCodeAt(0));
+    }
     mix(f.prevInputBits);
     mix(f.stopPresses);
     mix(f.autoRepeatDelay);
@@ -642,6 +646,10 @@ export function computeWorldHash(world: WorldState): number {
     mix(p.hitsRemaining);
     mix(p.hitCooldownFrames);
     mix(p.vx);
+    if(p.kind==='BASKETBALL'){
+      mix(p.ballMode==='fire'?2:p.ballMode==='return'?1:0);
+      mix(p.remainingFrames);mix(Number(p.grantedChakra));mix(p.ownerSlot);
+    }
   }
 
   mix(world.groundItems.length);

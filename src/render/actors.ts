@@ -1,3 +1,4 @@
+import { drawJingen } from './fighters/jingen';
 import { prepareGaits, paintGait } from './gait';
 import { skillTransition } from './skillTransition';
 import { poseAt } from './links';
@@ -118,6 +119,7 @@ const skillSteps: Partial<Record<MoveDef['visualStyle'],number[]>> = {
 // The active pose is anchored to the first hit or projectile release.
 const thrustSteps=[0,17, 2,18, 4,19, 7,6, 11,35, 15,6, 18,19, 20,34, 22,18, 24,17, 26,32, 28,16]
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef,interp=1){
+  if(kind==='JINGEN' && f)return drawJingen(ctx,f,m,time,interp);
   if(!urls[kind])return
   if(kind==='SIKONG_THUNDER' && f){
     drawSikong(ctx,load(kind),f,m,time,interp,load('thunder'))

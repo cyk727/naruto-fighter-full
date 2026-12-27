@@ -1,3 +1,4 @@
+import { outbound } from '../core/basketball';
 import { FIXED_FPS, MAX_CHAKRA, SUB_CHAKRA_COST } from '../core/constants';
 import { readyLink } from '../core/skillChains';
 import { reachableDagger } from '../core/dagger';
@@ -11,7 +12,7 @@ const portraits:Record<string,number[]> = {
 };
 const newcomers:Record<string,HTMLImageElement>={}
 if(typeof Image!=='undefined'){
-  for(const [id,url] of Object.entries({taidi_panda:'/assets/fighters/taidi_panda.png',sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
+  for(const [id,url] of Object.entries({jingen:'/assets/fighters/jingen.webp',taidi_panda:'/assets/fighters/taidi_panda.png',sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
     const img=new Image()
     img.src=url
     newcomers[id]=img
@@ -27,6 +28,11 @@ export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:n
     if(id==='sikong_thunder'){
       const w=portrait.naturalWidth,h=portrait.naturalHeight
       ctx.drawImage(portrait,w*.08,h*.04,w*.84,h*.84,x,y,size,size)
+      return
+    }
+    if(id==='jingen'){
+      const s=portrait.naturalWidth*.39;
+      ctx.drawImage(portrait,portrait.naturalWidth*.323,portrait.naturalHeight*.02,s,s,x,y,size,size);
       return
     }
     if(id==='taidi_panda'){
@@ -261,6 +267,16 @@ function drawPlayerBar(
     next.color='#ffda64';
     next.label=route.label;
   }
+  if(fighter.jingen){
+    const j=fighter.jingen;
+    if(j.window)badges[0].label=(j.stage+1)+'段 '+(j.window/60).toFixed(1);
+    if(j.life)badges[1]={label:'换影 '+(j.life/60).toFixed(1),cd:0,color:'#8deaff'};
+  }
+  if(world.fighters[1-fighter.slot].jingen && fighter.hp>0 && fighter.hp*5<fighter.maxHp){
+    ctx.save();ctx.fillStyle='#ffca6b';ctx.font='bold 13px serif';ctx.textAlign='center';
+    ctx.fillText('斩',avatarX+24,avatarY+62);ctx.restore();
+  }
+  if(outbound(world,fighter))badges[1]={label:'召回',cd:0,color:'#67e8f9'};
   badges.forEach((b, idx) => {
     const bw = 46;
     const bh = 20;

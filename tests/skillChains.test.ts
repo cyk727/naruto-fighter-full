@@ -25,7 +25,8 @@ it.each(listNinjas().filter(c=>c.id!=='prototype'))('$id can buffer its linked s
       events.push(e.label);
       expect(a.currentMove).toBe(route.to);
       expect(a.linkedSkill).toBe(true);
-      expect(a.skill1CooldownFrames).toBeGreaterThan(0);
+      if(a.jingen){expect(a.jingen.stage).toBe(1);expect(a.skill1CooldownFrames).toBe(0);}
+      else expect(a.skill1CooldownFrames).toBeGreaterThan(0);
       expect(a.skill2CooldownFrames).toBeGreaterThan(0);
     }
   }

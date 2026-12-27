@@ -1,3 +1,4 @@
+import { outbound } from './basketball';
 import { extraRecovery, WALK_PERCENT } from './spacing';
 import {
   ARENA_MAX_X,
@@ -21,6 +22,7 @@ import {
   WAKEUP_INVULN_FRAMES,
   toFp,
 } from './constants';
+import { beginMirrorAction, tickMirror, finishSlashes, isSlash, FOLLOW_UP } from './jingen';
 import { beginLink, readyLink, stepLink } from './skillChains';
 import { reachableDagger } from './dagger';
 import { applyScrollHit } from './combat';
@@ -55,7 +57,7 @@ function canUseMove(fighter: FighterEntity, config: NinjaConfig, slot: MoveSlot)
   if (!move) return false;
   if (fighter.chakra < move.chakraCost) return false;
   if (slot === 'SKILL1' && fighter.skill1CooldownFrames > 0) return false;
-  if (slot === 'SKILL2' && fighter.skill2CooldownFrames > 0) return false;
+  if (slot === 'SKILL2' && !fighter.jingen?.life && fighter.skill2CooldownFrames > 0) return false;
   if (slot === 'SKILL2_B' && fighter.skill2Stage2Frames <= 0) return false;
   if (config.disableNormalWithoutWeapon && fighter.weaponDropped) {
     if (isNormalMoveSlot(slot) || slot === 'SKILL1') {
@@ -152,15 +154,21 @@ function startMove(
   fighter: FighterEntity,
   opponent: FighterEntity,
   config: NinjaConfig,
-  slot: MoveSlot
+  slot: MoveSlot,
+  bits = 0
 ): void {
+  const j=fighter.jingen;
+  if(j && slot==='SKILL1' && j.window>0)slot=j.stage===1?'SKILL1_B':'SKILL1_C';
   const move = config.moves[slot];
   if (!move) return;
 
-  beginLink(world,fighter,opponent,slot);
+  if(j?.stage===3 && fighter.currentMove==='SKILL1_C')finishSlashes(fighter,config);
+  const swapping = slot==='SKILL2' && !!j?.life;
+  beginLink(world,fighter,opponent,isSlash(slot)?'SKILL1':slot);
   fighter.state = 'ATTACK';
   fighter.stateFrame = 0;
   fighter.currentMove = slot;
+  if(j) beginMirrorAction(fighter,opponent,slot,bits);
   fighter.moveHitIds = [];
   fighter.moveGrantedChakra = false;
   fighter.moveGrantedGuardChakra = false;
@@ -181,10 +189,10 @@ function startMove(
   if (move.chakraCost > 0) {
     fighter.chakra = Math.max(0, fighter.chakra - move.chakraCost);
   }
-  if (slot === 'SKILL1') {
+  if (slot === 'SKILL1' && !j) {
     fighter.skill1CooldownFrames = move.cooldownFrames;
   } else if (slot === 'SKILL2') {
-    fighter.skill2CooldownFrames = move.cooldownFrames;
+    if(!swapping) fighter.skill2CooldownFrames = move.cooldownFrames;
   } else if (slot === 'SKILL2_B') {
     fighter.skill2Stage2Frames = 0;
     if (move.cooldownFrames > 0) {
@@ -390,6 +398,9 @@ function pickRequestedAttack(
       }
     }
   }
+
+  if (!allowed && fighter.jingen?.window && (bits & InputBit.SKILL1) &&
+      canUseMove(fighter,config,'SKILL1'))return 'SKILL1';
 
   if (isJustPressed(bits, fighter.prevInputBits, InputBit.ATTACK) ||
       (allowHold && (bits & InputBit.HOLD_ATTACK))) {
@@ -617,6 +628,7 @@ export function stepFighterFSM(
   if (fighter.berserkFrames > 0) fighter.berserkFrames -= 1;
   if (fighter.grabbedByTailFrames > 0) fighter.grabbedByTailFrames -= 1;
   if (fighter.bambooTrapFrames > 0) fighter.bambooTrapFrames -= 1;
+  if(fighter.jingen)tickMirror(fighter,config);
   if (fighter.speedBoostFrames > 0) fighter.speedBoostFrames -= 1;
   if (fighter.slowFrames > 0) fighter.slowFrames -= 1;
 
@@ -627,6 +639,7 @@ export function stepFighterFSM(
     return;
   }
 
+  if(fighter.kun) fighter.kun.idle=fighter.state==='IDLE' && !bits ? fighter.kun.idle+1 : 0;
   // 优先检查替身术（受击/浮空/倒地均可瞬间触发）
   if (tryTriggerSubstitution(world, fighter, opponent, bits)) {
     fighter.scrollWindupFrames = 0;
@@ -634,6 +647,15 @@ export function stepFighterFSM(
     return;
   }
 
+  if(fighter.kun && (bits & InputBit.SKILL2) && !(fighter.prevInputBits & InputBit.SKILL2)
+      && (fighter.state==='IDLE'||fighter.state==='MOVE'||fighter.state==='ATTACK')){
+    const ball=outbound(world,fighter);
+    if(ball){
+      ball.ballMode='return';
+      ball.remainingFrames+=72; // Whole bounce cycles preserve the current height.
+      bits &= ~InputBit.SKILL2;
+    }
+  }
   // 检查通用秘卷释放（自由态或攻击态均可蓄力，不打断动作连贯性）
   tryTriggerScroll(world, fighter, opponent, opponentConfig, bits);
 
@@ -650,7 +672,7 @@ export function stepFighterFSM(
       const requested = pickRequestedAttack(fighter, config, bits, undefined, fighter.autoRepeatDelay === 0);
       if (requested) {
         fighter.facing=getHorizontalAxis(bits)||fighter.stopFacing||fighter.facing;
-        startMove(world, fighter, opponent, config, requested);
+        startMove(world, fighter, opponent, config, requested,bits);
         break;
       }
 
@@ -681,6 +703,12 @@ export function stepFighterFSM(
         }
       }
 
+      if(fighter.jingen && isSlash(moveSlot)){
+        // Stop short on contact; free space still permits a full dash.
+        const ahead=(opponent.x-fighter.x)*fighter.facing;
+        if(ahead>=0 && Math.abs(opponent.z-fighter.z)<toFp(53) && fighter.vx*fighter.facing>0)
+          fighter.vx=fighter.facing*Math.min(Math.abs(fighter.vx),Math.max(0,ahead-toFp(44)));
+      }
       if(move.visualStyle==='FROG_LAUGH'){
         const wave=move.hitboxes.findIndex(h=>h.startFrame===fighter.stateFrame)
         if(wave>=0)world.events.push({type:'LAUGH_WAVE',wave})
@@ -854,9 +882,15 @@ export function stepFighterFSM(
         }
       }
 
+      const slash = fighter.jingen && isSlash(moveSlot) ? fighter.jingen : undefined;
+      const missDelay = slash && !fighter.moveHitIds.length ? 5 : 0;
+      const endFrame = move.totalFrames + missDelay;
+      const cancelStart = (move.cancelWindow?.startFrame ?? move.totalFrames) + missDelay;
+      if(slash && slash.stage<3 && !slash.window && fighter.stateFrame>=cancelStart)slash.window=FOLLOW_UP;
+
       // 3. 输入缓冲与取消派生（如 1A->2A->3A->4A 或普攻取消接螺旋丸/千鸟）
       const extra = extraRecovery(move,fighter);
-      const recoveryEnd = move.totalFrames + extra;
+      const recoveryEnd = endFrame + extra;
       if (move.cancelWindow) {
         // Shift just the normal-chain window on a miss. Explicit skill cancels
         // keep their authored window, including buffered and hitstop inputs.
@@ -868,8 +902,7 @@ export function stepFighterFSM(
         // A chase pickup remains cancellable through the very last recovery tick.
         const hasBlade = fighter.linkedSkill && fighter.ninjaId==='shiqi_young' &&
           moveSlot==='SKILL2' && fighter.empoweredBasicFrames>0;
-        const inWindow = !closing && fighter.stateFrame >= move.cancelWindow.startFrame &&
-          (fighter.stateFrame <= move.cancelWindow.endFrame || hasBlade);
+        const inWindow = !closing && fighter.stateFrame >= cancelStart && (fighter.stateFrame <= move.cancelWindow.endFrame + missDelay || hasBlade);
         const normalWindow = !closing && normalFrame >= move.cancelWindow.startFrame &&
           normalFrame <= move.cancelWindow.endFrame;
         const queued = pickRequestedAttack(
@@ -883,10 +916,12 @@ export function stepFighterFSM(
         );
         if (queued) {
           queueMove(fighter,queued,bits);
+        } else if(slash && slash.stage<3 && inWindow && !fighter.bufferedMove && (bits & InputBit.SKILL1)){
+          queueMove(fighter,'SKILL1',bits);
         }
 
         const link = fighter.bufferedMove ? readyLink(world,fighter) : undefined;
-        const chainWindow = link && link.to===fighter.bufferedMove && fighter.stateFrame>=link.earliest;
+        const chainWindow = (fighter.ninjaId !== 'jingen' || moveSlot === 'SKILL2') && link && link.to===fighter.bufferedMove && fighter.stateFrame>=link.earliest;
         const normalToNormal =
           fighter.bufferedMove !== null &&
           isNormalMoveSlot(moveSlot) &&
@@ -902,7 +937,7 @@ export function stepFighterFSM(
           canUseMove(fighter, config, fighter.bufferedMove)
         ) {
           fighter.facing=getHorizontalAxis(bits)||fighter.bufferedFacing||fighter.facing;
-          startMove(world, fighter, opponent, config, fighter.bufferedMove);
+          startMove(world, fighter, opponent, config, fighter.bufferedMove,bits);
           break;
         }
       }
@@ -920,6 +955,8 @@ export function stepFighterFSM(
 
       // 4. 招式结束回到待机（若配置了未命中解锁二段，且本次招式未命中任何敌人，则解锁 SKILL2_B）
       if (fighter.stateFrame >= recoveryEnd) {
+        if(slash?.stage===3)finishSlashes(fighter,config);
+        if(fighter.jingen)fighter.jingen.echo=false;
         if (
           moveSlot === 'SKILL2' &&
           move.unlockStage2OnMissFrames &&
@@ -932,7 +969,7 @@ export function stepFighterFSM(
           pickRequestedAttack(fighter,config,bits,undefined,!repeating);
         if(next && canUseMove(fighter,config,next)){
           fighter.facing=getHorizontalAxis(bits)||fighter.bufferedFacing||fighter.facing;
-          startMove(world,fighter,opponent,config,next);
+          startMove(world,fighter,opponent,config,next,bits);
           break;
         }
         if (repeating) fighter.autoRepeatDelay = AUTO_RESTART_DELAY;
@@ -983,7 +1020,7 @@ export function stepFighterFSM(
       if (fighter.stateFrame >= 3) {
         const requested = pickRequestedAttack(fighter, config, bits);
         if (requested) {
-          startMove(world, fighter, opponent, config, requested);
+          startMove(world, fighter, opponent, config, requested,bits);
           break;
         }
       }

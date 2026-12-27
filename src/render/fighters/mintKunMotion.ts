@@ -30,10 +30,10 @@ const kun: Tracks = {
   A1:[rest,[2,5,-4,0,-4,.96],[3,24,0,0,4,.97],[4,6,8,1,6,1],[7,25,5,0,2,1],[10,5,1,0,1,.96],[14,4,0,0,0,1]],
   A2:[rest,[2,24,-4,0,3,.98],[4,26,-2,2,-6,1],[5,25,2,3,1,1],[6,6,9,3,7,1],[10,3,7,0,3,.99],[12,24,3,0,1,.97],[15,5,0,0,0,.97],[19,4,0,0,0,1]],
   A3:[rest,[2,24,-4,0,-4,.92],[4,25,1,1,3,1],[5,10,3,2,-5,1],[6,7,7,5,-7,1.04],[10,7,5,9,4,1],[13,10,4,4,-2,1],[16,25,2,0,2,.94],[20,5,0,0,0,.96],[23,4,0,0,0,1]],
-  A4:[rest,[2,24,-4,0,0,.95],[3,25,-1,0,4,.98],[5,9,3,5,-5,1],[7,28,5,10,-9,1],[9,30,12,5,5,1.04],[12,30,11,1,11,.98],[15,31,7,0,0,.91],[19,24,3,0,0,1],[22,5,0,0,0,.97],[27,4,0,0,0,1]],
+  A4:[rest,[2,24,-4,0,0,.95],[3,25,-1,0,4,.98],[5,9,3,5,-5,1],[7,28,5,20,-9,1],[8,9,8,23,-6,1],[9,30,12,14,5,1.04],[12,30,11,0,11,.94],[15,31,7,0,0,.90],[19,24,3,0,0,1],[22,5,0,0,0,.97],[27,4,0,0,0,1]],
   SKILL1:[rest,[2,5,-4,0,-5,.94],[4,26,-2,1,-4,1],[5,26,3,3,0,.98],[6,8,9,4,5,1],[10,8,11,2,4,.96],[12,27,10,3,3,1],[16,8,9,0,2,.98],[19,25,5,1,-3,1],[22,24,2,0,0,.96],[25,5,0,0,0,.97],[29,4,0,0,0,1]],
   SKILL2:[rest,[2,5,-3,0,-4,.94],[4,10,-6,1,-7,1],[6,28,-2,6,-6,1],[8,29,7,7,5,1.03],[11,11,9,2,7,1],[14,11,6,0,4,.96],[18,11,2,0,0,1],[22,5,0,0,-2,.96],[25,4,0,0,0,1]],
-  ULTIMATE:[rest,[3,24,-4,0,-5,.94],[6,12,0,4,-8,1],[9,12,3,0,5,.95],[10,12,6,5,8,1],[14,12,-2,1,-7,.98],[17,10,-3,4,-5,1],[19,7,0,8,3,1],[22,28,2,11,-6,1],[23,30,9,4,7,1],[26,31,4,0,0,.93],[29,24,2,0,2,1],[32,6,4,3,5,1],[35,26,-6,1,-10,.95],[36,26,2,2,2,1],[37,8,15,5,8,1],[43,27,12,2,4,1],[48,8,7,0,1,.98],[51,25,3,1,-3,1],[54,15,0,4,-6,1.03],[60,15,0,0,0,1],[63,4,0,0,0,1]],
+  ULTIMATE:[rest,[3,24,-4,0,-5,.94],[6,12,0,4,-8,1],[9,12,3,0,5,.95],[10,12,6,5,8,1],[14,12,-2,1,-7,.98],[17,10,-3,4,-5,1],[19,7,0,8,3,1],[22,28,2,11,-6,1],[23,30,9,4,7,1],[26,31,4,0,0,.93],[29,24,2,0,2,1],[32,6,4,3,5,1],[35,26,-6,1,-10,.95],[36,26,2,2,2,1],[37,8,15,5,8,1],[40,27,12,2,4,1],[43,28,16,39,-7,1],[46,9,24,62,-9,1],[47,30,29,45,9,1],[51,31,12,0,4,.91],[54,15,0,4,-6,1.03],[60,15,0,0,0,1],[63,4,0,0,0,1]],
 };
 const spin = [9,17,19,-17,10,22];
 const tornado = [9,17,18,19,-18,-17,10,22];
@@ -82,7 +82,7 @@ const kunSteps: TracksByMove = {
   A3:[0,8, 2,11, 4,13, 6,-1, 11,10, 14,9, 17,8, 21,-1],
   A4:[1,11, 4,13, 6,14, 9,-1, 14,15, 17,-1, 21,8, 25,-1],
   ULTIMATE:[1,8, 4,12, 7,-1, 13,12, 16,13, 19,14, 22,-1, 26,15, 29,-1,
-    32,10, 35,-1, 42,9, 46,-1, 50,12, 54,-1, 60,8, 62,-1],
+    32,10, 35,-1, 42,14, 44,-1, 53,12, 55,-1, 60,8, 62,-1],
 };
 const smoothState = new WeakMap<FighterEntity,{
   frame:number,prevX:number,prevLift:number,prevTilt:number,prevHeight:number,
@@ -109,6 +109,13 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     tilt=1.2+1.1*Math.sin(phase*2*Math.PI);
     height=1-.012*Math.cos(phase*4*Math.PI);
     lift=(mint?[0,1,3,3][step]:[0,2,5,2][step])+1.2*(1-Math.cos(phase*4*Math.PI));
+  } else if(f.kun && f.state==='AIRBORNE'){
+    const fall=Math.min(1,Math.max(0,(500-f.vy)/1450));
+    pose=13;tilt=-15-54*fall;x=-5-15*fall; lift=-18*fall;
+  } else if(f.kun && f.state==='WAKEUP'){
+    pose=tFrac<4?14:tFrac<9?31:tFrac<13?5:4;
+    const push=Math.sin(Math.PI*Math.max(0,Math.min(1,(tFrac-4)/12)));
+    tilt=9*push;lift=3*push;height=.92+.08*Math.min(1,tFrac/12);
   } else if (f.state==='KO'||f.state==='KNOCKDOWN') pose=14;
   else if (f.state==='WAKEUP') { pose=tPose<5?14:tPose<8?(mint?23:31):tPose<11?5:4; height=tPose<5?.92:1.04; }
   else if (f.state==='HITSTUN'||f.state==='AIRBORNE') {
@@ -147,8 +154,21 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     ? poseAt([2,8, 4,9, 6,-1, 8,10, 12,-1, 15,11, 20,-1],tFrac) : undefined;
   const body=skillTransition(f,m,time,tFrac,{id:pose,link:step,x,lift,tilt,height});
   const joined=joinStride(f,time,interp,{...body,special},m?.hitboxes[0]?.startFrame);
-  const {link,special:shot}=joined;
+  let {link,special:shot}=joined;
   ({id:pose,x,lift,tilt,height}=joined);
+  if(f.kun && time-f.kun.victory>=12 && time-f.kun.victory<72){
+    pose=7;tilt=4*Math.sin(time*.19);lift=2;x=0;link=undefined;shot=undefined;
+  }else if(f.kun && time-f.kun.caught<10 &&
+      (f.state==='IDLE'||(f.state==='ATTACK' && m?.id==='SKILL2'))){
+    const age=time-f.kun.caught;
+    const sink=Math.sin(Math.PI*Math.min(1,(age+interp)/10));
+    pose=age<3?10:age<7?5:4;
+    x=4*sink;lift=0;height=1-.08*sink;tilt=6*sink;
+    link=undefined;shot=undefined;
+  }else if(f.kun && f.kun.idle>210 && f.state==='IDLE'){
+    pose=f.kun.idle%96>72?4:12;
+    tilt=9*Math.sin(time*.22);lift=4*Math.abs(Math.sin(time*.22));
+  }
   const drawPose=(pVal:number,px:number,plift:number,ptilt:number,pheight:number)=>{
     const pflip=link===undefined && pVal<0;
     let pid=Math.abs(pVal);
@@ -173,6 +193,6 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     c.strokeStyle=mint?'#f472b699':'#38bdf899';c.lineWidth=2;
     c.beginPath();c.ellipse(0,-2,26,8,0,0,Math.PI*2);c.stroke();
   }
-  if(!paintGait(c,joined)) drawPose(pose,x,lift,tilt,height);
+  if((f.kun && time-f.kun.victory>=12 && time-f.kun.victory<72)||!paintGait(c,joined)) drawPose(pose,x,lift,tilt,height);
   c.restore();
 }

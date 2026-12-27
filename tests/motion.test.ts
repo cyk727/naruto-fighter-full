@@ -24,7 +24,7 @@ describe('薄荷与小黑子的动作衔接', () => {
   it.each([
     ['bohe_cat', InputBit.SKILL2, 105, 3],
     ['bohe_cat', InputBit.ULTIMATE, 160, 4],
-    ['xiaoheizi_kun', InputBit.ULTIMATE, 100, 3],
+    ['xiaoheizi_kun', InputBit.ULTIMATE, 100, 4],
     ['xiaoheizi_kun', InputBit.SKILL1, 90, 1],
   ] as const)('%s 招式 %i 仅最后一次命中触发重击', (id,bit,distance,hits) => {
     const pair: [ReturnType<typeof getNinjaConfig>, ReturnType<typeof getNinjaConfig>] =

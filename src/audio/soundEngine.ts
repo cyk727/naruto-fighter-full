@@ -169,6 +169,12 @@ export class SoundEngine {
     for (const f of world.fighters) {
       if (f.state !== 'ATTACK' || !f.currentMove) continue;
       const cfg = configs[f.slot];
+      if (cfg.appearance === 'JINGEN') {
+        if (f.currentMove === 'SKILL2' && f.stateFrame === 3) this.playWindDash();
+        if (cfg.moves[f.currentMove]?.hitboxes.some(h => (!h.echoOnly || f.jingen?.echo) && h.startFrame === f.stateFrame + 2))
+          this.playSwingWhoosh('blade');
+        continue;
+      }
       if (f.stateFrame === 2 && (f.currentMove === 'A1' || f.currentMove === 'A2' || f.currentMove === 'A3')) {
         if(cfg.appearance==='XIAOHEIZI_KUN')this.playBasketballBounce();
         else this.playSwingWhoosh(cfg.appearance === 'SHIQI_YOUNG' ? 'blade' : 'paw');
@@ -196,6 +202,7 @@ export class SoundEngine {
 
   private handleEvent(ev: GameEvent, configs: [NinjaConfig, NinjaConfig]): void {
     switch (ev.type) {
+      case 'BALL_BOUNCE': this.playBasketballBounce(ev.pitch);break;
       case 'HIT': {
         const heavy = !!ev.heavyContact;
         this.playHit(ev.isUltimate, ev.blockedByArmor, ev.isAir, !!ev.chargeFacing, heavy, heavy && !!ev.skillImpactFacing);
@@ -274,6 +281,18 @@ export class SoundEngine {
         break;
       case 'KO':
         this.playKoGong();
+        if(ev.winnerSlot!==-1 && configs[ev.winnerSlot].id==='xiaoheizi_kun'){
+          const ctx=this.getContext();
+          if(ctx){
+            const src=ctx.createBufferSource(), gain=ctx.createGain(), filter=ctx.createBiquadFilter();
+            src.buffer=this.getNoiseBuffer(ctx);src.loop=true;
+            filter.type='bandpass';filter.frequency.value=1150;
+            const t=ctx.currentTime;
+            gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.22,t+.2);
+            gain.gain.exponentialRampToValueAtTime(.001,t+1.15);
+            src.connect(filter).connect(gain).connect(ctx.destination);src.start(t);src.stop(t+1.2);
+          }
+        }
         this.vibrate([45, 40, 80]);
         break;
     }
@@ -487,15 +506,15 @@ export class SoundEngine {
     }
   }
 
-  private playBasketballBounce(): void {
+  private playBasketballBounce(pitch=1): void {
     const ctx = this.getContext();
     if (!ctx) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(215, now);
-    osc.frequency.exponentialRampToValueAtTime(92, now + 0.085);
+    osc.frequency.setValueAtTime(215*pitch, now);
+    osc.frequency.exponentialRampToValueAtTime(92*pitch, now + 0.085);
     gain.gain.setValueAtTime(0.18, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
     osc.connect(gain);

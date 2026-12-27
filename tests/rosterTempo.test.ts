@@ -5,6 +5,7 @@ import { createInitialWorld, stepWorld, InputBit, toFp, type NinjaConfig } from 
 
 const fighters = listNinjas().filter(c => c.id !== 'prototype');
 const expected: Record<string,string> = {
+  jingen:'1234',
   shiqi_young:'123', goudie_puppy:'123345', waigua_puppy:'123345', wanzi_puppy:'123345',
   haha_puppy:'1233445', gouye_puppy:'123345', goujun_bear:'12335', naiwa_frog:'1234',
   xiaoheizi_kun:'1234', bohe_cat:'1234', sikong_thunder:'1234',

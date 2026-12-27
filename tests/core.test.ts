@@ -837,7 +837,7 @@ describe('10 角色实战平衡调优与速查卡完整性', () => {
 describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 车轮生存战', () => {
   it('全部正式角色均处于 19200~21000（基准 20000）特色血量档位', () => {
     const fighters = listNinjas().filter((c) => c.id !== 'prototype');
-    expect(fighters.length).toBe(12);
+    expect(fighters.length).toBe(13);
     for (const cfg of fighters) {
       expect(cfg.maxHp).toBeGreaterThanOrEqual(19200);
       expect(cfg.maxHp).toBeLessThanOrEqual(21000);
@@ -1035,7 +1035,7 @@ describe('小黑子（练习两年半）专属战斗机制', () => {
     expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 300);
   });
 
-  it('3技能·鸡你太美消耗4豆，聚光灯舞台3段连击造成高额爆发伤害', () => {
+  it('3技能·鸡你太美消耗4豆，聚光灯舞台4段连击造成高额爆发伤害', () => {
     const world = createInitialWorld(XIAOHEIZI_KUN_CONFIG, SHIQI_YOUNG_CONFIG);
     world.fighters[0].x = toFp(460);
     world.fighters[1].x = toFp(560);

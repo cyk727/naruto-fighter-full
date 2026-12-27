@@ -39,17 +39,18 @@ export function getFighterHurtbox(fighter: FighterEntity, config: NinjaConfig): 
 }
 
 export function getMoveHitbox3D(fighter: FighterEntity, hb: HitboxDef): Box3D {
-  const centerX = fighter.x + fighter.facing * toFp(hb.offsetX);
+  const origin = hb.echoOnly && fighter.jingen ? fighter.jingen : fighter;
+  const centerX = origin.x + origin.facing * toFp(hb.offsetX);
   const halfW = toFp(hb.width / 2);
-  const minY = fighter.y + toFp(hb.offsetY);
+  const minY = (hb.echoOnly ? 0 : fighter.y) + toFp(hb.offsetY);
   const zHalf = toFp(hb.zHalfWidth);
   return {
     minX: centerX - halfW,
     maxX: centerX + halfW,
     minY,
     maxY: minY + toFp(hb.height),
-    minZ: fighter.z - zHalf,
-    maxZ: fighter.z + zHalf,
+    minZ: origin.z - zHalf,
+    maxZ: origin.z + zHalf,
   };
 }
 
@@ -136,8 +137,10 @@ interface HitPayload {
   chakraGain: number;
   attackerFacing: 1 | -1;
   isUltimate: boolean;
+  executeBelowPct?: number;
   thrust?: boolean;
   skill?: boolean;
+  moveHitId?: string;
   chargeFacing?: ProjectileEntity['facing'];
 }
 
@@ -165,6 +168,10 @@ export function handleRoundElimination(
 
   if (p0Out || p1Out) {
     world.winnerSlot = p0Out && p1Out ? -1 : p1Out ? 0 : 1;
+    if(world.winnerSlot!==-1){
+      const star=world.fighters[world.winnerSlot].kun;
+      if(star)star.victory=world.frame;
+    }
     world.events.push({ type: 'KO', winnerSlot: world.winnerSlot });
     return;
   }
@@ -265,12 +272,26 @@ function applyHitToDefender(
     attacker.currentMove === 'A_EMPOWERED' && attacker.stackedEmpoweredActive
       ? EMPOWERED_STACK_BONUS_PCT
       : 100;
-  const finalDamage = Math.max(
+  // Compare pre-impact HP after guard and invulnerability have been resolved.
+  const execute = payload.executeBelowPct !== undefined &&
+    defender.hp * 100 < defender.maxHp * payload.executeBelowPct;
+  const finalDamage = execute ? defender.hp : Math.max(
     1,
     Math.trunc((payload.damage * scalePct * armorPct * berserkPct * stackPct) / 100000000)
   );
 
+  if(execute && attacker.jingen)attacker.jingen.executionAt=world.frame;
+  const before=defender.hp;
   defender.hp = Math.max(0, defender.hp - finalDamage);
+  if(defender.kun && before*5>=defender.maxHp && defender.hp*5<defender.maxHp)defender.kun.low=world.frame;
+  const k=attacker.kun;
+  if(k){
+    if(payload.moveHitId==='kun_a4')k.good=world.frame;
+    if(payload.moveHitId==='kun_iron_shoulder')k.feathers=world.frame;
+    if(payload.moveHitId==='kun_dunk'){
+      k.dunk=world.frame;k.rimX=defender.x;k.rimZ=defender.z;
+    }
+  }
   // 分级命中顿帧（快段 2f 保持多段衔接精确 / 实击 4f / 重击与技能 5~6f / 终结与奥义 7~8f）
   const stop = payload.isUltimate || (payload.thrust && !armored)
     ? Math.min(8, payload.hitstopFrames)
@@ -329,7 +350,8 @@ function applyHitToDefender(
     defender.stateFrame = 0;
     defender.currentMove = null;
     defender.vx = payload.attackerFacing * toFp(6);
-    defender.vy = toFp(9);
+    defender.vy = payload.moveHitId==='kun_dunk' ? -toFp(14) : toFp(9);
+    if(attacker.kun && !armored)defender.comboCount=nextCombo;
     handleRoundElimination(world, attacker.slot);
     return;
   }
@@ -421,6 +443,12 @@ function applyHitToDefender(
   defender.vx = payload.attackerFacing * toFp(payload.knockbackX);
   defender.vz = 0;
 
+  if ((attacker.jingen || attacker.kun) && payload.isUltimate && payload.forceKnockdown && defender.y>0) {
+    defender.state='AIRBORNE';
+    defender.stateFrame=0;
+    defender.vy=-toFp(14);
+    return;
+  }
   if (payload.launchY > 0 || defender.y > 0) {
     defender.state = 'AIRBORNE';
     defender.stateFrame = 0;
@@ -466,6 +494,7 @@ export function resolveCombatCollisions(
       const hurtbox = getFighterHurtbox(defender, defCfg);
 
       for (const hb of move.hitboxes) {
+        if (hb.echoOnly && !attacker.jingen?.echo) continue;
         if (attacker.stateFrame < hb.startFrame || attacker.stateFrame > hb.endFrame) {
           continue;
         }
@@ -488,6 +517,8 @@ export function resolveCombatCollisions(
             defender,
             defCfg,
             {
+              moveHitId: hb.id,
+              executeBelowPct: hb.executeBelowPct,
               damage: hb.damage,
               hitstunFrames: hb.hitstunFrames,
               hitstopFrames: hb.hitstopFrames,
@@ -501,7 +532,7 @@ export function resolveCombatCollisions(
               healOnHit: hb.healOnHit,
               pullToOffsetX: hb.pullToOffsetX,
               chakraGain: hb.chakraGain,
-              attackerFacing: move.visualStyle==='BELLY_BOUNCE' && defender.x!==attacker.x
+              attackerFacing: hb.echoOnly && attacker.jingen ? attacker.jingen.facing : move.visualStyle==='BELLY_BOUNCE' && defender.x!==attacker.x
                 ? (defender.x>attacker.x ? 1 : -1) : attacker.facing,
               thrust: move.visualStyle==='DAGGER_EMPOWERED',
               skill: move.id.startsWith('SKILL'),
@@ -521,6 +552,7 @@ export function resolveCombatCollisions(
       }
       const mBox = getMinionHurtbox3D(minion);
       for (const hb of move.hitboxes) {
+        if (hb.echoOnly && !attacker.jingen?.echo) continue;
         if (attacker.stateFrame < hb.startFrame || attacker.stateFrame > hb.endFrame) continue;
         if (boxesOverlap3D(getMoveHitbox3D(attacker, hb), mBox)) {
           minion.hp = Math.max(0, minion.hp - hb.damage);
@@ -567,7 +599,7 @@ export function resolveCombatCollisions(
       if (boxesOverlap3D(projBox, hurtbox)) {
         proj.hitsRemaining -= 1;
         // A clean bounce loses speed on contact so the remaining hits can catch the launch.
-        if(proj.kind==='BASKETBALL' && !isFighterGuarding(defender,defCfg)){
+        if(proj.kind==='BASKETBALL' && !proj.ballMode && !isFighterGuarding(defender,defCfg)){
           proj.vx=proj.facing*toFp(4.2);
         }
         proj.hitCooldownFrames = proj.hitIntervalFrames;
