@@ -38,11 +38,20 @@ function basket(c:Brush,x:number,y:number,age:number){
   oval(c,0,0,39,8);c.strokeStyle='#ff602c';c.lineWidth=5;c.stroke();c.restore();
 }
 
-export function kunShow(c:Brush,w:WorldState,f:FighterEntity,cam:number,ground:number){
+export function kunShow(c:Brush,w:WorldState,f:FighterEntity,cam:number,ground:number,interp=1){
   const k=f.kun!;
-  const t=w.frame, d=f.facing, x=fromFp(f.x)-cam, y=ground+fromFp(f.z-f.y);
+  const t=w.frame-1+interp, d=f.facing, x=fromFp(f.x)-cam, y=ground+fromFp(f.z-f.y);
   const rival=w.fighters[1-f.slot];
-  if(t-k.dunk<30)basket(c,fromFp(k.rimX)-cam,ground+fromFp(k.rimZ)-88,t-k.dunk);
+  if(w.frame>=k.dunk && t-k.dunk<30){
+    const age=Math.max(0,t-k.dunk);
+    const rim=fromFp(k.rimX)-cam, floor=ground+fromFp(k.rimZ);
+    basket(c,rim,floor-88+9*Math.sin(age*.67)*Math.exp(-age*.18),age);
+    if(age<14){
+      c.save();c.globalAlpha*=Math.pow(1-age/14,2);
+      c.lineWidth=4;c.strokeStyle='#ffd16a';
+      oval(c,rim,floor-86,23+age*6,11+age*2);c.stroke();c.restore();
+    }
+  }
   else if(t-k.victory>=72 && f.currentMove==='ULTIMATE' && f.state==='ATTACK' && f.moveHitIds.includes('kun_ult_super_shoulder'))
     basket(c,fromFp(rival.x)-cam,ground+fromFp(rival.z)-88,-1);
   c.save();c.translate(x,y);

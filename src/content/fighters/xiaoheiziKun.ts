@@ -163,7 +163,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           zHalfWidth: 32,
           damage: 590,
           hitstunFrames: 28,
-          hitstopFrames: 5,
+          hitstopFrames: 6,
           knockbackX: 7.2,
           launchY: 11.2,
           hitsGrounded: true,

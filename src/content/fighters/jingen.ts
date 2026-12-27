@@ -33,7 +33,7 @@ function slash(i:0|1|2):MoveDef {
     cancelWindow:last?{startFrame:13,endFrame:19,nextMoves:['ULTIMATE']}:{startFrame:12,endFrame:19,nextMoves:['SKILL1','SKILL2','A1','ULTIMATE']},
     hitboxes:[
       cut('slash'+i,6,damage,{chakraGain:i===0?1:0,knockbackX:last?4:2,launchY:last?10:0,
-        width:last?152:120,hitstopFrames:last?6:3}),
+        width:last?152:120,hitstopFrames:last?6:i===1?5:4}),
       cut('echo'+i,10,damage/2,{echoOnly:true,width:last?152:120,knockbackX:last?6:1,
         launchY:last?10:0,hitstopFrames:2})
     ]

@@ -174,37 +174,30 @@ export function drawBasketballProjectile(
   ctx: CanvasRenderingContext2D,
   p: ProjectileEntity,
   sx: number,
-  groundY: number
+  groundY: number,
+  bounceHeight=fromFp(p.y), interp=1, reach=0
 ): void {
-  const r = fromFp(p.width) / 2;
-  const bounceHeight = fromFp(p.y);
+  const r = fromFp(p.width) / 2*(1-.38*reach);
   const cy = groundY - r - bounceHeight;
-  const squash = bounceHeight < 4 ? 1.18 : 1;
-  const stretch = bounceHeight < 4 ? 0.84 : 1;
-  const spin = -p.remainingFrames * 0.38 * p.facing;
+  const contact=Math.max(0,1-bounceHeight/7);
+  const squash = 1+.14*contact;
+  const stretch = 1-.12*contact;
+  const spin = -(p.remainingFrames+1-interp)*.38*p.facing;
 
   ctx.save();
   if(p.ballMode){
     const fire=p.ballMode==='fire';
-    ctx.save();ctx.translate(sx,cy);ctx.scale(p.facing,1);
-    ctx.shadowBlur=15;ctx.shadowColor=fire?'#ff4321':'#46eaff';
+    ctx.save();ctx.globalAlpha*=1-reach;ctx.translate(sx,cy);ctx.scale(p.facing,1);
+    ctx.shadowBlur=6;ctx.shadowColor=fire?'#ff4321':'#46eaff';
     for(let i=0;i<3;i++){
       ctx.fillStyle=fire?['#ff4119','#ff9820','#fff791'][i]:['#19aeeb','#63ebff','#cdffff'][i];
-      const h=r*(1.18-i*.28), length=(fire?116:70)-17*i;
+      const h=r*(1.18-i*.28), length=(fire?78:43)-10*i;
       ctx.beginPath();ctx.moveTo(0,-h);
       for(let j=1;j<8;j++)ctx.lineTo(-length*((j%2?.82:.38)+.14*Math.sin(spin+j)),h*(j/4-1));
       ctx.lineTo(0,h);ctx.arc(0,0,h,Math.PI/2,-Math.PI/2,true);ctx.fill();
     }
     ctx.restore();
   }
-  // 橘色高速拖尾残影
-  for (let i = 1; i <= 3; i++) {
-    ctx.fillStyle = `rgba(249, 115, 22, ${0.26 - i * 0.06})`;
-    ctx.beginPath();
-    ctx.arc(sx - p.facing * i * 14, cy + i * 2, r * (1 - i * 0.14), 0, Math.PI * 2);
-    ctx.fill();
-  }
-
   // 篮球本体（立体渐变 + 黑色经典纹路）
   ctx.translate(sx, cy);
   ctx.scale(squash, stretch);

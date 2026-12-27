@@ -3,7 +3,7 @@ import type {WorldState,MoveDef} from '../core/types'
 import {isMobileDevice} from './actors'
 
 type Brush=CanvasRenderingContext2D
-type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean,accent:boolean,guard?:boolean,skill?:boolean}
+type Impact={x:number,y:number,age:number,dir:number,power:number,color:string,charge:boolean,accent:boolean,guard?:boolean,skill?:boolean,duo?:boolean}
 let impacts:Impact[]=[]
 export function advanceFeedback(world:WorldState){
   if(world.frame<=1)impacts=[]
@@ -24,15 +24,17 @@ export function advanceFeedback(world:WorldState){
     const mint=owner.ninjaId==='bohe_cat'
     const kun=owner.ninjaId==='xiaoheizi_kun'
     const thunder=owner.ninjaId==='sikong_thunder'
+    const slash=owner.jingen && owner.currentMove?.startsWith('SKILL1') && !ev.blockedByArmor;
+    const dunk=kun && !ev.blockedByArmor && (owner.kun?.dunk===world.frame || owner.kun?.good===world.frame);
     const panda=owner.ninjaId==='taidi_panda' && !ev.blockedByArmor
     const accent=(mint||kun||thunder||finisher||ev.heavyContact===true)&&!ev.blockedByArmor
     const heavy=ev.heavyContact
     const thrust=owner.ninjaId==='shiqi_young' && owner.currentMove==='A_EMPOWERED' && !!ev.skillImpactFacing
-    const power=thrust?1.98:panda ? (heavy ? (ev.isUltimate ? 2.4 : 1.85) : ev.isUltimate ? 1.45 : 1.2)
+    const power=dunk?(ev.isUltimate?2.35:1.96):slash?(owner.currentMove==='SKILL1_C'?2.05:1.38):thrust?1.98:panda ? (heavy ? (ev.isUltimate ? 2.4 : 1.85) : ev.isUltimate ? 1.45 : 1.2)
       : heavy?(ev.isUltimate?2.15:1.8):ev.blockedByArmor?.82:charge?1.65:ev.isUltimate?1.42:finisher?1.35:1.08
     impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.skillImpactFacing??ev.chargeFacing??owner.facing,age:0,power,charge,accent,
-      skill:!!ev.skillImpactFacing && !!heavy,
-      color:thrust?'#ffc652':panda?(heavy?'#ffcf65':'#55eab2'):ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
+      skill:!!ev.skillImpactFacing && !!heavy,duo:!!(slash||dunk),
+      color:slash?'#80deff':thrust?'#ffc652':panda?(heavy?'#ffcf65':'#55eab2'):ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
   }
   const maxImpacts = isMobileDevice ? 3 : 8
   if(impacts.length > maxImpacts) impacts.splice(0, impacts.length - maxImpacts)
@@ -56,7 +58,7 @@ export function paintImpact(ctx:Brush,cam:number,alpha=1){
     ctx.save()
     ctx.translate(i.x-cam,i.y);ctx.scale(size*i.dir,size)
     ctx.globalCompositeOperation='lighter'
-    ctx.globalAlpha=.74*(1-t)**2.2
+    ctx.globalAlpha=(i.duo?.43:.74)*(1-t)**2.2
     if(isMobileDevice){
       ctx.fillStyle=i.color+'66'
       ctx.beginPath();ctx.arc(0,0,46,0,Math.PI*2);ctx.fill()
@@ -87,7 +89,7 @@ export function paintImpact(ctx:Brush,cam:number,alpha=1){
     }
     if(i.accent){
       ctx.save()
-      ctx.globalAlpha=(1-t)**2
+      ctx.globalAlpha=(i.duo?.6:1)*(1-t)**2
       ctx.rotate(-.42)
       ctx.strokeStyle=i.color
       ctx.lineWidth=3*(1-t)

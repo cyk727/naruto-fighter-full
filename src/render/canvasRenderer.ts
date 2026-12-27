@@ -13,7 +13,7 @@ import type {MinionEntity, PlayerSlot} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
 import {drawGouyeMoveVisual,drawGroundCrackHazard} from './fighters/gouyeRenderer';
 import {advanceFeedback, paintImpact, zoomImpact, paintSkill} from './feedback';
-import {drawActor, isMobileDevice} from './actors';
+import {drawActor, isMobileDevice, jingenSheet} from './actors';
 import { paintStage, type StageId } from './stages';
 import {
   GROUND_WEAPON_LIFETIME_FRAMES,
@@ -273,10 +273,11 @@ export class CanvasRenderer {
           ctx.save();
           ctx.translate(fromFp(mirror.x)-camX,GROUND_BASE_Y+fromFp(mirror.z));
           const move=owner.state==='ATTACK' && owner.currentMove ? item.cfg.moves[owner.currentMove] : undefined;
-          drawMirror(ctx,owner,move,world.frame,interp);
+          drawMirror(ctx,owner,move,world.frame,interp,jingenSheet());
           ctx.restore();
         }
-        this.drawFighter(ctx, item.entity, item.cfg, camX, world.frame, interp);
+        this.drawFighter(ctx, item.entity, item.cfg, camX, world.frame, interp,
+          !!owner.kun && world.projectiles.some(p=>p.ownerSlot===owner.slot && p.kind==='BASKETBALL'));
       } else if(item.kind==='ally'){
         const m=item.entity;
         const pm=this.prevMinions.get(m.id);
@@ -302,13 +303,13 @@ export class CanvasRenderer {
         this.drawGroundDagger(ctx, blade, camX, world.frame,
           reachableDagger(world.fighters[blade.ownerSlot],world.groundItems) === blade);
       } else {
-        this.drawProjectile(ctx, item.entity, camX, world.frame, interp);
+        this.drawProjectile(ctx, item.entity, camX, world.frame, interp, world.fighters[item.entity.ownerSlot]);
       }
     }
 
     // 3. 粒子与飘字特效 + 角色彩蛋互动台词与实时快捷表情气泡（全 120Hz 亚帧插值）
     paintImpact(ctx,camX,interp);
-    for(const f of world.fighters)if(f.kun)kunShow(ctx,world,f,camX,GROUND_BASE_Y);
+    for(const f of world.fighters)if(f.kun)kunShow(ctx,world,f,camX,GROUND_BASE_Y,interp);
     this.vfx.render(ctx, camX, GROUND_BASE_Y, interp);
     this.drawBanterBubbles(ctx, world, configs, camX);
     this.drawEmoteBubbles(ctx, world, camX);
@@ -319,7 +320,7 @@ export class CanvasRenderer {
     // 5. 顶部 HUD、实测帧率徽标与底部同步信息
     renderHud(ctx, world, configs, status, w, h, liveFps);
     for(const f of world.fighters)if(isExecuting(f,world.frame))
-      drawExecution(ctx,f,executionAge(f,world.frame));
+      drawExecution(ctx,Math.max(0,executionAge(f,world.frame)+interp-1),jingenSheet());
   }
 
   private drawFighter(
@@ -328,7 +329,7 @@ export class CanvasRenderer {
     cfg: NinjaConfig,
     camX: number,
     worldFrame: number,
-    interp = 1
+    interp = 1, ballAway = false
   ): void {
     // End the frozen attack visually after the finishing impact.
     if(f.kun && worldFrame-f.kun.victory>=12 && worldFrame-f.kun.victory<72)
@@ -337,6 +338,7 @@ export class CanvasRenderer {
     const smoothPos =
       prev &&
       prev.ninjaId === f.ninjaId &&
+      !(f.jingen && f.currentMove==='SKILL2' && f.stateFrame<=1) &&
       Math.abs(f.x - prev.x) < 8000 &&
       Math.abs(f.z - prev.z) < 6000;
     const rx = smoothPos ? prev.x + (f.x - prev.x) * interp : f.x;
@@ -523,7 +525,7 @@ export class CanvasRenderer {
         drawBambooGrove(ctx, Math.max(0, f.stateFrame - 1 + interp));
         ctx.restore();
       }
-      drawActor(ctx, cfg.appearance, worldFrame, f, move, interp);
+      drawActor(ctx, cfg.appearance, worldFrame, f, move, interp, ballAway);
     } else {
       this.drawPrototypeModel(ctx, f, cfg);
     }
@@ -1120,7 +1122,7 @@ export class CanvasRenderer {
     p: ProjectileEntity,
     camX: number,
     worldFrame: number,
-    interp = 1
+    interp = 1, owner?: FighterEntity
   ): void {
     const pp = this.prevProjectiles.get(p.id);
     const px = pp && Math.abs(p.x - pp.x) < 12000 ? pp.x + (p.x - pp.x) * interp : p.x;
@@ -1138,7 +1140,12 @@ export class CanvasRenderer {
     ctx.fill();
 
     if(p.kind==='BASKETBALL'){
-      drawBasketballProjectile(ctx,p,sx,groundY);
+      // Ease the returning ball into the palms instead of the fighter's root.
+      const reach=owner && p.ballMode==='return' && (owner.state==='IDLE'||owner.currentMove==='SKILL2')
+        ? Math.max(0,1-Math.hypot(fromFp(px-owner.x),fromFp(pz-owner.z))/100):0;
+      const hand=owner?fromFp(owner.x)-camX+39*owner.facing:sx;
+      drawBasketballProjectile(ctx,p,sx+(hand-sx)*reach,groundY,
+        fromFp(py)*(1-reach)+24*reach,interp,reach);
     }else if(p.kind==='THUNDER_ORB'){
       drawThunderOrbProjectile(ctx,p,sx,groundY,worldFrame);
     }else if(p.kind==='BAMBOO_SPEAR'){

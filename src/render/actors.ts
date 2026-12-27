@@ -17,6 +17,7 @@ import {transitions} from './transitions'
 import {frames} from './frames'
 
 const urls:Record<string,string>={
+  JINGEN:'/assets/JINGEN.png',
   skill:'/assets/skill-links.png',
   thunder:'/assets/thunder-links.png',
   buddies:'/assets/buddies-links.png',
@@ -72,6 +73,8 @@ function load(key:string){
   return sheet
 }
 
+export const jingenSheet=()=>load('JINGEN').image;
+
 export function prepareActors(kinds:string[]){
   prepareGaits(kinds)
   const wanted=new Set<string>()
@@ -118,8 +121,8 @@ const skillSteps: Partial<Record<MoveDef['visualStyle'],number[]>> = {
 // Frame numbers follow the painted sheet, left to right in each row.
 // The active pose is anchored to the first hit or projectile release.
 const thrustSteps=[0,17, 2,18, 4,19, 7,6, 11,35, 15,6, 18,19, 20,34, 22,18, 24,17, 26,32, 28,16]
-export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef,interp=1){
-  if(kind==='JINGEN' && f)return drawJingen(ctx,f,m,time,interp);
+export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef,interp=1,ballAway=false){
+  if(kind==='JINGEN' && f)return drawJingen(ctx,f,m,time,interp,jingenSheet());
   if(!urls[kind])return
   if(kind==='SIKONG_THUNDER' && f){
     drawSikong(ctx,load(kind),f,m,time,interp,load('thunder'))
@@ -131,7 +134,7 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   }
   if((kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN') && f){
     const mint=kind==='BOHE_CAT'
-    paintMotion(ctx,load(kind),load('flowMINT_KUN'),mint?BOHE_FRAMES:XIAOHEIZI_FRAMES,f,m,time,mint,interp,load('duo'),mint?undefined:load('skill'))
+    paintMotion(ctx,load(kind),load('flowMINT_KUN'),mint?BOHE_FRAMES:XIAOHEIZI_FRAMES,f,m,time,mint,interp,load('duo'),mint?undefined:load('skill'),ballAway)
     return
   }
   if(kind==='NAIWA_FROG' && f){
