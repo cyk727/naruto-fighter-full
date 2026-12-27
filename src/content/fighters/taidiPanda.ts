@@ -91,7 +91,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           hitstunFrames: 21,
           hitstopFrames: 3,
           knockbackX: 3.4,
-          launchY: 3.4,
+          launchY: 6.3,
           hitsGrounded: false,
           chakraGain: 0,
         },
@@ -112,7 +112,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
         nextMoves: ['A4', 'SKILL1', 'SKILL2', 'ULTIMATE'],
       },
       motions: [
-        { frame: 4, vx: 8.6 },
+        { frame: 4, vx: 5.0 },
         { frame: 10, vx: 3.2 },
       ],
       hitboxes: [
@@ -129,7 +129,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           hitstunFrames: 24,
           hitstopFrames: 4,
           knockbackX: 8.4,
-          launchY: 2.2,
+          launchY: 7.3,
           hitsGrounded: false,
           chakraGain: 0,
         },
@@ -150,7 +150,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
         nextMoves: ['A5', 'SKILL1', 'SKILL2', 'ULTIMATE'],
       },
       motions: [
-        { frame: 2, vx: 6.4, vy: 5.8 },
+        { frame: 2, vx: 4.0, vy: 5.8 },
         { frame: 9, vx: 3.0 },
       ],
       hitboxes: [

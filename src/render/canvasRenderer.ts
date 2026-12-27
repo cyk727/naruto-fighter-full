@@ -3,7 +3,7 @@ import { getEmoteDef, type EmoteId } from '../content/emotes';
 import { getIntroBanter, getVictoryBanter } from '../content/fighterBanter';
 import {drawBoheMoveVisual} from './fighters/bohe';
 import {drawSikongMoveVisual,drawThunderOrbProjectile} from './fighters/sikong';
-import {drawBambooCageOverlay,drawBambooSpearProjectile,drawTaidiMoveVisual} from './fighters/taidi';
+import {drawBambooGrove,drawBambooCageOverlay,drawBambooSpearProjectile,drawTaidiMoveVisual} from './fighters/taidi';
 import {drawBasketballProjectile,drawXiaoheiziMoveVisual} from './fighters/xiaoheizi';
 import type {MinionEntity, PlayerSlot} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
@@ -346,6 +346,12 @@ export class CanvasRenderer {
 
     const move = f.state === 'ATTACK' && f.currentMove ? cfg.moves[f.currentMove] : undefined;
     if (cfg.appearance && cfg.appearance !== 'PROTOTYPE') {
+      if (move?.visualStyle === 'BAMBOO_FOREST_SLASH') {
+        ctx.save();
+        ctx.translate(0, altitude);
+        drawBambooGrove(ctx, Math.max(0, f.stateFrame - 1 + interp));
+        ctx.restore();
+      }
       drawActor(ctx, cfg.appearance, worldFrame, f, move, interp);
     } else {
       this.drawPrototypeModel(ctx, f, cfg);
