@@ -161,7 +161,12 @@ function startMove(
   fighter.vz = 0;
 
   if (slot === 'A_EMPOWERED') {
+    // 若同时持有「大招强化普攻」与「技能强化普攻」，触发双层叠加增伤，并消耗技能层（大招层在觉醒期内持续保留供下次技能再叠！）
+    fighter.stackedEmpoweredActive =
+      fighter.empoweredBasicFrames > 0 && fighter.ultEmpoweredBasicFrames > 0;
     fighter.empoweredBasicFrames = 0;
+  } else {
+    fighter.stackedEmpoweredActive = false;
   }
 
   if (move.chakraCost > 0) {
@@ -193,10 +198,17 @@ function startMove(
   }
 
   if (move.grantEmpoweredBasicFrames && move.grantEmpoweredBasicFrames > 0) {
-    fighter.empoweredBasicFrames = Math.max(
-      fighter.empoweredBasicFrames,
-      move.grantEmpoweredBasicFrames
-    );
+    if (slot === 'ULTIMATE') {
+      fighter.ultEmpoweredBasicFrames = Math.max(
+        fighter.ultEmpoweredBasicFrames,
+        move.grantEmpoweredBasicFrames
+      );
+    } else {
+      fighter.empoweredBasicFrames = Math.max(
+        fighter.empoweredBasicFrames,
+        move.grantEmpoweredBasicFrames
+      );
+    }
   }
 
   // 歪瓜 1 技能·外挂：确定性随机三选一（无敌2.2s / 直接瞬身至敌人身后 / 加速5s）
@@ -372,9 +384,11 @@ function pickRequestedAttack(
 
   if (isJustPressed(bits, fighter.prevInputBits, InputBit.ATTACK) ||
       (allowHold && (bits & InputBit.HOLD_ATTACK))) {
-    // 若持有强化平A Buff，且当前允许起手或取消接强化平A，优先释放强化平A
+    // 若持有强化平A Buff（技能强化或大招持续强化），且当前允许起手或取消接强化平A，优先释放强化平A
+    const hasEmpowered =
+      fighter.empoweredBasicFrames > 0 || fighter.ultEmpoweredBasicFrames > 0;
     if (
-      fighter.empoweredBasicFrames > 0 &&
+      hasEmpowered &&
       config.moves.A_EMPOWERED &&
       (!allowed || allowed.includes('A_EMPOWERED') || allowed.includes('A1')) &&
       canUseMove(fighter, config, 'A_EMPOWERED')
@@ -590,6 +604,7 @@ export function stepFighterFSM(
   if (fighter.scrollArmorFrames > 0) fighter.scrollArmorFrames -= 1;
   if (fighter.skill2Stage2Frames > 0) fighter.skill2Stage2Frames -= 1;
   if (fighter.empoweredBasicFrames > 0) fighter.empoweredBasicFrames -= 1;
+  if (fighter.ultEmpoweredBasicFrames > 0) fighter.ultEmpoweredBasicFrames -= 1;
   if (fighter.berserkFrames > 0) fighter.berserkFrames -= 1;
   if (fighter.grabbedByTailFrames > 0) fighter.grabbedByTailFrames -= 1;
   if (fighter.bambooTrapFrames > 0) fighter.bambooTrapFrames -= 1;

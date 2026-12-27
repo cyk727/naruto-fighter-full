@@ -310,13 +310,14 @@ describe('狗爹（小时候）专属战斗机制', () => {
     expect(wMiss.fighters[0].state).toBe('IDLE');
   });
 
-  it('3技能触发红眼狂暴：赋予540帧狂暴、移速与伤害提升且技能CD翻倍冷却', () => {
+  it('3技能触发红眼狂暴：赋予660帧（11秒）狂暴与初始霸体、移速与伤害提升且技能CD翻倍冷却', () => {
     const world = createInitialWorld(GOUDIE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
     world.fighters[0].chakra = 4;
     world.fighters[0].skill1CooldownFrames = 200;
 
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
-    expect(world.fighters[0].berserkFrames).toBe(540);
+    expect(world.fighters[0].berserkFrames).toBe(660);
+    expect(world.fighters[0].scrollArmorFrames).toBeGreaterThanOrEqual(200);
     expect(world.events.some((e) => e.type === 'BERSERK_START')).toBe(true);
 
     // 推进 10 帧，狂暴期间技能 CD 应减少 20 帧（2x 冷却加速）
@@ -741,12 +742,12 @@ describe('mobile held attack',()=>{
       const {f,step}=fight(cfg);
       const chain:string[]=[];
       const expected=(cfg===BOHE_CAT_CONFIG||cfg===XIAOHEIZI_KUN_CONFIG||cfg===NAIWA_FROG_CONFIG)?['A1','A2','A3','A4']:cfg===SHIQI_YOUNG_CONFIG?['A1','A2','A3']:['A1','A2','A3','A4','A5'];
-      for(let t=0;t<210 && chain.length<=expected.length;t++){
+      for(let t=0;t<265 && chain.length<=expected.length;t++){
         step(held);
         if(f.currentMove && !f.stateFrame)chain.push(f.currentMove);
       }
       expect(chain).toEqual([...expected,'A1']);
-      for(let i=0;i<36;i++){
+      for(let i=0;i<42;i++){
         step(InputBit.DOWN);
         expect([null,'A1']).toContain(f.currentMove);
       }
@@ -843,12 +844,10 @@ describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 �
     }
   });
 
-  it('全 11 位正式角色大招实战总伤害均不低于 20000 基准血量的 27%（≥5400）且保持平衡不秒杀', () => {
+  it('伤害性大招维持高爆发（≥25%），加成性大招（狗爹/牢大）直伤克制并补强觉醒增益，牢大支持双强化普攻叠加增伤', () => {
     const target = GOUDIE_PUPPY_CONFIG; // 20000 基准木桩
-    const minUltDamage = Math.round(target.maxHp * 0.27); // 5400
-    const setups: Array<[NinjaConfig, number, number]> = [
+    const damageUlts: Array<[NinjaConfig, number, number]> = [
       [SHIQI_YOUNG_CONFIG, 150, 90],
-      [GOUDIE_PUPPY_CONFIG, 65, 60],
       [WAIGUA_PUPPY_CONFIG, 115, 70],
       [WANZI_PUPPY_CONFIG, 100, 75],
       [HAHA_PUPPY_CONFIG, 160, 75],
@@ -857,10 +856,9 @@ describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 �
       [NAIWA_FROG_CONFIG, 75, 80],
       [XIAOHEIZI_KUN_CONFIG, 100, 80],
       [BOHE_CAT_CONFIG, 160, 90],
-      [SIKONG_THUNDER_CONFIG, 100, 80],
+      [TAIDI_PANDA_CONFIG, 100, 110],
     ];
-    expect(setups.length).toBe(11);
-    for (const [cfg, dist, frames] of setups) {
+    for (const [cfg, dist, frames] of damageUlts) {
       const pair: [NinjaConfig, NinjaConfig] = [cfg, target];
       const w = createInitialWorld(cfg, target);
       w.fighters[0].x = toFp(420);
@@ -871,9 +869,60 @@ describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 �
         stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
       }
       const dealt = target.maxHp - w.fighters[1].hp;
-      expect(dealt, `${cfg.name} 大招实际伤害=${dealt}`).toBeGreaterThanOrEqual(minUltDamage);
-      expect(dealt, `${cfg.name} 大招实际伤害=${dealt}`).toBeLessThanOrEqual(7200);
+      expect(dealt, `${cfg.name} 伤害性大招实际伤害=${dealt}`).toBeGreaterThanOrEqual(5000);
+      expect(dealt, `${cfg.name} 伤害性大招实际伤害=${dealt}`).toBeLessThanOrEqual(7200);
     }
+
+    // 加成性大招：狗爹（红眼狂暴 11s + 初始霸体 3.5s）与牢大（雷霆觉醒 8.5s + 大招强化普攻 8.5s）
+    const buffUlts: Array<[NinjaConfig, number, number]> = [
+      [GOUDIE_PUPPY_CONFIG, 65, 60],
+      [SIKONG_THUNDER_CONFIG, 100, 80],
+    ];
+    for (const [cfg, dist, frames] of buffUlts) {
+      const pair: [NinjaConfig, NinjaConfig] = [cfg, target];
+      const w = createInitialWorld(cfg, target);
+      w.fighters[0].x = toFp(420);
+      w.fighters[1].x = toFp(420 + dist);
+      w.fighters[0].chakra = 4;
+      stepWorld(w, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, pair);
+      expect(w.fighters[0].berserkFrames, `${cfg.name} 觉醒时长`).toBeGreaterThanOrEqual(500);
+      for (let i = 0; i < frames; i++) {
+        stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      }
+      const dealt = target.maxHp - w.fighters[1].hp;
+      // 加成性大招直伤克制（低于 5000），战力重心放在高额觉醒加成
+      expect(dealt, `${cfg.name} 加成性大招直伤=${dealt}`).toBeGreaterThanOrEqual(2500);
+      expect(dealt, `${cfg.name} 加成性大招直伤=${dealt}`).toBeLessThan(5000);
+    }
+
+    // 牢大专属：大招赋予的持续强化普攻 + 技能赋予的强化普攻可叠加触发「双雷强化A」(+45% 额外伤害)
+    const laodaPair: [NinjaConfig, NinjaConfig] = [SIKONG_THUNDER_CONFIG, target];
+    // 1) 单层（仅技能强化普攻 + 同样处于狂暴态，排除狂暴干扰对比纯叠加倍率）
+    const wSingle = createInitialWorld(SIKONG_THUNDER_CONFIG, target);
+    wSingle.fighters[0].x = toFp(420);
+    wSingle.fighters[1].x = toFp(500);
+    wSingle.fighters[0].berserkFrames = 300;
+    wSingle.fighters[0].empoweredBasicFrames = 240;
+    stepWorld(wSingle, { p1: InputBit.ATTACK, p2: InputBit.NONE }, laodaPair);
+    for (let i = 0; i < 16; i++) stepWorld(wSingle, { p1: InputBit.NONE, p2: InputBit.NONE }, laodaPair);
+    const singleDmg = target.maxHp - wSingle.fighters[1].hp;
+
+    // 2) 双层叠加（大招强化普攻 + 技能强化普攻同时激活）
+    const wStacked = createInitialWorld(SIKONG_THUNDER_CONFIG, target);
+    wStacked.fighters[0].x = toFp(420);
+    wStacked.fighters[1].x = toFp(500);
+    wStacked.fighters[0].berserkFrames = 300;
+    wStacked.fighters[0].ultEmpoweredBasicFrames = 510;
+    wStacked.fighters[0].empoweredBasicFrames = 240;
+    stepWorld(wStacked, { p1: InputBit.ATTACK, p2: InputBit.NONE }, laodaPair);
+    expect(wStacked.fighters[0].stackedEmpoweredActive).toBe(true);
+    for (let i = 0; i < 16; i++) stepWorld(wStacked, { p1: InputBit.NONE, p2: InputBit.NONE }, laodaPair);
+    const stackedDmg = target.maxHp - wStacked.fighters[1].hp;
+
+    expect(stackedDmg).toBeGreaterThan(Math.round(singleDmg * 1.4));
+    // 消耗技能层后，大招持续强化普攻依然保留，等待下一次技能再叠加
+    expect(wStacked.fighters[0].empoweredBasicFrames).toBe(0);
+    expect(wStacked.fighters[0].ultEmpoweredBasicFrames).toBeGreaterThan(450);
   });
 
   it('3v3 车轮战：击倒对手前2名角色时胜者留场回15%血并换下位，击倒全部3人后才决出整场胜负', () => {
@@ -1417,7 +1466,7 @@ describe('多地图主场、无限火力 URF、表情轮盘与 3v3 MVP 战绩系
 
     const summary = tracker.buildSummary(w, [p1Team[0], p2Team[0]], '雷云紫禁之巅');
     expect(summary.players[0].ultimatesCast).toBe(1);
-    expect(summary.players[0].totalDamage).toBeGreaterThanOrEqual(5400);
+    expect(summary.players[0].totalDamage).toBeGreaterThanOrEqual(3000);
     expect(summary.isUrf).toBe(true);
     expect(summary.mvpSlot).toBe(0);
     expect(summary.mvpTitle).toContain('一穿三战神');

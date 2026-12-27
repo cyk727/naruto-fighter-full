@@ -368,8 +368,12 @@ export interface FighterEntity {
   skill2Stage2Frames: number;
   /** 当前是否处于丢刀/无武器状态（如拾柒 1 技能飞刀未回收） */
   weaponDropped: boolean;
-  /** 捡起掉落武器后获得的强化平A剩余有效帧数 */
+  /** 捡起掉落武器或释放技能后获得的强化平A剩余有效帧数 */
   empoweredBasicFrames: number;
+  /** 奥义赋予的持续强化平A剩余有效帧数（如牢大雷霆觉醒，可与技能强化平A叠加增伤） */
+  ultEmpoweredBasicFrames: number;
+  /** 当前正在释放的强化平A是否处于双层叠加增伤态 */
+  stackedEmpoweredActive: boolean;
   /** 红眼狂暴/觉醒状态剩余帧数 */
   berserkFrames: number;
   /** 被抓取/尾巴缠绕控制的剩余帧数 */

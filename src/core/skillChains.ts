@@ -16,11 +16,11 @@ export const chains: Record<string,Route> = {
   goudie_puppy: {to:'SKILL1',label:'合围',earliest:12,tip:'2技缠住对手 → 1技合围，两只小狗收窄冲锋路线，夹击被缠住的目标。'},
   waigua_puppy: {to:'SKILL2',label:'疾冰',earliest:6,tip:'1技开外挂 → 2技疾冰，冰雾飞得更快、更远。'},
   wanzi_puppy: {to:'SKILL1',label:'滚压',earliest:12,tip:'2技缠住对手 → 1技滚压，雪球贴近出手，减速碾压。'},
-  haha_puppy: {to:'SKILL2',label:'追扑',earliest:12,tip:'1技吐口水 → 2技追扑，借前冲多扑一段。扑空仍可接扫尾。'},
+  haha_puppy: {to:'SKILL2',label:'追扑',earliest:16,tip:'1技吐口水 → 2技追扑，借前冲多扑一段。扑空仍可接扫尾。'},
   gouye_puppy: {to:'SKILL2',label:'滚扑',earliest:11,tip:'1技滚撞命中 → 提前按 2 技，收球后顺势前扑抓取。'},
   goujun_bear: {to:'SKILL1',label:'反吸',earliest:4,tip:'2技格挡成功 → 立即接 1 技，转向对手用帽子反吸。'},
   naiwa_frog: {to:'SKILL1',label:'反弹',earliest:11,tip:'2技长舌拉中 → 提前接 1 技，用肚皮把拉回的对手弹飞。'},
-  xiaoheizi_kun: {to:'SKILL1',label:'跟球',earliest:12,tip:'2技拍球 → 1技跟球，向前多踏一步，接铁山靠。'},
+  xiaoheizi_kun: {to:'SKILL1',label:'跟球',earliest:16,tip:'2技拍球 → 1技跟球，向前多踏一步，接铁山靠。'},
   bohe_cat: {to:'SKILL2',label:'回旋',earliest:14,tip:'1技冲锋命中 → 2技回旋，转向对手起旋，之后仍可用摇杆控制。'},
   sikong_thunder: {to:'SKILL2',label:'回雷',earliest:11,tip:'1技突进命中 → 2技回雷，穿过对手后转身发射雷球。'},
   taidi_panda: {to:'SKILL2',label:'踏竹',earliest:14,tip:'1技竹牢困住对手 → 2技踏竹，向竹牢迈进再炸气。距离太远时仍需先走近。'},
@@ -50,7 +50,7 @@ export function readyLink(w:WorldState,f:FighterEntity):Route|undefined{
       return enemy.grabbedByTailFrames>0 && f.moveHitIds.length ? route : undefined;
     case 'goujun_bear':return f.moveGrantedGuardChakra ? route : undefined;
     case 'taidi_panda':return enemy.bambooTrapFrames>0 ? route : undefined;
-    case 'haha_puppy': case 'xiaoheizi_kun':return f.stateFrame>=8 ? route : undefined;
+    case 'haha_puppy': case 'xiaoheizi_kun':return f.stateFrame>=15 ? route : undefined;
     case 'waigua_puppy':return route;
     default:return f.moveHitIds.length && (enemy.state==='HITSTUN'||enemy.state==='AIRBORNE') ? route : undefined;
   }

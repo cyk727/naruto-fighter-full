@@ -60,6 +60,8 @@ export class CanvasRenderer {
   private prevMinions = new Map<number, { x: number; y: number; z: number }>();
   private turnPulse = [0, 0];
   private landPulse = [0, 0];
+  private scrollCastPulse = [0, 0];
+  private scrollCastColor: [string, string] = ['#facc15', '#facc15'];
   private lastSnapFrame = -1;
   private frozenStep = false;
   private lastRenderWorldFrame = -1;
@@ -134,6 +136,13 @@ export class CanvasRenderer {
       }
       if (this.turnPulse[slot] > 0) this.turnPulse[slot] -= 1;
       if (this.landPulse[slot] > 0) this.landPulse[slot] -= 1;
+      if (this.scrollCastPulse[slot] > 0) this.scrollCastPulse[slot] -= 1;
+    }
+    for (const ev of world.events) {
+      if (ev.type === 'SCROLL_CAST') {
+        this.scrollCastPulse[ev.slot] = 11;
+        this.scrollCastColor[ev.slot] = getScrollDef(ev.scrollId).color;
+      }
     }
     this.camera.update(world, 960, world.events);
     this.vfx.update();
@@ -356,6 +365,53 @@ export class CanvasRenderer {
       ctx.scale(1 / Math.sqrt(landScaleY), landScaleY);
     }
 
+    // 秘卷结印蓄力动作（9 帧后倾聚气结印）+ 释放瞬间前推掌势动作（11 帧顺滑回弹，告别僵硬站桩）
+    if (f.scrollWindupFrames > 0) {
+      const scroll = getScrollDef(f.scrollId);
+      const charge = Math.max(0, Math.min(1, 1 - (f.scrollWindupFrames - interp) / SCROLL_WINDUP_FRAMES));
+      const ease = Math.sin(charge * Math.PI * 0.5);
+      // 脚底旋转结印法阵
+      ctx.save();
+      ctx.scale(1, 0.32);
+      ctx.strokeStyle = scroll.color;
+      ctx.globalAlpha = 0.45 + 0.45 * charge;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 32 + 12 * (1 - charge), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.rotate(worldFrame * 0.22);
+      ctx.strokeRect(-22, -22, 44, 44);
+      ctx.restore();
+      // 上升查克拉丝带
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = scroll.color;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const ang = worldFrame * 0.24 + i * (Math.PI / 2);
+        const rx = Math.cos(ang) * (28 - 10 * charge);
+        const ry0 = -8 - ((worldFrame * 4 + i * 18) % 62);
+        ctx.globalAlpha = 0.65;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry0 + 16);
+        ctx.lineTo(rx * 0.65, ry0);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // 蓄力屈膝后仰结印姿态
+      const tremble = Math.sin(worldFrame * 1.4) * 1.2 * charge;
+      ctx.translate(-6 * ease + tremble, 0);
+      ctx.rotate(-0.12 * ease);
+      ctx.scale(1 + 0.08 * ease, 1 - 0.11 * ease);
+    } else if (this.scrollCastPulse[f.slot] > 0) {
+      const sp = Math.max(0, this.scrollCastPulse[f.slot] - interp);
+      const su = sp / 11;
+      const snap = Math.sin(su * Math.PI) * su;
+      ctx.translate(13 * snap, -7 * snap);
+      ctx.rotate(0.14 * snap);
+      ctx.scale(1 - 0.06 * snap, 1 + 0.1 * snap);
+    }
+
     // 受击前 3 帧高光受击冲击闪光
     if ((f.state === 'HITSTUN' || f.state === 'AIRBORNE') && f.stateFrame <= 2) {
       ctx.save();
@@ -371,10 +427,16 @@ export class CanvasRenderer {
       ctx.restore();
     }
 
-    if (armored || f.berserkFrames || f.protectionActive || f.empoweredBasicFrames) {
+    const hasStackedEmpowered =
+      (f.empoweredBasicFrames > 0 && f.ultEmpoweredBasicFrames > 0) || f.stackedEmpoweredActive;
+    if (armored || f.berserkFrames || f.protectionActive || f.empoweredBasicFrames || f.ultEmpoweredBasicFrames) {
       ctx.save();
-      const color=f.berserkFrames||f.protectionActive?'#ff4637':'#ffbf49';
-      const radius=74+Math.sin(worldFrame*.24)*6;
+      const color = hasStackedEmpowered
+        ? '#c084fc'
+        : f.berserkFrames || f.protectionActive
+          ? '#ff4637'
+          : '#ffbf49';
+      const radius = (hasStackedEmpowered ? 84 : 74) + Math.sin(worldFrame * 0.24) * 6;
       const aura=ctx.createRadialGradient(0,-48,8,0,-48,radius);
       aura.addColorStop(0,color+'cc');
       aura.addColorStop(.62,color+'52');
@@ -396,6 +458,38 @@ export class CanvasRenderer {
       drawActor(ctx, cfg.appearance, worldFrame, f, move, interp);
     } else {
       this.drawPrototypeModel(ctx, f, cfg);
+    }
+
+    // 秘卷结印胸前光印 / 释放瞬间前推印纹冲击环
+    if (f.scrollWindupFrames > 0) {
+      const scroll = getScrollDef(f.scrollId);
+      const charge = Math.max(0, Math.min(1, 1 - (f.scrollWindupFrames - interp) / SCROLL_WINDUP_FRAMES));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(18, -48);
+      ctx.fillStyle = scroll.color;
+      ctx.globalAlpha = 0.5 + 0.45 * charge;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7 + 8 * charge, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('印', 0, 0);
+      ctx.restore();
+    } else if (this.scrollCastPulse[f.slot] > 0) {
+      const sp = Math.max(0, this.scrollCastPulse[f.slot] - interp);
+      const prog = 1 - sp / 11;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = this.scrollCastColor[f.slot];
+      ctx.globalAlpha = (1 - prog) * 0.9;
+      ctx.lineWidth = 3.5 * (1 - prog * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(26 + prog * 28, -46, 10 + prog * 18, 22 + prog * 26, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // 寒冰减速结霜蓝雾覆层

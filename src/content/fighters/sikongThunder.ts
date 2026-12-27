@@ -285,7 +285,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
       ],
     }),
 
-    // 3技能（奥义）·雷霆万钧（4 豆全程无敌升空变身雷霆之王：5 雷鼓天雷轰顶 + 落地雷爆 + 8 秒雷霆觉醒！）
+    // 3技能（加成性奥义）·雷霆万钧（4 豆全程无敌升空变身雷霆之王：适中天雷轰炸 + 8.5 秒雷霆觉醒 + 8.5 秒大招强化普攻，可与技能强化普攻双层叠加 +45% 伤害！）
     ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·雷霆万钧',
@@ -294,8 +294,8 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
       chakraCost: 4,
       visualStyle: 'THUNDER_ASCEND',
       invulnWindow: { startFrame: 0, endFrame: 54 },
-      grantBerserkFrames: Math.round(5.5 * FIXED_FPS),
-      grantEmpoweredBasicFrames: 5 * FIXED_FPS,
+      grantBerserkFrames: Math.round(8.5 * FIXED_FPS),
+      grantEmpoweredBasicFrames: Math.round(8.5 * FIXED_FPS),
       motions: [
         { frame: 4, vx: 2.0, vy: 11.5 },
         { frame: 34, vx: 7.5, vy: -14.5 },
@@ -310,7 +310,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           width: 240,
           height: 285,
           zHalfWidth: 96,
-          damage: 1520,
+          damage: 1050,
           hitstunFrames: 30,
           hitstopFrames: 4,
           knockbackX: 2.0,
@@ -327,7 +327,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           width: 270,
           height: 295,
           zHalfWidth: 108,
-          damage: 1660,
+          damage: 1150,
           hitstunFrames: 32,
           hitstopFrames: 4,
           knockbackX: 2.4,
@@ -344,7 +344,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           width: 310,
           height: 195,
           zHalfWidth: 120,
-          damage: 2120,
+          damage: 1550,
           hitstunFrames: 36,
           hitstopFrames: 8,
           knockbackX: 13.5,

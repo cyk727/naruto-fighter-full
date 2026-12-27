@@ -118,7 +118,7 @@ function drawPlayerBar(
   ctx.textAlign = side === 'left' ? 'left' : 'right';
   const tag = isLocal ? ' [你]' : '';
   const thrust=!!reachableDagger(fighter,world.groundItems);
-  const statusTag = thrust ? ' · ★瞬刺就绪' : fighter.berserkFrames > 0
+  const statusTag = thrust ? ' · ★瞬刺就绪' : fighter.empoweredBasicFrames > 0 && fighter.ultEmpoweredBasicFrames > 0 ? ` · ★★双雷强化A叠加 ${Math.ceil(fighter.ultEmpoweredBasicFrames / FIXED_FPS)}s` : fighter.berserkFrames > 0
     ? ` · ★红眼狂暴 ${Math.ceil(fighter.berserkFrames / FIXED_FPS)}s`
     : fighter.speedBoostFrames > 0
       ? ` · ⚡外挂加速 ${Math.ceil(fighter.speedBoostFrames / FIXED_FPS)}s`

@@ -2,6 +2,7 @@ import {
   ARENA_MAX_X,
   ARENA_MIN_X,
   BERSERK_DAMAGE_PCT,
+  EMPOWERED_STACK_BONUS_PCT,
   KNOCKDOWN_BASE_FRAMES,
   MAX_CHAKRA,
   PROTECTION_DAMAGE_THRESHOLD,
@@ -254,14 +255,18 @@ function applyHitToDefender(
   // 抓取技（如狗爹 2 技能尾巴缠绕）可无视普通霸体
   const armored = payload.isGrab || payload.breaksArmor ? false : hasSuperArmor(defender, defenderConfig);
 
-  // 连击伤害补正（每多 1 Hit 衰减 8%，保底 40%）+ 红眼狂暴增伤
+  // 连击伤害补正（每多 1 Hit 衰减 8%，保底 40%）+ 红眼狂暴/觉醒增伤 + 牢大双强化普攻叠加增伤
   const nextCombo = armored ? defender.comboCount : defender.comboCount + 1;
   const scalePct = Math.max(40, 100 - Math.max(0, nextCombo - 1) * 8);
   const armorPct = armored ? 75 : 100;
   const berserkPct = attacker.berserkFrames > 0 ? BERSERK_DAMAGE_PCT : 100;
+  const stackPct =
+    attacker.currentMove === 'A_EMPOWERED' && attacker.stackedEmpoweredActive
+      ? EMPOWERED_STACK_BONUS_PCT
+      : 100;
   const finalDamage = Math.max(
     1,
-    Math.trunc((payload.damage * scalePct * armorPct * berserkPct) / 1000000)
+    Math.trunc((payload.damage * scalePct * armorPct * berserkPct * stackPct) / 100000000)
   );
 
   defender.hp = Math.max(0, defender.hp - finalDamage);

@@ -594,8 +594,8 @@ export function computeAiInput(
           return tapAction(ai, InputBit.SCROLL);
         }
 
-        // 4.2 强化平A 取消派生（拾柒 / 牢大：优先消耗免费强化 A 打满伤害再接技能！）
-        if (ai.empoweredBasicFrames > 0 && cw.nextMoves.includes('A_EMPOWERED')) {
+        // 4.2 强化平A 取消派生（拾柒 / 牢大：优先消耗免费强化 A 或双雷叠加强化 A 打满伤害！）
+        if ((ai.empoweredBasicFrames > 0 || ai.ultEmpoweredBasicFrames > 0) && cw.nextMoves.includes('A_EMPOWERED')) {
           return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, InputBit.ATTACK);
         }
 
@@ -716,7 +716,7 @@ export function computeAiInput(
       if (!aiArmorActive && moveHasSuperArmor(aiCfg.moves.SKILL1) && ai.skill1CooldownFrames === 0) {
         return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.SKILL1);
       }
-      if (ai.empoweredBasicFrames > 0 && aiCfg.moves.A_EMPOWERED) {
+      if ((ai.empoweredBasicFrames > 0 || ai.ultEmpoweredBasicFrames > 0) && aiCfg.moves.A_EMPOWERED) {
         return steerTowardX(ai.x, opp.x, toFp(4)) | tapAction(ai, InputBit.ATTACK);
       }
       // 6.25 武神无霸体/无格挡应对时：比拼出招前摇帧，我方平A起手更快就直接「抢招打断」（秘卷有9帧蓄力，贴脸受威胁时不硬拍秘卷）！
@@ -1025,9 +1025,9 @@ export function computeAiInput(
       }
     }
 
-    // 9.4 强化平A（拾柒捡刀后）近中距离直接霸体瞬刺起手！
+    // 9.4 强化平A（拾柒捡刀后 / 牢大技能或大招叠加双雷）近中距离直接霸体瞬刺/雷掌起手！
     if (
-      ai.empoweredBasicFrames > 0 &&
+      (ai.empoweredBasicFrames > 0 || ai.ultEmpoweredBasicFrames > 0) &&
       aiCfg.moves.A_EMPOWERED &&
       alignedZ &&
       absDx <= getMoveReachFp(aiCfg.moves.A_EMPOWERED)

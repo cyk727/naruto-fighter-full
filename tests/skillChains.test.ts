@@ -81,3 +81,20 @@ it('requires a successful guard, grab or hit for conditional routes',()=>{
     }
   }
 });
+
+it('spawns projectiles before linking for haha_puppy and xiaoheizi_kun',()=>{
+  for(const [id,first,second,kind] of [
+    ['haha_puppy',B.SKILL1,B.SKILL2,'DROOL_SHOT'],
+    ['xiaoheizi_kun',B.SKILL2,B.SKILL1,'BASKETBALL'],
+  ] as const){
+    const {step,w}=match(id,220);
+    let spawned=false, linked=false;
+    for(let t=0;t<45;t++){
+      step(t===0?first:t===5?second:0);
+      if(w.projectiles.some(p=>p.kind===kind)) spawned=true;
+      if(w.events.some(e=>e.type==='SKILL_LINK')) linked=true;
+    }
+    expect(spawned,`${id} should spawn ${kind} before linking`).toBe(true);
+    expect(linked,`${id} should still trigger SKILL_LINK`).toBe(true);
+  }
+});

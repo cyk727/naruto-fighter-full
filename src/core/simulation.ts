@@ -73,6 +73,8 @@ function createFighter(
     skill2Stage2Frames: 0,
     weaponDropped: false,
     empoweredBasicFrames: 0,
+    ultEmpoweredBasicFrames: 0,
+    stackedEmpoweredActive: false,
     berserkFrames: 0,
     grabbedByTailFrames: 0,
     bambooTrapFrames: 0,
@@ -614,6 +616,8 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.skill2Stage2Frames);
     mix(f.weaponDropped ? 1 : 0);
     mix(f.empoweredBasicFrames);
+    mix(f.ultEmpoweredBasicFrames);
+    mix(f.stackedEmpoweredActive ? 1 : 0);
     mix(f.berserkFrames);
     mix(f.grabbedByTailFrames);
     mix(f.bambooTrapFrames);

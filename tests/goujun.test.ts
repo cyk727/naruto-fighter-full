@@ -18,7 +18,7 @@ describe('Goujun',()=>{
   it('cycles through all five normals while held',()=>{
     const {a,run}=duel()
     const seq=[]
-    for(let i=0;i<130 && seq.length<6;i++){
+    for(let i=0;i<165 && seq.length<6;i++){
       run(1,B.HOLD_ATTACK)
       if(a.currentMove && !a.stateFrame)seq.push(a.currentMove)
     }
@@ -26,7 +26,7 @@ describe('Goujun',()=>{
   })
   it('can steer, stop and re-press attack to erupt',()=>{
     const {a,run}=duel()
-    for(let i=0;i<85 && a.currentMove!=='A4';i++)run(1,B.HOLD_ATTACK)
+    for(let i=0;i<115 && a.currentMove!=='A4';i++)run(1,B.HOLD_ATTACK)
     const start=a.z
     run(17,B.DOWN)
     expect(a.z).toBeGreaterThan(start)

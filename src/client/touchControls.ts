@@ -82,7 +82,7 @@ export class TouchControls {
       this.rotated = isCoarsePointer && innerHeight > innerWidth;
       document.body.classList.toggle('landscape-turn',this.rotated);
       const height = this.rotated ? innerWidth : innerHeight;
-      document.body.style.setProperty('--pad-scale',String(Math.min(1,Math.max(.68,height/425))));
+      document.body.style.setProperty('--pad-scale',String(Math.min(1.18,Math.max(.84,height/360))));
       this.resetAllInputs();
     };
     layout();
@@ -354,17 +354,21 @@ export class TouchControls {
       this.btnScroll.el.style.borderColor = windup ? '#fde047' : fighter.scrollCooldownFrames === 0 ? def.color : '';
     }
 
-    // 普攻键同步：无刀禁平A / 强化平A 就绪
+    // 普攻键同步：无刀禁平A / 双雷叠加强化A / 强化平A 就绪
     const atkLabel = this.btnAttack.el.querySelector('.btn-label');
     const thrust = !!reachableDagger(fighter, world.groundItems);
+    const hasAnyEmpowered = fighter.empoweredBasicFrames > 0 || fighter.ultEmpoweredBasicFrames > 0;
+    const hasStacked = fighter.empoweredBasicFrames > 0 && fighter.ultEmpoweredBasicFrames > 0;
     this.btnAttack.el.classList.toggle('disabled', fighter.weaponDropped && !thrust);
-    this.btnAttack.el.classList.toggle('empowered', thrust || !fighter.weaponDropped && fighter.empoweredBasicFrames > 0);
+    this.btnAttack.el.classList.toggle('empowered', thrust || (!fighter.weaponDropped && hasAnyEmpowered));
     if (atkLabel) {
       const text = thrust ? '瞬刺' : fighter.weaponDropped
         ? '无刀'
-        : fighter.empoweredBasicFrames > 0
-          ? '强化A'
-          : (this.btnAttack.el.classList.contains('pressed') || this.btnAttack.el.classList.contains('kbd-pressed')) ? '连招' : '普攻';
+        : hasStacked
+          ? '双雷A'
+          : hasAnyEmpowered
+            ? '强化A'
+            : (this.btnAttack.el.classList.contains('pressed') || this.btnAttack.el.classList.contains('kbd-pressed')) ? '连招' : '普攻';
       if(atkLabel.textContent!==text)atkLabel.textContent=text;
     }
 

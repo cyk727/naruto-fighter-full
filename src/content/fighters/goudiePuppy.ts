@@ -319,7 +319,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
       ],
     }),
 
-    // 3技能（奥义）：触发红眼并狂暴（爆发猩红冲击波 + 9 秒红眼狂暴变身）
+    // 3技能（加成性奥义）：触发红眼并狂暴（爆发猩红冲击波 + 11 秒强力红眼狂暴 + 3.5 秒初始霸体）
     ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·红眼狂暴',
@@ -328,7 +328,8 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
       chakraCost: 4,
       visualStyle: 'BERSERK_ROAR',
       invulnWindow: { startFrame: 0, endFrame: 38 },
-      grantBerserkFrames: 9 * FIXED_FPS,
+      grantBerserkFrames: 11 * FIXED_FPS,
+      grantSuperArmorFrames: Math.round(3.5 * FIXED_FPS),
       motions: [],
       hitboxes: [
         {
@@ -340,7 +341,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           width: 220,
           height: 150,
           zHalfWidth: 95,
-          damage: 4780,
+          damage: 3100,
           hitstunFrames: 34,
           hitstopFrames: 8,
           knockbackX: 8.5,

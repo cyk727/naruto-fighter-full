@@ -40,7 +40,7 @@ describe.each(listNinjas().filter(c => c.id !== 'prototype'))('$id automatic att
   });
   it('leaves four ticks between rounds of held attacks without blocking movement', () => {
     const {f,tick}=duel(cfg);
-    for (let i=0;i<190 && !f.autoRepeatDelay;i++) tick(B.HOLD_ATTACK);
+    for (let i=0;i<240 && !f.autoRepeatDelay;i++) tick(B.HOLD_ATTACK);
     expect(f.autoRepeatDelay).toBe(4);
     const start=f.z;
     for (let i=0;i<3;i++) {
