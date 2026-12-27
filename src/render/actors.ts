@@ -136,13 +136,21 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     // 舒展自然的奔跑步频（与 120Hz 亚帧位置严格同相，告别急促小碎步）
     lift=boy ? 3-3*Math.cos((tFrac-4)*Math.PI/8) : 3.5+3.5*Math.sin(tFrac*Math.PI/12)
     tilt=boy ? 4.5 : 3*Math.sin(tFrac*Math.PI/12)
-    if(style==='DASH'){id=!active?25:recovering?27:[42,26,43,3][Math.floor(tPose/3)%4];tilt=9;stretch=.95}
+    if(style==='DASH'){id=!active?25:recovering?27:[42,26,43,3][Math.floor((tPose-start)/5)%4];tilt=9;stretch=.95}
     else if(boy&&f?.weaponDropped)id=[42,26,43,27][step]
   }else if(m){
     // 0..15 original sheet, 16..31 handoff and recovery poses（姿态严格对齐 tPose 避免 120Hz 提前 1 帧跳变）
     const a=tPose/start,b=(tPose-start)/(end-start+1),c=(tPose-end-1)/Math.max(1,m.totalFrames-end-1)
-    const sample=(seq:number[],q:number)=>seq[Math.max(0,Math.min(seq.length-1,Math.floor(q*seq.length)))]
-    const sequence=(wind:number[],hit:number[],exit:number[])=>!active?sample(wind,a):!recovering?sample(hit,b):sample(exit,c)
+    // Hold the silhouette for at least three ticks where the phase allows it.
+    // Always show the first contact pose and the end of a longer recovery.
+    const sample=(seq:number[],q:number,duration:number)=>{
+      const count=Math.min(seq.length,Math.max(1,Math.floor(duration/3)))
+      const step=Math.max(0,Math.min(count-1,Math.floor(q*count)))
+      return seq[count===1?0:Math.round(step*(seq.length-1)/(count-1))]
+    }
+    const sequence=(wind:number[],hit:number[],exit:number[])=>!active
+      ? sample(wind,a,start)
+      : !recovering ? sample(hit,b,end-start+1) : sample(exit,c,m.totalFrames-end-1)
     switch(style){
       case 'DAGGER_THRUST':case 'DAGGER_EMPOWERED':id=sequence([32,17,5,18],[19,35,6],[34,18,25,32,16,4]);break
       case 'DAGGER_UPSLASH':id=sequence([35,36,33,20,9],[37,21,7],[38,22,8,5,32]);break
@@ -151,11 +159,11 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
       case 'ULTIMATE':id=sequence([12,44,30,45,46],[47,31,15],[15,47,46,45,30,12,idle]);break
       case 'BROTHERS_BRAWL':
         id=sequence([16,44,45,18,46],[47,39,7,23,42,43,38,7],[20,27,21,16])
-        lift=30*Math.sin(Math.PI*Math.min(1,t/start))
+        lift=24*Math.sin(Math.PI*Math.min(1,tFrac/start))
         break
       case 'PUPPY_POUNCE':
         id=sequence([36,17,5,37],m.id==='A5'?[18,19,38,7,15]:m.id==='A4'?[18,6,38,7,19]:[6,38,19,7],[39,20,27,36,21,16])
-        lift=24*Math.sin(Math.PI*Math.max(0,Math.min(1,(t-start+1)/(end-start+3))))
+        lift=17*Math.sin(Math.PI*Math.max(0,Math.min(1,(tFrac-start+1)/(end-start+3))))
         break
       case 'TAIL_SWEEP':case 'TAIL_GRAB':id=sequence([39,21,40,24],[25,10,41],[26,27,36,21,16]);break
       case 'CLAW_FLURRY':id=sequence([26,17,22,42],[43,9,8,42,23,43,9],[42,22,39,20,21,16]);break
@@ -246,35 +254,22 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   ctx.save()
   if(rolling){
     ctx.translate(0,-height/2)
-    ctx.rotate((tFrac-5)*.42)
+    ctx.rotate((tFrac-5)*.29)
     ctx.translate(0,height/2)
   }
   ctx.imageSmoothingEnabled=true
   ctx.imageSmoothingQuality=isMobileDevice?'low':'high'
-  const paint=(dx:number)=>{
-    ctx.save()
-    if(!rolling){
-      ctx.translate(dx,0)
-      ctx.scale(1/Math.sqrt(stretch),stretch)
-      ctx.translate(0,-height/2)
-      ctx.rotate(tilt*Math.PI/180)
-      ctx.translate(0,height/2)
-    }
-    ctx.drawImage(sheet,(sx-pad)*ratio,(sy-pad)*ratio,(w+pad*2)*ratio,(h+pad*2)*ratio,rolling?left+dx:left,top,width,height)
-    ctx.restore()
+  if(!rolling){
+    ctx.scale(1/Math.sqrt(stretch),stretch)
+    ctx.translate(0,-height/2)
+    ctx.rotate(tilt*Math.PI/180)
+    ctx.translate(0,height/2)
   }
-  const fastDash=style==='DASH'||style==='DAGGER_EMPOWERED'||style==='BROTHERS_BRAWL'
-  if(fastDash&&m&&active&&!recovering){
-    ctx.save()
-    ctx.globalAlpha*=.14
-    paint(-24)
-    ctx.restore()
-  }
-  if(!isMobileDevice&&!walking){
+  if(!isMobileDevice&&!walking&&!m){
     ctx.shadowColor='rgba(6,12,30,.75)'
     ctx.shadowOffsetY=2
     ctx.shadowBlur=6
   }
-  paint(0)
+  ctx.drawImage(sheet,(sx-pad)*ratio,(sy-pad)*ratio,(w+pad*2)*ratio,(h+pad*2)*ratio,left,top,width,height)
   ctx.restore()
 }

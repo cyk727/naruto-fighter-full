@@ -56,6 +56,7 @@ export class CanvasRenderer {
   private turnPulse = [0, 0];
   private landPulse = [0, 0];
   private lastSnapFrame = -1;
+  private frozenStep = false;
   private lastRenderWorldFrame = -1;
   private lastRenderInterp = 0;
 
@@ -83,6 +84,7 @@ export class CanvasRenderer {
    */
   public captureSnapshot(world: WorldState): void {
     this.lastSnapFrame = world.frame;
+    this.frozenStep = world.hitstopFrames > 0;
     for (const slot of [0, 1] as const) {
       const f = world.fighters[slot];
       this.prevFighters[slot] = { x: f.x, y: f.y, z: f.z, facing: f.facing, ninjaId: f.ninjaId };
@@ -150,7 +152,7 @@ export class CanvasRenderer {
 
     // 顿帧定格或帧跳变时直接锁定最新逻辑帧；同一逻辑帧内强制插值单调递增，杜绝 120Hz 回跳卡顿
     let interp =
-      world.hitstopFrames > 0 || world.frame - this.lastSnapFrame !== 1
+      this.frozenStep || world.hitstopFrames > 0 || world.frame - this.lastSnapFrame !== 1
         ? 1
         : Math.max(0, Math.min(1, alpha));
     if (world.frame === this.lastRenderWorldFrame) {
@@ -406,13 +408,14 @@ export class CanvasRenderer {
         if (cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
           ctx.save();
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
+          const fxTime=Math.max(0,f.stateFrame-1+interp);
           if(cfg.appearance==='BOHE_CAT'){
-            drawBoheMoveVisual(ctx,move.visualStyle,f.stateFrame);
+            drawBoheMoveVisual(ctx,move.visualStyle,fxTime);
           }else if(cfg.appearance==='XIAOHEIZI_KUN'){
-            drawXiaoheiziMoveVisual(ctx,move.visualStyle,f.stateFrame,f.facing,start,end);
+            drawXiaoheiziMoveVisual(ctx,move.visualStyle,fxTime,f.facing,start,end);
           }else if(cfg.appearance==='SIKONG_THUNDER'){
-            drawSikongMoveVisual(ctx,move.visualStyle,f.stateFrame);
-          }else if (!paintSkill(ctx, move, f.stateFrame))
+            drawSikongMoveVisual(ctx,move.visualStyle,fxTime);
+          }else if (!paintSkill(ctx, move, fxTime))
             this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
           ctx.restore();
         }

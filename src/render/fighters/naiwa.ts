@@ -124,7 +124,7 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
     height=t<4?.94:1.05
   }else switch(m?.visualStyle){
     case 'FROG_PALM':
-      id=t<3?4:t<5?31:t<11?5:1
+      id=t<5?4:t<12?5:1
       x=14*Math.sin(Math.PI*unit(tf/13))
       tilt=t<4?-.08:t<11?.11:.02
       height=t<4?.95:t<11?1.05:1
@@ -142,12 +142,12 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       height=t<4?.92:t<11?1.09:t<15?.88:1
       pulse(c,(tf-11)/12,23,-3,88,.24);break
     case 'TONGUE_PULL':
-      id=t<3?4:t<5?17:t<21?12:t<24?17:1
+      id=t<5?17:t<21?12:t<25?17:1
       tilt=t<4?-.07:t<18?.08:0
       height=t<4?.94:t<12?1.06:1;break
     case 'BELLY_BOUNCE':
       id=t<4?16:t<9?17:t<16?18:t<24?19:t<27?18:t<30?16:1
-      height=tf<16?.95+.07*Math.sin(tf*.45):t<24?1.12:1
+      height=tf<16?.96+.05*Math.sin(tf*.36):t<24?1.12:1
       tilt=t<16?-.05:.08
       if(t>=2&&t<16){
         c.strokeStyle=f.moveGrantedGuardChakra?'#fffdeb':'#99ffc7'
@@ -158,12 +158,12 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
     case 'FROG_LAUGH':
       if(t<10){id=t<4?16:t<7?20:21;height=.94+.04*unit(tf/10)}
       else if(t<44){
-        id=[22,24,21,23][Math.floor((t-10)%12/3)]
+        id=[22,24,21,23][Math.floor((t-10)%20/5)]
         y=-5*Math.abs(Math.sin((tf-10)*Math.PI/6))
-        x=Math.sin(tf*1.4)*2
+        x=Math.sin(tf*.52)*1.2
         height=1+.06*Math.sin((tf-10)*.7)
       }else{
-        id=[25,26,27,27,26,25,28,29,30,31][Math.floor((t-44)/2)]??31
+        id=[25,26,27,28,29,30,31][Math.floor((t-44)/3)]??31
         y=-12*Math.sin(Math.PI*unit((tf-58)/6))
         height=1.06
       }

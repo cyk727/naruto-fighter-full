@@ -105,7 +105,7 @@ export function drawBoheMoveVisual(
     for(let j=0;j<count;j++){
       const v=((j+age*.082)%count)/count;
       const r=radius*(big ? .32+.72*v*v:.7+.28*Math.sin(Math.PI*v));
-      const phase=age*.44+j*2.4;
+      const phase=age*.29+j*2.4;
       ctx.save();
       ctx.translate(Math.sin(phase)*v*7,-v*h);
       ctx.rotate(.12*Math.sin(phase*.45));
@@ -122,7 +122,7 @@ export function drawBoheMoveVisual(
       ctx.closePath();ctx.fill();ctx.restore();
     }
     for(let j=0;j<(big?12:6);j++){
-      const v=(age*.032+j*.381)%1, a=j*2.4+age*.29;
+      const v=(age*.023+j*.381)%1, a=j*2.4+age*.21;
       ctx.save();
       ctx.translate(Math.cos(a)*radius*(.58+.68*v),-h*v+Math.sin(a)*9);
       ctx.rotate(a);ctx.scale(strength,strength);
