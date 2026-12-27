@@ -125,7 +125,7 @@ const CARDS: Record<string, FighterSkillCard> = {
     tip: '走A连招：1技奔雷突进 → 秒接强化A → 2技狂雷击退 → 再接强化A，满4豆开大化身雷电法王！',
   },
   jingen: {
-    id:'jingen', roleTag:'镜影镰客', difficulty:3,
+    id:'jingen', roleTag:'镜影连斩', difficulty:3,
     normal:'4A：探锋 → 回刃 → 勾月拉近 → 挑月击飞。',
     skill1:'1技·三段斩：点按分段，长按连斩。每段可转向，1.2秒内追加，第三段挑飞。冷却7秒。',
     skill2:'2技·镜影分身：瞬移并留影5秒，再按换影。镜影在原地模仿普攻和三段斩，分别造成20%和50%伤害。冷却12秒。',

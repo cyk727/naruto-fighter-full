@@ -17,6 +17,7 @@ import {transitions} from './transitions'
 import {frames} from './frames'
 
 const urls:Record<string,string>={
+  flowJINGEN:'/assets/flowJINGEN.png',
   JINGEN:'/assets/JINGEN.png',
   skill:'/assets/skill-links.png',
   thunder:'/assets/thunder-links.png',
@@ -73,6 +74,7 @@ function load(key:string){
   return sheet
 }
 
+export const jingenFlow=()=>load('flowJINGEN').image;
 export const jingenSheet=()=>load('JINGEN').image;
 
 export function prepareActors(kinds:string[]){
@@ -122,7 +124,7 @@ const skillSteps: Partial<Record<MoveDef['visualStyle'],number[]>> = {
 // The active pose is anchored to the first hit or projectile release.
 const thrustSteps=[0,17, 2,18, 4,19, 7,6, 11,35, 15,6, 18,19, 20,34, 22,18, 24,17, 26,32, 28,16]
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef,interp=1,ballAway=false){
-  if(kind==='JINGEN' && f)return drawJingen(ctx,f,m,time,interp,jingenSheet());
+  if(kind==='JINGEN' && f)return drawJingen(ctx,f,m,time,interp,jingenSheet(),jingenFlow());
   if(!urls[kind])return
   if(kind==='SIKONG_THUNDER' && f){
     drawSikong(ctx,load(kind),f,m,time,interp,load('thunder'))

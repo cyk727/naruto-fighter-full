@@ -41,8 +41,8 @@ function slash(i:0|1|2):MoveDef {
 }
 
 export const JINGEN_CONFIG:NinjaConfig={
-  id:'jingen', name:'金根（小时候）', title:'镜影镰客', appearance:'JINGEN',
-  portraitUrl:'/assets/fighters/jingen.webp', portraitCrop:{x:.32,y:.035,size:.4},
+  id:'jingen', name:'金根', title:'小时候', appearance:'JINGEN',
+  portraitUrl:'/assets/fighters/jingen-select.png', portraitCrop:{x:.333,y:0,size:.49},
   primaryColor:'#284981',accentColor:'#80eaff',headbandColor:'#e4f4ff',
   maxHp:19400, moveSpeedX:6.3,moveSpeedZ:4.3,hurtbox:{width:48,height:82,zHalfWidth:24},
   moves:{

@@ -388,9 +388,9 @@ body:not(.touch-mode) .action-btn{cursor:pointer}
  #roster-modal .party-pill{font-size:11px;padding:.25em .55em}
 }
 
-.art.jingen,.face.jingen{background-image:url('/assets/fighters/jingen.webp')}
-.art.jingen{background-position:center top;background-size:auto 123%;mask-image:radial-gradient(ellipse 39% 65% at 50% 42%,#000 49%,transparent 99%)}
-.face.jingen{background-size:254% auto;background-position:53% 4%}
+.art.jingen,.face.jingen{background-image:url('/assets/fighters/jingen-select.png')}
+.art.jingen{background-position:center top;background-size:contain}
+.face.jingen{background-size:206% auto;background-position:65% top}
 #one .art.jingen{transform:none}
 #two .art.jingen{transform:scaleX(-1)}
 #touch-btn-skill1.slash-window::after{
@@ -400,5 +400,3 @@ body:not(.touch-mode) .action-btn{cursor:pointer}
 }
 #touch-btn-ultimate.execution-ready{animation:moon-edge .7s ease-in-out infinite alternate}
 @keyframes moon-edge{from{box-shadow:0 0 12px #76e6ff}to{box-shadow:0 0 24px #ffd264,inset 0 0 12px #8ad9ff}}
-#roster-modal .art.jingen+.profile h2{font-size:calc(3.55 * var(--unit))}
-#roster-modal .choices .face.jingen+span{font-size:min(1cqw,1.8cqh);line-height:1.05}

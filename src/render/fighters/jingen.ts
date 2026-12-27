@@ -24,7 +24,17 @@ const frames=[
   [18,629,242,306,143,.446],[299,662,300,272,410,.454],
   [575,682,347,245,693,.46],[869,725,344,201,1000,.46],
   [21,940,268,341,133,.442],[317,939,236,257,450,.45],
-  [578,983,275,293,725,.437],[875,1139,341,144,1042,.436]
+  [578,983,275,293,725,.437],[875,1139,341,144,1042,.436],
+  // 16–23 heel strike, passing and push-off. Origins stay under the belt.
+  [49,7,216,296,168,.43],[366,10,197,294,490,.432],
+  [682,11,199,292,805,.434],[989,17,249,283,1120,.442],
+  [40,325,245,284,166,.442],[376,321,187,289,493,.437],
+  [703,318,180,289,801,.437],[1026,317,188,289,1117,.437],
+  // 24–31 gather, raise, cut, follow through and recover.
+  [42,646,220,271,164,.45],[324,655,260,265,481,.45],
+  [641,660,263,260,788,.452],[983,610,257,310,1115,.453],
+  [38,938,258,291,145,.45],[335,971,302,258,449,.457],
+  [661,964,273,267,768,.454],[1001,943,212,286,1082,.441]
 ];
 function sprite(c:Ctx,sheet:Sheet,id:number,x:number,lift:number,tilt:number,height=1){
   if(!sheet.width)return;
@@ -47,16 +57,67 @@ function sprite(c:Ctx,sheet:Sheet,id:number,x:number,lift:number,tilt:number,hei
   c.restore();
 }
 
-const sequences=[
-  [1,8,10,11,9,1], [1,2,10,12,8,1], [1,2,11,10,12,13,3,2,1]
+// Keys relative to the active hitbox, also used by the delayed mirror.
+// Hold the contact silhouette through hitstop. No alpha blending of drawings.
+const cuts=[
+  [[-6,24],[-4.5,25],[-3,26],[-1.5,28],[0,29],[3,30],[6,31],[10,24],[14,1]],
+  [[-6,31],[-4,30],[-2,11],[0,29],[3,28],[6,27],[9,26],[12,25],[15,24],[18,1]],
+  [[-6,25],[-4,2],[-2,11],[0,10],[2.5,28],[5,12],[8,27],[11,26],[14,25],[17,24],[21,1]]
 ];
 export function swingDrawing(stage:number,age:number){
-  const ticks=stage===2?[-6,-4,-2,0,2,5,9,12,15]:[-6,-4,0,2.5,5.5,9];
+  const keys=cuts[stage];
   let i=0;
-  while(i+1<ticks.length && age>=ticks[i+1])i++;
-  return sequences[stage][i];
+  while(i+1<keys.length && age>=keys[i+1][0])i++;
+  return keys[i][1];
 }
-function actor(c:Ctx,sheet:Sheet,f:FighterEntity,m:MoveDef|undefined,t:number,clock:number,echo:boolean,interp=1){
+
+export function walkPose(phase:number){
+  const cycle=phase-Math.floor(phase);
+  const lift=1-Math.cos(cycle*4*Math.PI);
+  return {id:16+Math.floor(cycle*8),x:1.4*Math.sin(cycle*2*Math.PI),
+    lift:lift*.66,tilt:.012*Math.sin(cycle*2*Math.PI),height:1+.005*lift};
+}
+type Pose=ReturnType<typeof walkPose>;
+type Handoff={key:string;clock:number;start:number;last:Pose;from?:Pose};
+const history=new WeakMap<FighterEntity,Handoff>();
+
+// Only local balance carries over. Travel, facing and hit frames are immediate.
+export function bridge(f:FighterEntity,clock:number,target:Pose,contact=5){
+  const key=f.currentMove??f.state;
+  let h=history.get(f);
+  if(!h || h.key!==key || clock<h.clock || clock-h.clock>2){
+    const linked=h && clock>=h.clock && clock-h.clock<=2 && key!==h.key;
+    h={key,clock,start:clock,last:target,from:linked?h?.last:undefined};
+    history.set(f,h);
+  }
+  h.clock=clock;
+  const age=clock-h.start;
+  const duration=Math.min(5,contact);
+  if(!h.from || age>=duration || (f.state==='ATTACK' && f.stateFrame>=contact)){
+    h.from=undefined;
+    return h.last=target;
+  }
+  const prev=h.from;
+  const u=age/duration, q=u*u*(3-2*u);
+  const mix=(a:number,b:number)=>a+(b-a)*q;
+  const id=age<1?prev.id:age<2.5 && f.state!=='ATTACK'?24:target.id;
+  const span=(i:number)=>frames[i][3]*frames[i][5];
+  const top=mix(span(prev.id)*prev.height,span(target.id)*target.height);
+  return h.last={id,x:mix(prev.x,target.x),lift:mix(prev.lift,target.lift),
+    tilt:mix(prev.tilt,target.tilt),height:Math.min(1.065,Math.max(.935,top/span(id)))};
+}
+
+const fallback=[4,5,5,7,7,6,6,4,1,2,2,8,8,10,11,1];
+function actor(c:Ctx,sheet:Sheet,flow:Sheet,f:FighterEntity,m:MoveDef|undefined,t:number,clock:number,echo:boolean,interp=1){
+  const contact=m?.hitboxes[0]?.startFrame??5;
+  const draw=(target:Pose)=>{
+    const p=echo?target:bridge(f,clock,target,contact);
+    const extra=p.id>=16;
+    const ready=extra && flow.width>0;
+    sprite(c,ready?flow:sheet,extra&&!ready?fallback[p.id-16]:p.id,p.x,p.lift,p.tilt,p.height);
+  };
+  if(!echo && (f.state!=='IDLE' && f.state!=='MOVE' && f.state!=='ATTACK' || m?.id==='SKILL2'))
+    history.delete(f);
   if(f.state==='KO'||f.state==='KNOCKDOWN')return sprite(c,sheet,15,0,0,0);
   if(f.state==='WAKEUP'){
     const u=Math.min(1,t/WAKEUP_FRAMES);
@@ -80,26 +141,29 @@ function actor(c:Ctx,sheet:Sheet,f:FighterEntity,m:MoveDef|undefined,t:number,cl
       const stage=m.id==='SKILL1_C'||m.id==='A4'||(ult && i===hits.length-1)?2:
         m.id==='SKILL1_B'||m.id==='A2'||i%2?1:0;
       const p=scythePose(stage,age);
-      const id=swingDrawing(stage,age);
-      sprite(c,sheet,id,p.extend*7,Math.max(0,p.lift)+(stage===2?Math.max(0,7-Math.abs(age-6)*2):0),p.lean*.27,1+Math.min(0,p.lift)*.006);
-      if(age< -2||age>=5)return;
+      // Stretch recovery on normals only. The first active frame stays exact.
+      const actionAge=m.id.startsWith('A') && age>2 ? 2+(age-2)*.76 : age;
+      const id=swingDrawing(stage,actionAge);
+      const rise=stage===2?Math.max(0,5-Math.abs(age-6)*1.25):0;
+      draw({id,x:p.extend*6,lift:Math.max(0,p.lift)*.7+rise,
+        tilt:p.lean*.19,height:1+Math.min(0,p.lift)*.005});
+      if(age< -2||age>=4)return;
       c.save();c.translate(23,-69-p.lift);c.rotate(p.angle+.22);
       c.scale(stage===2?1.12:1,stage===0?1:-1);
-      c.globalAlpha*=Math.min(1,(age+2)/2)*(1-Math.max(0,age)/5)**2;
+      c.globalAlpha*=(echo ? .34 : .76)*Math.min(1,(age+2)/2)*(1-Math.max(0,age)/4)**2;
       c.globalCompositeOperation='lighter';
       paint(c,'M42 -71 Q112 -21 68 58 Q99 -12 42 -71Z',echo?'#407cc4':stage===2?'#ffcc73':'#44bdff','#ddffff',1.4);
       c.restore();return;
     }
   }
   if(f.state==='MOVE'){
-    const phase=stridePhase(f,interp),bounce=Math.sin(phase*2*Math.PI);
-    return sprite(c,sheet,[4,5,7,6][Math.floor(phase*4)],0,4*bounce*bounce,.018*bounce);
+    return draw(walkPose(stridePhase(f,interp)));
   }
   const ready=!!f.jingen?.window || echo || (clock>t+2 && t<14);
-  sprite(c,sheet,ready?1:0,0,0,0,1+.012*Math.sin(clock*.079));
+  draw({id:ready?1:0,x:0,lift:0,tilt:0,height:1+.012*Math.sin(clock*.079)});
 }
 
-export function drawJingen(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number,interp:number,sheet:Sheet){
+export function drawJingen(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number,interp:number,sheet:Sheet,flow:Sheet){
   const t=Math.max(0,f.stateFrame-1+interp);
   c.save();
   // Match the standing height of the other human fighters.
@@ -122,11 +186,11 @@ export function drawJingen(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number
     }
     c.restore();
   }
-  actor(c,sheet,f,m,t,time+interp,false,interp);
+  actor(c,sheet,flow,f,m,t,time+interp,false,interp);
   c.restore();
 }
 
-export function drawMirror(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number,interp:number,sheet:Sheet){
+export function drawMirror(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number,interp:number,sheet:Sheet,flow:Sheet){
   const j=f.jingen;
   if(!j||f.state==='KO'||(!j.life && !(m && j.echo)))return;
   const strike=m && j.echo;
@@ -140,7 +204,7 @@ export function drawMirror(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number
   c.strokeStyle='#72dfff'; c.lineWidth=2;
   c.beginPath();c.ellipse(0,0,32,7,0,0,Math.PI*2);c.stroke();
   const body={...f,state:'IDLE' as const,currentMove:null};
-  actor(c,sheet,body,strike?m:undefined,t,time-4+interp,true);
+  actor(c,sheet,flow,body,strike?m:undefined,t,time-4+interp,true);
   c.restore();
 }
 

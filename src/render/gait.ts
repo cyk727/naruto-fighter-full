@@ -57,7 +57,7 @@ export function prepareGaits(kinds:string[]){
   }
 }
 
-export function strideLength(id:string){return tracks[id]?.length??138;}
+export function strideLength(id:string){return id==='jingen'?158:tracks[id]?.length??138;}
 
 type StepArt={image:HTMLImageElement;rect:readonly number[];scale:number;pivot:number};
 export type Body={id:number;span?:number;link?:number;special?:number;x:number;lift:number;tilt:number;height:number;art?:StepArt};
