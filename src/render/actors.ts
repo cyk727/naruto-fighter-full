@@ -14,6 +14,7 @@ import {frames} from './frames'
 const urls:Record<string,string>={
   flowMINT_KUN:'/assets/flow-MINT_KUN.png',
   SIKONG_THUNDER:'/assets/SIKONG_THUNDER.png',
+  flowTAIDI_PANDA:'/assets/flow-TAIDI_PANDA.png',
   plusTAIDI_PANDA:'/assets/plus-TAIDI_PANDA.png',
   TAIDI_PANDA:'/assets/TAIDI_PANDA.png',
   BOHE_CAT:'/assets/BOHE_CAT.png',
@@ -91,7 +92,7 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     return
   }
   if(kind==='TAIDI_PANDA' && f){
-    drawTaidi(ctx,load(kind),f,m,time,interp,load('plus'+kind))
+    drawTaidi(ctx,load(kind),f,m,time,interp,load('plus'+kind),load('flow'+kind))
     return
   }
   if((kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN') && f){

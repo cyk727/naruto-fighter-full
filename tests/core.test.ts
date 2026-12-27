@@ -1402,7 +1402,7 @@ describe('泰迪（竹林熊猫）翠竹困敌、炸气霸体与竹林连斩机�
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
     expect(world.fighters[0].chakra).toBe(0);
 
-    for (let i = 0; i < 72; i++) {
+    for (let i = 0; i < 110; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
     }
 

@@ -17,7 +17,7 @@ describe.each(listNinjas().filter(c => c.id !== 'prototype'))('$id automatic att
   it('delays the held follow-up but never queues it on release', () => {
     for (const release of [false,true]) {
       const {f,tick} = duel(cfg);
-      for (let t=0;t<first+3;t++) {
+      for (let t=0;t<first+(cfg.moves.A1.autoLinkDelay ?? 3);t++) {
         tick(B.HOLD_ATTACK);
         expect(f.currentMove).toBe('A1');
       }

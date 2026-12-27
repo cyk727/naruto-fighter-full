@@ -23,6 +23,42 @@ describe('泰迪动作衔接', () => {
     }
   });
 
+  it('五刀间隔逐步拉开，终结斩单独触发重击反馈', () => {
+    for (const target of listNinjas().filter(c => c.id !== 'prototype')) {
+      const pair: [typeof panda, typeof target] = [panda, target];
+      const world = createInitialWorld(...pair);
+      const [hero, foe] = world.fighters;
+      hero.chakra = 4;
+      foe.x = hero.x + 10000;
+      const hits = [];
+      for (let tick = 0; tick < 120; tick++) {
+        stepWorld(world, { p1: tick === 0 ? InputBit.ULTIMATE : 0, p2: 0 }, pair);
+        for (const event of world.events) {
+          if (event.type === 'HIT') hits.push([tick, event.heavyContact]);
+        }
+      }
+      expect(hits, target.id).toEqual([[14,false],[31,false],[49,false],[68,false],[91,true]]);
+      expect(hero.currentMove).toBeNull();
+    }
+  });
+
+  it('120Hz 半帧过渡连续，整帧与 60Hz 对齐', () => {
+    const poses = new Set<number>();
+    for (const id of ['A1','A2','A3','A4','A5','ULTIMATE'] as const) {
+      for (let t = 0; t < panda.moves[id]!.totalFrames; t++) {
+        const a = sampleTaidiMotion(id, t);
+        const mid = sampleTaidiMotion(id, t + .5);
+        const b = sampleTaidiMotion(id, t + 1);
+        poses.add(mid.pose);
+        for (const k of ['x','tilt','lift','height'] as const) {
+          expect(mid[k]).toBeGreaterThanOrEqual(Math.min(a[k], b[k]) - 1e-6);
+          expect(mid[k]).toBeLessThanOrEqual(Math.max(a[k], b[k]) + 1e-6);
+        }
+      }
+    }
+    expect([...poses].filter(p => p >= 32)).toHaveLength(16);
+  });
+
   it('竹林连斩每次命中都有独立姿势，投掷后空手收招', () => {
     const poses = panda.moves.ULTIMATE.hitboxes.map(hit =>
       sampleTaidiMotion('ULTIMATE', hit.startFrame).pose);
