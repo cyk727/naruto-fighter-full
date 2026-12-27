@@ -94,6 +94,30 @@ const SPECIAL_PAIRS: readonly BanterPair[] = [
     winA: '天命欧皇，瞬身背后拿下！',
     winB: '兄弟切磋，丸子大获全胜！',
   },
+  {
+    a: 'taidi_panda',
+    b: 'sikong_thunder',
+    lineA: '听说你雷电很凶？尝尝我的竹林连斩！',
+    lineB: '胖熊猫，看你的竹子抗不抗劈！',
+    winA: '翠竹避雷针，泰迪稳稳拿下！',
+    winB: '竹林也挡不住雷霆万钧！',
+  },
+  {
+    a: 'taidi_panda',
+    b: 'goujun_bear',
+    lineA: '熊熊碰熊猫，今天比比谁更圆润！',
+    lineB: '我有蓝帽子和狗家军，怕你不成？',
+    winA: '竹牢一关，小狗全被困外面啦！',
+    winB: '熊熊大获全胜，帽子果然更强！',
+  },
+  {
+    a: 'taidi_panda',
+    b: 'naiwa_frog',
+    lineA: '功夫熊猫对太极奶蛙，请赐教！',
+    lineB: '鹅哈哈哈哈胖熊猫快别扔竹子戳我肚皮！',
+    winA: '炸气开霸体，笑声完全吹不动我！',
+    winB: '鹅哈哈哈！竹子全被大肚皮弹飞啦！',
+  },
 ];
 
 const DEFAULT_INTRO: Record<string, string> = {
@@ -108,6 +132,7 @@ const DEFAULT_INTRO: Record<string, string> = {
   xiaoheizi_kun: '练习两年半，唱跳Rap篮球！',
   bohe_cat: '哼！别惹生气的薄荷猫猫！',
   sikong_thunder: '以雷霆，击碎黑暗！',
+  taidi_panda: '翠竹在手，炸气霸体，泰迪参上！',
 };
 
 const DEFAULT_WIN: Record<string, string> = {
@@ -122,6 +147,7 @@ const DEFAULT_WIN: Record<string, string> = {
   xiaoheizi_kun: '只因你太美～收工！',
   bohe_cat: '哼哼，龙卷风横扫全场 :3',
   sikong_thunder: '雷霆之王，敬肘不吃吃罚肘！',
+  taidi_panda: '竹林连斩收工！该啃根竹子休息啦～',
 };
 
 function findPair(id1: string, id2: string): { pair: BanterPair; swapped: boolean } | null {

@@ -4,6 +4,7 @@ import { getIntroBanter, getVictoryBanter } from '../src/content/fighterBanter';
 import { MatchStatsTracker } from '../src/net/matchStats';
 import { getHomeStageForFighter, resolveStageId, STAGE_LIST } from '../src/render/stages';
 import { SIKONG_THUNDER_CONFIG } from '../src/content/fighters/sikongThunder';
+import { TAIDI_PANDA_CONFIG } from '../src/content/fighters/taidiPanda';
 import { XIAOHEIZI_KUN_CONFIG } from '../src/content/fighters/xiaoheiziKun';
 import { getFighterSkillCard } from '../src/content/fighterSkillCards';
 import { getNinjaConfig, listNinjas } from '../src/content/registry';
@@ -818,7 +819,7 @@ describe('10 角色实战平衡调优与速查卡完整性', () => {
 describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 车轮生存战', () => {
   it('全部正式角色均处于 19200~21000（基准 20000）特色血量档位', () => {
     const fighters = listNinjas().filter((c) => c.id !== 'prototype');
-    expect(fighters.length).toBe(11);
+    expect(fighters.length).toBe(12);
     for (const cfg of fighters) {
       expect(cfg.maxHp).toBeGreaterThanOrEqual(19200);
       expect(cfg.maxHp).toBeLessThanOrEqual(21000);
@@ -1346,5 +1347,67 @@ describe('多地图主场、无限火力 URF、表情轮盘与 3v3 MVP 战绩系
     expect(summary.isUrf).toBe(true);
     expect(summary.mvpSlot).toBe(0);
     expect(summary.mvpTitle).toContain('一穿三战神');
+  });
+});
+
+describe('泰迪（竹林熊猫）翠竹困敌、炸气霸体与竹林连斩机制', () => {
+  const PAIR: [NinjaConfig, NinjaConfig] = [TAIDI_PANDA_CONFIG, SHIQI_YOUNG_CONFIG];
+
+  it('1技能·翠竹困敌投掷飞竹命中后在原地生成竹牢困住敌人，且敌人可用替身脱困', () => {
+    const world = createInitialWorld(TAIDI_PANDA_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(420);
+    world.fighters[1].x = toFp(610);
+    world.fighters[0].chakra = 0;
+
+    let sawSpear = false;
+    stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
+    for (let i = 0; i < 28; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+      if (world.projectiles.some((p) => p.kind === 'BAMBOO_SPEAR')) sawSpear = true;
+    }
+
+    expect(sawSpear).toBe(true);
+    expect(world.fighters[0].chakra).toBe(1);
+    expect(world.fighters[1].bambooTrapFrames).toBeGreaterThan(20);
+    expect(world.fighters[1].state).toBe('HITSTUN');
+
+    // 受控敌人按下替身立即脱困清零竹牢
+    stepWorld(world, { p1: InputBit.NONE, p2: InputBit.SUBSTITUTE }, PAIR);
+    expect(world.fighters[1].state).toBe('SUBSTITUTION');
+    expect(world.fighters[1].bambooTrapFrames).toBe(0);
+  });
+
+  it('2技能·炸气霸体震飞近身敌人并赋予持续主动霸体（硬扛非抓取攻击不进受击硬直）', () => {
+    const world = createInitialWorld(TAIDI_PANDA_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(480);
+    world.fighters[1].x = toFp(545);
+    world.fighters[0].chakra = 0;
+
+    stepWorld(world, { p1: InputBit.SKILL2, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].scrollArmorFrames).toBeGreaterThan(200);
+
+    for (let i = 0; i < 20; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+    expect(world.fighters[0].chakra).toBe(1);
+    expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 1000);
+  });
+
+  it('3技能·竹林连斩在大片竹林中完成5段连斩，单套奥义总伤 >= 27% 基准血量（5400）', () => {
+    const world = createInitialWorld(TAIDI_PANDA_CONFIG, SHIQI_YOUNG_CONFIG);
+    world.fighters[0].x = toFp(460);
+    world.fighters[1].x = toFp(560);
+    world.fighters[0].chakra = 4;
+
+    stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
+    expect(world.fighters[0].chakra).toBe(0);
+
+    for (let i = 0; i < 72; i++) {
+      stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
+    }
+
+    const dealt = SHIQI_YOUNG_CONFIG.maxHp - world.fighters[1].hp;
+    expect(dealt).toBeGreaterThanOrEqual(5400);
+    expect(world.fighters[1].x).toBeGreaterThan(toFp(620));
   });
 });

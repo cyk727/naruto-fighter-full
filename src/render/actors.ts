@@ -1,5 +1,6 @@
 import {paintMotion} from './fighters/mintKunMotion'
 import {drawSikong} from './fighters/sikong'
+import {drawTaidi} from './fighters/taidi'
 import {BOHE_FRAMES} from './fighters/bohe'
 import {XIAOHEIZI_FRAMES} from './fighters/xiaoheizi'
 import {drawNaiwa} from './fighters/naiwa'
@@ -12,6 +13,7 @@ import {frames} from './frames'
 const urls:Record<string,string>={
   flowMINT_KUN:'/assets/flow-MINT_KUN.png',
   SIKONG_THUNDER:'/assets/SIKONG_THUNDER.png',
+  TAIDI_PANDA:'/assets/TAIDI_PANDA.png',
   BOHE_CAT:'/assets/BOHE_CAT.png',
   XIAOHEIZI_KUN:'/assets/XIAOHEIZI_KUN.png',
   NAIWA_FROG:'/assets/NAIWA_FROG.png',
@@ -84,6 +86,10 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   if(!urls[kind])return
   if(kind==='SIKONG_THUNDER' && f){
     drawSikong(ctx,load(kind),f,m,time,interp)
+    return
+  }
+  if(kind==='TAIDI_PANDA' && f){
+    drawTaidi(ctx,load(kind),f,m,time,interp)
     return
   }
   if((kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN') && f){

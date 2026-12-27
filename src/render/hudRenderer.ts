@@ -9,7 +9,7 @@ const portraits:Record<string,number[]> = {
 };
 const newcomers:Record<string,HTMLImageElement>={}
 if(typeof Image!=='undefined'){
-  for(const [id,url] of Object.entries({sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
+  for(const [id,url] of Object.entries({taidi_panda:'/assets/fighters/taidi_panda.png',sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
     const img=new Image()
     img.src=url
     newcomers[id]=img
@@ -25,6 +25,11 @@ export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:n
     if(id==='sikong_thunder'){
       const w=portrait.naturalWidth,h=portrait.naturalHeight
       ctx.drawImage(portrait,w*.08,h*.04,w*.84,h*.84,x,y,size,size)
+      return
+    }
+    if(id==='taidi_panda'){
+      const w=portrait.naturalWidth,h=portrait.naturalHeight
+      ctx.drawImage(portrait,w*.18,h*.08,w*.64,h*.64,x,y,size,size)
       return
     }
     if(id==='bohe_cat'){

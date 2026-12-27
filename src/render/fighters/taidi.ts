@@ -1,0 +1,700 @@
+import { fromFp } from '../../core/constants';
+import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
+import { isMobileDevice, type Atlas } from '../actors';
+
+type Rect = readonly [number, number, number, number];
+
+/**
+ * 泰迪 4x4 透明精灵图（public/assets/TAIDI_PANDA.png，1024x1024 真透明 RGBA PNG）
+ * - Row 1 (0..3):  4 帧圆滚滚熊猫奔跑循环
+ * - Row 2 (4..7):  待机(4) / 平推掌(5) / 上挑掌(6) / 熊猫猛撞(7)
+ * - Row 3 (8..11): 跃空下砸(8) / 冲天上勾(9) / 掷竹子(10) / 炸气霸体(11)
+ * - Row 4 (12..15): 竹林斩击(12) / 受击(13) / 倒地晕眩(14) / 扛竹收招(15)
+ */
+export const TAIDI_FRAMES: readonly Rect[] = [
+  [38, 29, 185, 209],
+  [292, 23, 188, 208],
+  [555, 30, 159, 205],
+  [801, 33, 187, 205],
+  [53, 284, 160, 209],
+  [300, 283, 181, 210],
+  [553, 281, 188, 212],
+  [800, 293, 182, 200],
+  [28, 545, 192, 190],
+  [303, 532, 167, 219],
+  [538, 544, 218, 205],
+  [797, 538, 200, 211],
+  [35, 794, 200, 199],
+  [291, 797, 186, 207],
+  [527, 886, 228, 117],
+  [781, 806, 220, 197],
+];
+
+type Key = [frame: number, pose: number, forward: number, lift: number, tilt: number, height: number];
+type Tracks = Partial<Record<MoveDef['id'], Key[]>>;
+
+const rest: Key = [0, 4, 0, 0, 0, 1];
+const taidiTracks: Tracks = {
+  A1: [
+    rest,
+    [2, 4, -4, 0, -5, 0.94],
+    [4, 5, 11, 2, 7, 1.03],
+    [8, 5, 10, 1, 5, 0.99],
+    [12, 4, 3, 0, 1, 0.98],
+    [16, 4, 0, 0, 0, 1],
+  ],
+  A2: [
+    rest,
+    [2, 5, -4, 0, -6, 0.93],
+    [5, 6, 12, 5, -5, 1.05],
+    [10, 6, 10, 3, -3, 1.01],
+    [14, 4, 3, 0, 0, 0.97],
+    [19, 4, 0, 0, 0, 1],
+  ],
+  A3: [
+    rest,
+    [2, 4, -6, 0, -8, 0.9],
+    [5, 7, 15, 3, 12, 0.96],
+    [11, 7, 16, 2, 10, 0.97],
+    [16, 5, 6, 0, 3, 0.96],
+    [22, 4, 0, 0, 0, 1],
+  ],
+  A4: [
+    rest,
+    [2, 6, -3, 6, -6, 1.03],
+    [5, 8, 4, 22, -4, 1.04],
+    [8, 8, 12, 6, 10, 0.92],
+    [12, 8, 11, 0, 8, 0.88],
+    [18, 15, 4, 0, 2, 0.95],
+    [24, 4, 0, 0, 0, 1],
+  ],
+  A5: [
+    rest,
+    [2, 15, -5, 0, -7, 0.89],
+    [6, 9, 9, 10, -8, 1.07],
+    [11, 9, 12, 16, -6, 1.05],
+    [17, 6, 6, 6, -2, 1.0],
+    [22, 4, 2, 0, 0, 0.96],
+    [27, 4, 0, 0, 0, 1],
+  ],
+  SKILL1: [
+    rest,
+    [2, 10, -6, 0, -8, 0.93],
+    [6, 10, -4, 1, -5, 0.95],
+    [8, 10, 14, 3, 9, 1.04],
+    [14, 10, 11, 1, 5, 0.99],
+    [20, 4, 3, 0, 1, 0.98],
+    [26, 4, 0, 0, 0, 1],
+  ],
+  SKILL2: [
+    rest,
+    [2, 15, -2, 0, -4, 0.88],
+    [5, 11, 0, 3, 0, 1.08],
+    [12, 11, 2, 5, 0, 1.1],
+    [18, 11, 1, 2, 0, 1.03],
+    [22, 4, 0, 0, 0, 0.98],
+    [26, 4, 0, 0, 0, 1],
+  ],
+  ULTIMATE: [
+    rest,
+    [3, 15, -4, 0, -6, 0.89],
+    [7, 11, 0, 4, 0, 1.06],
+    [12, 12, 18, 10, 12, 1.04],
+    [21, 12, -10, 14, -10, 1.03],
+    [31, 12, 22, 12, 14, 1.05],
+    [41, 12, -6, 18, -11, 1.04],
+    [51, 12, 24, 14, 15, 1.07],
+    [58, 15, 10, 0, 2, 0.92],
+    [66, 4, 0, 0, 0, 1],
+  ],
+};
+
+export function sampleTaidiMotion(move: MoveDef['id'], t: number) {
+  const keys = taidiTracks[move] ?? [rest];
+  let i = 0;
+  while (i + 1 < keys.length && keys[i + 1][0] <= t) i++;
+  const a = keys[i];
+  const b = keys[i + 1] ?? a;
+  const u = (t - a[0]) / Math.max(1, b[0] - a[0]);
+  const q = u * u * (3 - 2 * u);
+  const mix = (n: number) => a[n] + (b[n] - a[n]) * q;
+  return {
+    pose: a[1],
+    x: mix(2),
+    lift: mix(3),
+    tilt: mix(4),
+    height: mix(5),
+  };
+}
+
+const origins = new WeakMap<
+  FighterEntity,
+  {
+    frame: number;
+    prevX: number;
+    prevY: number;
+    prevTilt: number;
+    prevHeight: number;
+    x: number;
+    y: number;
+    tilt: number;
+    height: number;
+    face: number;
+  }
+>();
+
+/**
+ * 泰迪 120Hz 丝滑渲染入口（无叠影残影 + 每逻辑帧阻尼 + 亚帧单调线性插值）
+ */
+export function drawTaidi(
+  c: CanvasRenderingContext2D,
+  base: Atlas,
+  f: FighterEntity,
+  m: MoveDef | undefined,
+  time: number,
+  interp = 1
+): void {
+  if (!base.image.width) return;
+
+  const t = f.stateFrame;
+  const tFrac = t > 0 ? Math.max(0, t - 1 + interp) : 0;
+  const tPose = Math.floor(tFrac + 0.5);
+  const timeFrac = time > 0 ? Math.max(0, time - 1 + interp) : time;
+
+  let pose = 4;
+  let x = 0;
+  let lift = 0;
+  let tilt = 0;
+  let height = 1;
+  let afterimage = false;
+
+  if (m && f.state === 'ATTACK') {
+    ({ pose, x, lift, tilt, height } = sampleTaidiMotion(m.id, tFrac));
+    afterimage =
+      (m.visualStyle === 'PANDA_RAM' && tPose >= 5 && tPose <= 12) ||
+      (m.visualStyle === 'BAMBOO_FOREST_SLASH' && tPose >= 10 && tPose <= 54);
+  } else if (f.state === 'MOVE') {
+    const period = 18;
+    const phase = (tFrac % period) / period;
+    pose = Math.floor(((tPose % period) / period) * 4);
+    lift = 3.2 * (1 - Math.cos(phase * 4 * Math.PI));
+    tilt = 4.2 * Math.sin(phase * 2 * Math.PI);
+    height = 1 + 0.036 * Math.sin(phase * 4 * Math.PI);
+  } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
+    pose = 14;
+  } else if (f.state === 'WAKEUP') {
+    pose = tPose < 5 ? 14 : tPose < 10 ? 15 : 4;
+    height = tPose < 5 ? 0.92 : 1.04;
+  } else if (f.state === 'HITSTUN' || f.state === 'AIRBORNE') {
+    pose = 13;
+    x = -6 * Math.exp(-tFrac / 5);
+    tilt = -12 * Math.exp(-tFrac / 6);
+    height = 1 + 0.05 * Math.exp(-tFrac / 4);
+  } else {
+    height = 1 + 0.018 * Math.sin(timeFrac * 0.095);
+  }
+
+  const prev = origins.get(f);
+  if (!prev || prev.frame !== time) {
+    let px = x;
+    let py = lift;
+    let pt = tilt;
+    let ph = height;
+    let cx = x;
+    let cy = lift;
+    let ct = tilt;
+    let ch = height;
+    if (
+      prev &&
+      prev.face === f.facing &&
+      time > prev.frame &&
+      time - prev.frame < 5 &&
+      f.state !== 'KO' &&
+      f.state !== 'KNOCKDOWN'
+    ) {
+      const dt = time - prev.frame;
+      const weight = 1 - Math.pow(0.42, dt);
+      px = prev.x;
+      py = prev.y;
+      pt = prev.tilt;
+      ph = prev.height;
+      cx = px + (x - px) * weight;
+      cy = py + (lift - py) * weight;
+      ct = pt + (tilt - pt) * weight;
+      ch = ph + (height - ph) * weight;
+    }
+    origins.set(f, {
+      frame: time,
+      prevX: px,
+      prevY: py,
+      prevTilt: pt,
+      prevHeight: ph,
+      x: cx,
+      y: cy,
+      tilt: ct,
+      height: ch,
+      face: f.facing,
+    });
+    x = px + (cx - px) * interp;
+    lift = py + (cy - py) * interp;
+    tilt = pt + (ct - pt) * interp;
+    height = ph + (ch - ph) * interp;
+  } else {
+    x = prev.prevX + (prev.x - prev.prevX) * interp;
+    lift = prev.prevY + (prev.y - prev.prevY) * interp;
+    tilt = prev.prevTilt + (prev.tilt - prev.prevTilt) * interp;
+    height = prev.prevHeight + (prev.height - prev.prevHeight) * interp;
+  }
+
+  const { image, ratio } = base;
+  const scale = 0.56;
+
+  c.save();
+
+  // 炸气霸体持续态：周身环绕翠绿/金白气焰微刺（一眼辨识霸体在线）
+  if (f.scrollArmorFrames > 0) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const pulse = 0.5 + 0.5 * Math.sin(timeFrac * 0.28);
+    const aura = c.createRadialGradient(0, -56, 8, 0, -56, 62 + pulse * 8);
+    aura.addColorStop(0, 'rgba(167, 243, 208, 0.34)');
+    aura.addColorStop(0.55, 'rgba(52, 211, 153, 0.16)');
+    aura.addColorStop(1, 'rgba(16, 185, 129, 0)');
+    c.fillStyle = aura;
+    c.beginPath();
+    c.arc(0, -56, 70, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = 'rgba(254, 240, 138, 0.55)';
+    c.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const ox = -26 + i * 17 + Math.sin(timeFrac * 0.25 + i) * 3;
+      const h = 18 + ((time + i * 5) % 12);
+      c.beginPath();
+      c.moveTo(ox, -10);
+      c.lineTo(ox + (i < 2 ? -5 : 5), -10 - h);
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  if (f.slot === 1) {
+    c.strokeStyle = '#34d39999';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.ellipse(0, -2, 26, 8, 0, 0, Math.PI * 2);
+    c.stroke();
+  }
+
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = isMobileDevice ? 'low' : 'high';
+
+  const paintPose = (pId: number, px: number, plift: number, ptilt: number, pheight: number) => {
+    const [sx, sy, w, h] = TAIDI_FRAMES[pId];
+    const pad = Math.min(3, sx, sy, image.width / ratio - sx - w, image.height / ratio - sy - h);
+    const dw = (w + pad * 2) * scale;
+    const dh = (h + pad * 2) * scale;
+    c.save();
+    c.translate(px, -plift);
+    c.scale(1 / Math.sqrt(pheight), pheight);
+    c.translate(0, -dh * 0.5);
+    c.rotate((ptilt * Math.PI) / 180);
+    c.drawImage(
+      image,
+      (sx - pad) * ratio,
+      (sy - pad) * ratio,
+      (w + pad * 2) * ratio,
+      (h + pad * 2) * ratio,
+      -dw / 2,
+      -dh / 2 + pad * scale,
+      dw,
+      dh
+    );
+    c.restore();
+  };
+
+  if (afterimage) {
+    c.save();
+    c.globalAlpha *= 0.14;
+    paintPose(pose, x - 24, lift, tilt, height);
+    c.restore();
+  }
+
+  if (!isMobileDevice) {
+    c.shadowColor = f.scrollArmorFrames > 0 ? 'rgba(52, 211, 153, 0.8)' : 'rgba(6, 12, 30, 0.72)';
+    c.shadowOffsetY = 2;
+    c.shadowBlur = 6;
+  }
+  paintPose(pose, x, lift, tilt, height);
+  c.restore();
+}
+
+function drawBambooLeaf(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, len = 13) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.fillStyle = '#4ade80';
+  ctx.strokeStyle = '#166534';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(len * 0.5, -len * 0.28, len, 0);
+  ctx.quadraticCurveTo(len * 0.5, len * 0.28, 0, 0);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBambooStalk(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  thickness = 8
+) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  const ang = Math.atan2(dy, dx);
+  ctx.save();
+  ctx.translate(x1, y1);
+  ctx.rotate(ang);
+  const grad = ctx.createLinearGradient(0, -thickness / 2, 0, thickness / 2);
+  grad.addColorStop(0, '#bbf7d0');
+  grad.addColorStop(0.35, '#22c55e');
+  grad.addColorStop(0.8, '#15803d');
+  grad.addColorStop(1, '#14532d');
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = '#052e16';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(0, -thickness / 2, len, thickness, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // 竹节横环
+  const seg = Math.max(22, thickness * 3.4);
+  ctx.strokeStyle = '#dcfce7';
+  ctx.lineWidth = 2;
+  for (let p = seg; p < len - 8; p += seg) {
+    ctx.beginPath();
+    ctx.moveTo(p, -thickness * 0.58);
+    ctx.lineTo(p, thickness * 0.58);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * 泰迪全套招式视觉特效：翠掌风弧 / 熊猫猛撞 / 跃空砸地 / 掷竹叶旋 / 主动炸气霸体波 / 大片竹林连斩！
+ */
+export function drawTaidiMoveVisual(
+  ctx: CanvasRenderingContext2D,
+  style: string,
+  frame: number
+): boolean {
+  if (style === 'PANDA_PALM' || style === 'PANDA_UPPER_PALM' || style === 'PANDA_UPPERCUT') {
+    if (frame >= 4 && frame <= 14) {
+      const fade = Math.max(0, Math.min(1, (15 - frame) / 5));
+      ctx.save();
+      ctx.globalAlpha *= fade;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(110, 231, 183, 0.85)';
+      ctx.lineWidth = style === 'PANDA_UPPERCUT' ? 6 : 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      if (style === 'PANDA_PALM') {
+        ctx.arc(38, -56, 36, -0.7, 0.6);
+      } else if (style === 'PANDA_UPPER_PALM') {
+        ctx.arc(40, -60, 42, -1.25, 0.25);
+      } else {
+        ctx.arc(36, -64, 54, -1.55, 0.35);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(236, 253, 245, 0.92)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+    return true;
+  }
+
+  if (style === 'PANDA_RAM') {
+    if (frame >= 5 && frame <= 14) {
+      const u = (frame - 5) / 9;
+      ctx.save();
+      ctx.globalAlpha *= 1 - u * 0.85;
+      ctx.globalCompositeOperation = 'lighter';
+      const grad = ctx.createLinearGradient(-20, -48, 84, -48);
+      grad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+      grad.addColorStop(0.6, 'rgba(52, 211, 153, 0.42)');
+      grad.addColorStop(1, 'rgba(236, 253, 245, 0.88)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-20, -78);
+      ctx.quadraticCurveTo(46, -70, 86, -48);
+      ctx.quadraticCurveTo(46, -24, -20, -18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    return true;
+  }
+
+  if (style === 'PANDA_SLAM') {
+    if (frame >= 8 && frame <= 18) {
+      const u = (frame - 8) / 10;
+      ctx.save();
+      ctx.globalAlpha *= 1 - u * 0.85;
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.lineWidth = 4 * (1 - u * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(48, 0, 26 + u * 66, 9 + u * 18, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return true;
+  }
+
+  if (style === 'BAMBOO_THROW') {
+    if (frame >= 6 && frame <= 16) {
+      const u = (frame - 6) / 10;
+      ctx.save();
+      ctx.globalAlpha *= 1 - u * 0.85;
+      for (let i = 0; i < 4; i++) {
+        drawBambooLeaf(
+          ctx,
+          32 + u * 44 + i * 7,
+          -58 + (i - 1.5) * 14,
+          0.35 * i + u * 2,
+          12
+        );
+      }
+      ctx.restore();
+    }
+    return true;
+  }
+
+  // 2 技能·主动炸气，开启霸体：爆裂冲天气焰尖刺 + 360° 翠金冲击环
+  if (style === 'PANDA_KI_BURST') {
+    if (frame >= 4 && frame <= 22) {
+      const u = (frame - 4) / 18;
+      ctx.save();
+      ctx.globalAlpha *= 1 - u * 0.82;
+      ctx.globalCompositeOperation = 'lighter';
+
+      // 爆裂球心光晕
+      const r = 46 + u * 96;
+      const g = ctx.createRadialGradient(8, -52, 6, 8, -52, r);
+      g.addColorStop(0, 'rgba(254, 249, 195, 0.92)');
+      g.addColorStop(0.42, 'rgba(52, 211, 153, 0.55)');
+      g.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(8, -52, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 还原手绘图两侧冲天炸气尖刺！
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.78)';
+      for (let i = 0; i < 10; i++) {
+        const ang = -Math.PI + (i / 9) * Math.PI;
+        const spread = 32 + u * 72;
+        const tip = 68 + u * 78 + (i % 2) * 18;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang - 0.1) * spread, -32 + Math.sin(ang - 0.1) * spread * 0.65);
+        ctx.lineTo(Math.cos(ang) * tip, -42 + Math.sin(ang) * tip * 0.85);
+        ctx.lineTo(Math.cos(ang + 0.1) * spread, -32 + Math.sin(ang + 0.1) * spread * 0.65);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 地面炸气扩散环
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 4.5 * (1 - u * 0.6);
+      ctx.beginPath();
+      ctx.ellipse(10, 0, 36 + u * 118, 12 + u * 34, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+    return true;
+  }
+
+  // 3 技能（奥义）·在大片竹子中斩击敌人：破土涌现大片竹林 + 高速翠竹剑光连斩 + 漫天竹叶！
+  if (style === 'BAMBOO_FOREST_SLASH') {
+    ctx.save();
+    const grow = Math.min(1, frame / 10);
+    const exit = frame > 54 ? Math.max(0, (66 - frame) / 12) : 1;
+    ctx.globalAlpha *= exit;
+
+    // 1. 大片破土翠绿竹林（12 根错落高低竹竿 + 摇曳竹叶）
+    const stalks: ReadonlyArray<[number, number, number, number]> = [
+      [-65, 225, -0.06, 9],
+      [-32, 260, 0.04, 11],
+      [6, 240, -0.03, 9],
+      [42, 275, 0.05, 11],
+      [78, 250, -0.04, 10],
+      [112, 285, 0.03, 12],
+      [148, 258, -0.05, 10],
+      [182, 270, 0.04, 11],
+      [216, 238, -0.04, 9],
+      [246, 220, 0.06, 8],
+    ];
+    for (let i = 0; i < stalks.length; i++) {
+      const [bx, bh, lean, th] = stalks[i];
+      const h = bh * grow;
+      const sway = Math.sin(frame * 0.16 + i * 0.9) * 5;
+      const topX = bx + lean * h + sway;
+      const topY = -h;
+      drawBambooStalk(ctx, bx, 6, topX, topY, th);
+      if (grow > 0.6) {
+        drawBambooLeaf(ctx, bx + (topX - bx) * 0.62, topY * 0.62, -0.45 + sway * 0.02, 17);
+        drawBambooLeaf(ctx, bx + (topX - bx) * 0.82, topY * 0.82, 0.38 - sway * 0.02, 16);
+      }
+    }
+
+    // 2. 竹林间高速交错斩击剑光（对应 4 段穿梭斩 + 终结巨型十字斩）
+    const drawSlash = (
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number,
+      alpha: number,
+      width = 9
+    ) => {
+      if (alpha <= 0) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha *= alpha;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.72)';
+      ctx.lineWidth = width * 2.1;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ecfdf5';
+      ctx.lineWidth = width * 0.65;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const slashes: ReadonlyArray<[number, number, number, number, number]> = [
+      [11, -30, -25, 220, -145],
+      [21, 225, -30, -20, -135],
+      [31, -20, -95, 235, -45],
+      [41, 220, -160, 0, -20],
+    ];
+    for (const [sf, x1, y1, x2, y2] of slashes) {
+      if (frame >= sf && frame <= sf + 9) {
+        const a = 1 - (frame - sf) / 9;
+        drawSlash(x1, y1, x2, y2, a, 9);
+      }
+    }
+
+    // 终结巨型翠竹十字斩（frame 51..61）
+    if (frame >= 51 && frame <= 62) {
+      const a = 1 - (frame - 51) / 11;
+      drawSlash(-25, -185, 240, 5, a, 15);
+      drawSlash(-25, 5, 240, -185, a, 15);
+    }
+
+    // 3. 漫天飘落飞舞竹叶
+    for (let i = 0; i < 14; i++) {
+      const lx = -50 + ((i * 53 + frame * 7) % 310);
+      const ly = -210 + ((i * 37 + frame * 5) % 210);
+      drawBambooLeaf(ctx, lx, ly, frame * 0.14 + i * 1.1, 14);
+    }
+
+    ctx.restore();
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * 渲染泰迪 1 技能飞竹长枪飞行道具
+ */
+export function drawBambooSpearProjectile(
+  ctx: CanvasRenderingContext2D,
+  p: ProjectileEntity,
+  sx: number,
+  groundY: number,
+  worldFrame: number
+): void {
+  const sy = groundY - fromFp(p.y) - fromFp(p.height) * 0.5;
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.scale(p.facing, 1);
+
+  // 翠绿破风尾迹
+  const trail = ctx.createLinearGradient(-72, 0, 32, 0);
+  trail.addColorStop(0, 'rgba(52, 211, 153, 0)');
+  trail.addColorStop(0.65, 'rgba(52, 211, 153, 0.45)');
+  trail.addColorStop(1, 'rgba(236, 253, 245, 0.85)');
+  ctx.fillStyle = trail;
+  ctx.beginPath();
+  ctx.moveTo(-72, -8);
+  ctx.lineTo(38, 0);
+  ctx.lineTo(-72, 8);
+  ctx.closePath();
+  ctx.fill();
+
+  // 翠竹长枪本体 + 削尖枪头
+  drawBambooStalk(ctx, -38, 0, 34, 0, 9);
+  ctx.fillStyle = '#dcfce7';
+  ctx.strokeStyle = '#14532d';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(32, -4.5);
+  ctx.lineTo(48, 0);
+  ctx.lineTo(32, 4.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 竹节飘叶
+  drawBambooLeaf(ctx, -10, -4, -0.55 + Math.sin(worldFrame * 0.4) * 0.15, 14);
+  drawBambooLeaf(ctx, -20, 4, 0.52 - Math.sin(worldFrame * 0.4) * 0.15, 13);
+  ctx.restore();
+}
+
+/**
+ * 渲染泰迪 1 技能命中后的「交叉翠竹牢笼」困敌特效（直接画在受控敌人身上）
+ */
+export function drawBambooCageOverlay(
+  ctx: CanvasRenderingContext2D,
+  remainingFrames: number,
+  worldFrame: number
+): void {
+  const fade = Math.min(1, remainingFrames / 10);
+  ctx.save();
+  ctx.globalAlpha *= fade;
+
+  // 地面翠绿束缚阵环
+  ctx.strokeStyle = '#34d399';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 34, 11, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 4 根破土交叉翠竹牢笼将敌人死死锁在原地！
+  drawBambooStalk(ctx, -32, 4, 24, -102, 8);
+  drawBambooStalk(ctx, 32, 4, -24, -102, 8);
+  drawBambooStalk(ctx, -22, 6, 36, -86, 7);
+  drawBambooStalk(ctx, 22, 6, -36, -86, 7);
+
+  // 竹梢绿叶
+  const sway = Math.sin(worldFrame * 0.22) * 0.12;
+  drawBambooLeaf(ctx, 22, -96, -0.35 + sway, 15);
+  drawBambooLeaf(ctx, -22, -96, -2.75 - sway, 15);
+  drawBambooLeaf(ctx, 32, -80, 0.25 + sway, 13);
+  drawBambooLeaf(ctx, -32, -80, 2.85 - sway, 13);
+
+  ctx.restore();
+}

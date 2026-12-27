@@ -182,6 +182,14 @@ export class SoundEngine {
         f.stateFrame === 4
       ) {
         this.playThunderZap();
+      } else if (cfg.appearance === 'TAIDI_PANDA' && f.currentMove === 'SKILL2' && f.stateFrame === 5) {
+        this.playBerserkRoar();
+      } else if (
+        cfg.appearance === 'TAIDI_PANDA' &&
+        f.currentMove === 'ULTIMATE' &&
+        (f.stateFrame === 12 || f.stateFrame === 22 || f.stateFrame === 32 || f.stateFrame === 42 || f.stateFrame === 52)
+      ) {
+        this.playSwingWhoosh('blade');
       }
     }
   }

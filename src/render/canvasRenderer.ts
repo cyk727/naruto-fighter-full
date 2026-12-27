@@ -2,6 +2,7 @@ import { getEmoteDef, type EmoteId } from '../content/emotes';
 import { getIntroBanter, getVictoryBanter } from '../content/fighterBanter';
 import {drawBoheMoveVisual} from './fighters/bohe';
 import {drawSikongMoveVisual,drawThunderOrbProjectile} from './fighters/sikong';
+import {drawBambooCageOverlay,drawBambooSpearProjectile,drawTaidiMoveVisual} from './fighters/taidi';
 import {drawBasketballProjectile,drawXiaoheiziMoveVisual} from './fighters/xiaoheizi';
 import type {MinionEntity, PlayerSlot} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
@@ -393,6 +394,11 @@ export class CanvasRenderer {
       ctx.restore();
     }
 
+    // 若被泰迪 1 技能翠竹命中，在受控角色身上绘制破土交叉翠竹牢笼
+    if (f.bambooTrapFrames > 0) {
+      drawBambooCageOverlay(ctx, f.bambooTrapFrames, worldFrame);
+    }
+
     // 攻击招式特效
     if (f.state === 'ATTACK' && f.currentMove) {
       const move = cfg.moves[f.currentMove];
@@ -410,6 +416,8 @@ export class CanvasRenderer {
             drawXiaoheiziMoveVisual(ctx,move.visualStyle,f.stateFrame,f.facing,start,end);
           }else if(cfg.appearance==='SIKONG_THUNDER'){
             drawSikongMoveVisual(ctx,move.visualStyle,f.stateFrame);
+          }else if(cfg.appearance==='TAIDI_PANDA'){
+            drawTaidiMoveVisual(ctx,move.visualStyle,f.stateFrame);
           }else if (!paintSkill(ctx, move, f.stateFrame))
             this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
           ctx.restore();
@@ -427,8 +435,10 @@ export class CanvasRenderer {
     const stateLabel =
       f.state === 'ATTACK' && f.currentMove
         ? `${f.currentMove}(${f.stateFrame}f)`
-        : f.grabbedByTailFrames > 0
-          ? '被尾巴缠住!'
+        : f.bambooTrapFrames > 0
+          ? '被竹牢困住!'
+          : f.grabbedByTailFrames > 0
+            ? '被尾巴缠住!'
           : f.berserkFrames > 0
             ? `${f.state}[红眼狂暴]`
             : f.speedBoostFrames > 0
@@ -444,7 +454,7 @@ export class CanvasRenderer {
       cfg.appearance === 'GOUJUN_BEAR' || cfg.appearance === 'GOUDIE_PUPPY' ||
       cfg.appearance === 'WAIGUA_PUPPY' ||
       cfg.appearance === 'WANZI_PUPPY' || cfg.appearance === 'GOUYE_PUPPY' || cfg.appearance === 'HAHA_PUPPY';
-    const ty=sy-(isPuppy?116:cfg.appearance==='BOHE_CAT'?118:cfg.appearance==='NAIWA_FROG'?139:cfg.appearance==='XIAOHEIZI_KUN'?(move?.id==='ULTIMATE'?155:130):166);
+    const ty=sy-(isPuppy?116:cfg.appearance==='BOHE_CAT'?118:cfg.appearance==='TAIDI_PANDA'?132:cfg.appearance==='NAIWA_FROG'?139:cfg.appearance==='XIAOHEIZI_KUN'?(move?.id==='ULTIMATE'?155:130):166);
     if(!isMobileDevice){ctx.shadowColor='#020d20';ctx.shadowBlur=5;}
     ctx.fillText('P'+(f.slot+1)+(this.showDebugBoxes?' '+stateLabel:''),sx,ty);
     ctx.beginPath();ctx.moveTo(sx-4,ty+3);ctx.lineTo(sx+4,ty+3);ctx.lineTo(sx,ty+7);ctx.fill();
@@ -905,6 +915,8 @@ export class CanvasRenderer {
       drawBasketballProjectile(ctx,p,sx,groundY);
     }else if(p.kind==='THUNDER_ORB'){
       drawThunderOrbProjectile(ctx,p,sx,groundY,worldFrame);
+    }else if(p.kind==='BAMBOO_SPEAR'){
+      drawBambooSpearProjectile(ctx,p,sx,groundY,worldFrame);
     }else if(p.kind==='DOG_ARMY_PUPPY'){
       ctx.translate(sx,groundY);ctx.scale(.61*p.facing,.61);
       const stride=p.id*7-p.remainingFrames;

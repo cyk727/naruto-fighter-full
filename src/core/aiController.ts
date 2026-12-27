@@ -733,6 +733,29 @@ export function computeAiInput(
       return faceBits | tapAction(ai, InputBit.SKILL2);
     }
 
+    // 9.35 泰迪专属博弈：中距飞竹困敌 + 近身贴脸/对手出招时主动炸气开霸体反打！
+    if (profile.characterMastery && aiCfg.appearance === 'TAIDI_PANDA') {
+      if (
+        ai.skill2CooldownFrames === 0 &&
+        ai.scrollArmorFrames <= 12 &&
+        absDx <= toFp(138) &&
+        absDz <= toFp(52) &&
+        (opp.state === 'ATTACK' || detRoll(world, slot, 71) < 55)
+      ) {
+        return faceBits | tapAction(ai, InputBit.SKILL2);
+      }
+      if (
+        ai.skill1CooldownFrames === 0 &&
+        opp.bambooTrapFrames === 0 &&
+        alignedZ &&
+        absDx >= toFp(115) &&
+        absDx <= toFp(370) &&
+        detRoll(world, slot, 73) < profile.skillAggression
+      ) {
+        return faceBits | tapAction(ai, InputBit.SKILL1);
+      }
+    }
+
     // 9.4 强化平A（拾柒捡刀后）近中距离直接霸体瞬刺起手！
     if (
       ai.empoweredBasicFrames > 0 &&

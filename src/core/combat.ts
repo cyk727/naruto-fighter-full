@@ -129,6 +129,7 @@ interface HitPayload {
   breaksArmor?: boolean;
   healOnHit?: number;
   applySlowFrames: number;
+  applyTrapFrames?: number;
   pullToOffsetX?: number;
   chakraGain: number;
   attackerFacing: 1 | -1;
@@ -383,6 +384,19 @@ function applyHitToDefender(
     return;
   }
 
+  // 翠竹困敌（如泰迪 1 技能飞竹命中后原地生出翠竹牢笼定身束缚，敌人仍可用替身脱困）
+  if (payload.applyTrapFrames && payload.applyTrapFrames > 0) {
+    defender.vx = 0;
+    defender.vz = 0;
+    defender.vy = 0;
+    defender.y = 0;
+    defender.state = 'HITSTUN';
+    defender.stateFrame = 0;
+    defender.hitstunFrames = Math.max(payload.hitstunFrames, payload.applyTrapFrames);
+    defender.bambooTrapFrames = Math.max(defender.bambooTrapFrames, payload.applyTrapFrames);
+    return;
+  }
+
   // 吸附拉扯（如狗狗君 1 技能用帽子将敌人吸进去）
   if (payload.pullToOffsetX !== undefined) {
     const targetX = clampInt(
@@ -570,6 +584,7 @@ export function resolveCombatCollisions(
             forceKnockdown: proj.forceKnockdown,
             isGrab: false,
             applySlowFrames: proj.applySlowFrames,
+            applyTrapFrames: proj.applyTrapFrames,
             chakraGain: proj.chakraGain,
             attackerFacing: proj.facing,
             isUltimate: proj.isUltimate,

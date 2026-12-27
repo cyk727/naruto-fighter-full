@@ -169,6 +169,10 @@ function startMove(
     });
   }
 
+  if (move.grantSuperArmorFrames && move.grantSuperArmorFrames > 0) {
+    fighter.scrollArmorFrames = Math.max(fighter.scrollArmorFrames, move.grantSuperArmorFrames);
+  }
+
   if (move.grantEmpoweredBasicFrames && move.grantEmpoweredBasicFrames > 0) {
     fighter.empoweredBasicFrames = Math.max(
       fighter.empoweredBasicFrames,
@@ -285,6 +289,7 @@ function tryTriggerSubstitution(
   fighter.invulnFrames = SUB_INVULN_FRAMES;
   fighter.subCooldownFrames = SUB_COOLDOWN_FRAMES;
   fighter.grabbedByTailFrames = 0;
+  fighter.bambooTrapFrames = 0;
   fighter.protectionActive = false;
   fighter.comboCount = 0;
   fighter.comboDamage = 0;
@@ -551,6 +556,7 @@ export function stepFighterFSM(
   if (fighter.empoweredBasicFrames > 0) fighter.empoweredBasicFrames -= 1;
   if (fighter.berserkFrames > 0) fighter.berserkFrames -= 1;
   if (fighter.grabbedByTailFrames > 0) fighter.grabbedByTailFrames -= 1;
+  if (fighter.bambooTrapFrames > 0) fighter.bambooTrapFrames -= 1;
   if (fighter.speedBoostFrames > 0) fighter.speedBoostFrames -= 1;
   if (fighter.slowFrames > 0) fighter.slowFrames -= 1;
 
@@ -754,6 +760,7 @@ export function stepFighterFSM(
               isUltimate: Boolean(p.isUltimate),
               hasHitAnyTarget: false,
               applySlowFrames: p.applySlowFrames ?? 0,
+              applyTrapFrames: p.applyTrapFrames ?? 0,
             });
             world.events.push({
               type: 'PROJECTILE_SPAWN',

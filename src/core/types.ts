@@ -59,7 +59,8 @@ export type ProjectileKind =
   | 'DROOL_SHOT'
   | 'DOG_ARMY_PUPPY'
   | 'BASKETBALL'
-  | 'THUNDER_ORB';
+  | 'THUNDER_ORB'
+  | 'BAMBOO_SPEAR';
 
 export type MoveVisualStyle =
   | 'PUNCH'
@@ -118,6 +119,14 @@ export type MoveVisualStyle =
   | 'THUNDER_DASH'
   | 'THUNDER_ORB_CAST'
   | 'THUNDER_ASCEND'
+  | 'PANDA_PALM'
+  | 'PANDA_UPPER_PALM'
+  | 'PANDA_RAM'
+  | 'PANDA_SLAM'
+  | 'PANDA_UPPERCUT'
+  | 'BAMBOO_THROW'
+  | 'PANDA_KI_BURST'
+  | 'BAMBOO_FOREST_SLASH'
   | 'ULTIMATE';
 
 export interface HitboxDef {
@@ -188,6 +197,8 @@ export interface ProjectileSpawnDef {
   isWeaponThrow?: boolean;
   isUltimate?: boolean;
   applySlowFrames?: number;
+  /** 命中后在原地生出翠竹牢笼困住敌人的定身帧数（如泰迪 1 技能） */
+  applyTrapFrames?: number;
 }
 
 export interface FrameWindow {
@@ -247,6 +258,8 @@ export interface MoveDef {
   guardWindow?: FrameWindow;
   /** 施放招式时赋予角色红眼狂暴/觉醒变身帧数 */
   grantBerserkFrames?: number;
+  /** 施放招式时赋予角色持续主动霸体帧数（如泰迪 2 技能主动炸气开霸体） */
+  grantSuperArmorFrames?: number;
   /** 施放招式时赋予角色强化普攻（A_EMPOWERED）有效帧数（如牢大被动天雷引） */
   grantEmpoweredBasicFrames?: number;
   /** 施放招式时触发确定性三选一外挂效果（无敌2.2s / 瞬身敌人身后 / 加速5s） */
@@ -281,7 +294,8 @@ export interface NinjaConfig {
     | 'NAIWA_FROG'
     | 'XIAOHEIZI_KUN'
     | 'BOHE_CAT'
-    | 'SIKONG_THUNDER';
+    | 'SIKONG_THUNDER'
+    | 'TAIDI_PANDA';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
   /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */
@@ -352,6 +366,8 @@ export interface FighterEntity {
   berserkFrames: number;
   /** 被抓取/尾巴缠绕控制的剩余帧数 */
   grabbedByTailFrames: number;
+  /** 被翠竹牢笼困住定身的剩余帧数（泰迪 1 技能） */
+  bambooTrapFrames: number;
   /** 加速 Buff 剩余帧数（如歪瓜 1 技能抽中加速 5s） */
   speedBoostFrames: number;
   /** 减速 Debuff 剩余帧数（如被歪瓜 2 技能寒气命中） */
@@ -393,6 +409,7 @@ export interface ProjectileEntity {
   isUltimate: boolean;
   hasHitAnyTarget: boolean;
   applySlowFrames: number;
+  applyTrapFrames: number;
 }
 
 export interface GroundItemEntity {

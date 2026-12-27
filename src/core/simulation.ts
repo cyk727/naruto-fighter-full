@@ -73,6 +73,7 @@ function createFighter(
     empoweredBasicFrames: 0,
     berserkFrames: 0,
     grabbedByTailFrames: 0,
+    bambooTrapFrames: 0,
     speedBoostFrames: 0,
     slowFrames: 0,
     comboCount: 0,
@@ -609,6 +610,7 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.empoweredBasicFrames);
     mix(f.berserkFrames);
     mix(f.grabbedByTailFrames);
+    mix(f.bambooTrapFrames);
     mix(f.speedBoostFrames);
     mix(f.slowFrames);
     mix(f.protectionActive ? 1 : 0);

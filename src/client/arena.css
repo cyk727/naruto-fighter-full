@@ -212,6 +212,12 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 #one .art.sikong_thunder{transform:scaleX(-1)}
 #two .art.sikong_thunder{transform:none}
 
+.art.taidi_panda,.face.taidi_panda{background-image:url('/assets/fighters/taidi_panda.png')}
+.art.taidi_panda{background-size:contain;background-position:center bottom}
+.face.taidi_panda{background-size:158% auto;background-position:center 14%}
+#one .art.taidi_panda{transform:none}
+#two .art.taidi_panda{transform:scaleX(-1)}
+
 /* 6 档 AI 强度快捷按钮（工具条 + 选角顶栏） */
 .ai-tier-pill{font-weight:800;border-color:var(--ai-color,#38bdf8);color:var(--ai-color,#38bdf8)}
 #roster-modal .ai-mode-wrap{border-color:var(--ai-color,#38bdf8)}
