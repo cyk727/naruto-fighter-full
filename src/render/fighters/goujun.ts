@@ -1,6 +1,6 @@
 import { drawingFrame, drawingMove } from '../../content/attackTempo';
 import { buddiesLinks, poseAt, skillLinks } from '../links';
-import { stridePhase } from '../stride';
+import { stridePhase, joinStride, weightShift } from '../stride';
 import {fromFp} from '../../core/constants'
 import type {FighterEntity, MoveDef} from '../../core/types'
 
@@ -118,7 +118,7 @@ const bearSteps: Partial<Record<MoveDef['id'],number[]>> = {
   ULTIMATE:[1,0, 4,4, 7,5, 10,-1, 14,6, 18,-1, 23,6, 28,-1,
     32,6, 37,5, 40,-1, 44,4, 47,7, 50,-1],
 }
-export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef,interp=1,links?:typeof extra,skill?:typeof extra){
+export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef,interp=1,links?:typeof extra,skill?:typeof extra,time=f.stateFrame){
   const tf=drawingFrame(m,Math.max(0,f.stateFrame-1+interp))
   const t=m?.id==='ULTIMATE'||m?.id.startsWith('SKILL')?Math.floor(tf):f.stateFrame
   let id=0,x=0,y=0,pose=-1,tilt=0,height=1
@@ -128,7 +128,9 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
   if(f.state==='MOVE'){
     const phase=stridePhase(f,interp);
     id=[1,2,3,2][Math.floor(phase*4)]
-    x=id===3?6:0
+    x=weightShift(phase,0,1,5,1)
+    tilt=.024*Math.sin(phase*2*Math.PI)
+    height=1-.014*Math.cos(phase*4*Math.PI)
     y=-(id===1?4:0)-1.5*(1-Math.cos(2*Math.PI*phase))
   }else if(f.state==='KO'||f.state==='KNOCKDOWN'){
     id=10;height=.93
@@ -203,15 +205,19 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     y=-1.8*(1-Math.cos(tf*.095))
     height=1+.018*Math.sin(tf*.095)
   }
-  const link=links?.image.width && m ? poseAt(bearSteps[m.id],tf) : undefined
-  const cap=skill?.image.width && style==='CAP_SUCTION'
+  const nextLink=links?.image.width && m ? poseAt(bearSteps[m.id],tf) : undefined
+  const special=skill?.image.width && style==='CAP_SUCTION'
     ? poseAt([0,0, 2,1, 4,2, 6,3, 10,-1, 20,3, 23,-1, 31,3, 34,2, 37,1, 39,0],tf)
     : skill?.image.width && style==='CAP_GUARD'
       ? poseAt([0,0, 2,1, 4,2, 6,-1, 31,2, 34,1, 36,0],tf) : undefined
   const useExtra=pose>=0 && extra.image.width>0
-  const curTag=useExtra?100+pose:id
+  const tag=useExtra?100+pose:id
   const sp=smoothPose(f,x,y,tilt,height,burrow||f.state==='MOVE',interp)
-  x=sp.x;y=sp.y;tilt=sp.tilt;height=sp.height
+  const span=(special!==undefined?skillLinks[special]:nextLink!==undefined?buddiesLinks[nextLink]:
+    useExtra?extraRects[pose]:rects[id])[3]*.36
+  const joined=joinStride(f,time,interp,{id:tag,span,link:nextLink,special,x:sp.x,lift:-sp.y,tilt:sp.tilt,height:sp.height},m?.hitboxes[0]?.startFrame)
+  const {id:curTag,link,special:cap}=joined
+  x=joined.x;y=-joined.lift;tilt=joined.tilt;height=joined.height
   const scale=cap!==undefined ? .36 : link===undefined ? .36 : .354
   const drawSprite=(tag:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
     const isEx=tag>=100 && extra.image.width>0

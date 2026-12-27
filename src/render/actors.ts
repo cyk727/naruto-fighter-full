@@ -1,7 +1,7 @@
 import { skillTransition } from './skillTransition';
 import { poseAt } from './links';
 import { drawingFrame, drawingMove } from '../content/attackTempo';
-import { stridePhase } from './stride';
+import { stridePhase, joinStride, weightShift } from './stride';
 import {paintMotion} from './fighters/mintKunMotion'
 import {drawSikong} from './fighters/sikong'
 import {drawTaidi} from './fighters/taidi'
@@ -127,13 +127,13 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   }
   if(kind==='NAIWA_FROG' && f){
     const main=load(kind)
-    if(main.image.width)drawNaiwa(ctx,main,load('plus'+kind),f,m,interp,load('buddies'),load('skill'))
+    if(main.image.width)drawNaiwa(ctx,main,load('plus'+kind),f,m,interp,load('buddies'),load('skill'),time)
     return
   }
   if(kind==='GOUJUN_BEAR' && f){
     const {image,ratio}=load(kind)
     const extra=load('plusGOUJUN_BEAR')
-    if(image.width)drawGoujun(ctx,image,ratio,extra,f,m,interp,load('buddies'),load('skill'))
+    if(image.width)drawGoujun(ctx,image,ratio,extra,f,m,interp,load('buddies'),load('skill'),time)
     return
   }
   const boy=kind==='SHIQI_YOUNG', t=f?.stateFrame??time, state=f?.state??'MOVE'
@@ -156,13 +156,17 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     tilt=-12*Math.exp(-tFrac/6)
     stretch=1+.05*Math.exp(-tFrac/4)
   }else if(walking){
+    const phase=tFrac/(boy?16:24)
+    const beat=Math.cos(phase*Math.PI*4)
+    stretch=1-.009*beat
+    tilt=boy?1.2-.85*beat:1.5*Math.sin(phase*Math.PI*2)
     if(boy){
       id=f.weaponDropped?[42,26,43,27][step]:step
-      x=[0,-1,-3,-1][step]
+      x=weightShift(phase,0,-1,-3,-1)
       lift=(f.weaponDropped?[0,18,5,27][step]:[0,1,0,15][step])+1.4*(1-Math.cos(tFrac*Math.PI/4))
     }else{
       id=[2,3,0,1][Math.floor(tFrac/6)%4]
-      x=[-2,1,4,-2][id]
+      x=weightShift(phase,3,-1,-2,1)
       lift=1.3*(1-Math.cos(tFrac*Math.PI/12))
     }
   }else if(state==='MOVE'){
@@ -263,7 +267,11 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     if(!boy&&(time+37*(f?.slot??0))%153<6)id=12
   }
   if(f){
-    const joined=skillTransition(f,m,time,tFrac,{id,x,lift,tilt,height:stretch})
+    const body=skillTransition(f,m,time,tFrac,{id,x,lift,tilt,height:stretch})
+    const rects=body.id>=32?flow:body.id>=16?transitions:frames
+    const h=rects[kind][body.id%16][3]
+    const span=boy?h*.495:body.id<4?Math.max(...frames[kind].slice(0,4).map(r=>r[3]))*.35:h*.35
+    const joined=joinStride(f,time,interp,{...body,span},start)
     id=joined.id; x=joined.x; lift=joined.lift; tilt=joined.tilt; stretch=joined.height
   }
   const isFlow=id>=32
@@ -282,7 +290,7 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   const scale=boy?.495:isFlow?(kind==='WAIGUA_PUPPY'||kind==='GOUYE_PUPPY'?.37:.345):kind==='HAHA_PUPPY'?(extra?.325:.35):kind==='GOUYE_PUPPY'?.37:kind==='GOUDIE_PUPPY'?.374:kind==='WANZI_PUPPY'?(extra?.36:.343):.335
   const pad=Math.min(4,sx,sy,sheet.width/ratio-sx-w,sheet.height/ratio-sy-h)
   const width=(w+2*pad)*scale,height=(h+2*pad)*scale
-  if(walking&&!boy){
+  if(!boy&&!extra&&id<4){
     // Tucked paws shorten the visible bounds. Keep the head at the same height.
     const r=frames[kind]
     const tallest=Math.max(r[0][3],r[1][3],r[2][3],r[3][3])

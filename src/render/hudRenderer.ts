@@ -1,4 +1,5 @@
 import { FIXED_FPS, MAX_CHAKRA } from '../core/constants';
+import { reachableDagger } from '../core/dagger';
 import { getScrollDef } from '../core/scrolls';
 import type { FighterEntity, NinjaConfig, WorldState } from '../core/types';
 import type { SessionStatusInfo } from '../net/types';
@@ -67,7 +68,8 @@ function drawPlayerBar(
   config: NinjaConfig,
   side: 'left' | 'right',
   canvasWidth: number,
-  isLocal: boolean
+  isLocal: boolean,
+  items: WorldState['groundItems']
 ): void {
   const avatarSize = 48;
   const barW = 312;
@@ -114,14 +116,15 @@ function drawPlayerBar(
   ctx.fillStyle = fighter.berserkFrames > 0 ? '#fca5a5' : fighter.slowFrames > 0 ? '#7dd3fc' : '#f8fafc';
   ctx.textAlign = side === 'left' ? 'left' : 'right';
   const tag = isLocal ? ' [你]' : '';
-  const statusTag = fighter.berserkFrames > 0
+  const thrust=!!reachableDagger(fighter,items);
+  const statusTag = thrust ? ' · ★瞬刺就绪' : fighter.berserkFrames > 0
     ? ` · ★红眼狂暴 ${Math.ceil(fighter.berserkFrames / FIXED_FPS)}s`
     : fighter.speedBoostFrames > 0
       ? ` · ⚡外挂加速 ${Math.ceil(fighter.speedBoostFrames / FIXED_FPS)}s`
       : fighter.slowFrames > 0
         ? ` · ❄寒气减速 ${Math.ceil(fighter.slowFrames / FIXED_FPS)}s`
         : fighter.weaponDropped
-          ? ' · 无刀(禁平A)'
+          ? ' · 靠近短刀按A'
           : fighter.empoweredBasicFrames > 0
             ? ' · ★强化平A就绪'
             : '';
@@ -233,14 +236,15 @@ export function renderHud(
   const shade=ctx.createLinearGradient(0,0,0,99);
   shade.addColorStop(0,'#041325ee');shade.addColorStop(1,'#04132500');
   ctx.fillStyle=shade;ctx.fillRect(0,0,canvasWidth,99);
-  drawPlayerBar(ctx, world.fighters[0], configs[0], 'left', canvasWidth, status.localSlot === 0);
+  drawPlayerBar(ctx, world.fighters[0], configs[0], 'left', canvasWidth, status.localSlot === 0, world.groundItems);
   drawPlayerBar(
     ctx,
     world.fighters[1],
     configs[1],
     'right',
     canvasWidth,
-    status.mode === 'online' && status.localSlot === 1
+    status.mode === 'online' && status.localSlot === 1,
+    world.groundItems
   );
 
   // 练功房实时连招与单套伤害统计浮板

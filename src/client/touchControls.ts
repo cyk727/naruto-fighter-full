@@ -1,6 +1,7 @@
 import { FIXED_FPS, MAX_CHAKRA } from '../core/constants';
 import { getScrollDef } from '../core/scrolls';
-import type { FighterEntity } from '../core/types';
+import { reachableDagger } from '../core/dagger';
+import type { FighterEntity, GroundItemEntity } from '../core/types';
 import { InputBit } from '../core/types';
 
 interface ActionButtonBinding {
@@ -132,7 +133,7 @@ export class TouchControls {
 
   private attachJoystickEvents(): void {
     const maxRadius = 46;
-    const deadzone = 5;
+    const deadzone = 4;
     const point=(e:PointerEvent)=>this.rotated?[e.clientY,-e.clientX]:[e.clientX,e.clientY];
 
     const updateStickFromPoint = (clientX: number, clientY: number): void => {
@@ -190,9 +191,9 @@ export class TouchControls {
     // Receive direction changes before the next paint where raw events are available.
     if ('onpointerrawupdate' in window) {
       this.stickZone.addEventListener('pointerrawupdate',trackStick as EventListener,{passive:true});
-    } else {
-      this.stickZone.addEventListener('pointermove',trackStick,{passive:true});
     }
+    // Some mobile browsers expose raw events but deliver only pointermove.
+    this.stickZone.addEventListener('pointermove',trackStick,{passive:true});
 
     const releaseStick = (e: PointerEvent): void => {
       if (e.pointerId !== this.stickPointerId) return;
@@ -310,7 +311,7 @@ export class TouchControls {
   /**
    * 同步战斗状态到手机端按钮视觉（CD 倒计时、奥义满豆发光、受击替身提示、丢刀禁平A/拾刀强化A反馈）
    */
-  public syncFighterUi(fighter: FighterEntity): void {
+  public syncFighterUi(fighter: FighterEntity, items: GroundItemEntity[]): void {
     if (!this.enabled) return;
 
     this.updateCooldownBadge(this.btnSkill1, fighter.skill1CooldownFrames);
@@ -332,10 +333,11 @@ export class TouchControls {
 
     // 普攻键同步：无刀禁平A / 强化平A 就绪
     const atkLabel = this.btnAttack.el.querySelector('.btn-label');
-    this.btnAttack.el.classList.toggle('disabled', fighter.weaponDropped);
-    this.btnAttack.el.classList.toggle('empowered', !fighter.weaponDropped && fighter.empoweredBasicFrames > 0);
+    const thrust = !!reachableDagger(fighter, items);
+    this.btnAttack.el.classList.toggle('disabled', fighter.weaponDropped && !thrust);
+    this.btnAttack.el.classList.toggle('empowered', thrust || !fighter.weaponDropped && fighter.empoweredBasicFrames > 0);
     if (atkLabel) {
-      const text = fighter.weaponDropped
+      const text = thrust ? '瞬刺' : fighter.weaponDropped
         ? '无刀'
         : fighter.empoweredBasicFrames > 0
           ? '强化A'

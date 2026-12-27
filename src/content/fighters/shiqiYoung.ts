@@ -1,4 +1,5 @@
 import { pacedAttack, pacedSkill } from '../attackTempo';
+import { DASH_THRUST_FRAME } from '../../core/dagger';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -6,8 +7,8 @@ import type { NinjaConfig } from '../../core/types';
  * 第一位正式角色：拾柒（小时候）
  * 严格还原手绘技能设计图：
  * - 平A（3段）：① 向前平刺 → ② 斜上挑飞 → ③ 弧形下劈扫地
- * - 1技能·掷刃：向前掷出短刀；命中则弹回手中，未命中则插在地上（期间禁用平A）；
- *              走近或用 2技能冲过即可捡起短刀，获得一次【强化平A】（高速强力突刺）
+ * - 1技能·掷刃：向前掷出短刀；命中则弹回手中，未命中则插在地上（远离短刀时禁用平A）；
+ *              靠近按普攻可向刀突刺，走近或用 2技能冲过也可捡起短刀，获得一次【强化平A】（高速强力突刺）
  * - 2技能·疾步突进：向前高速冲刺突进（无刀期间也可施放，用于起手或快速冲刺捡刀）
  * - 3技能（奥义）·刀分裂：消耗 4 颗奥义豆，身前分裂 5 把灵光短刀齐射横扫全场
  */
@@ -150,17 +151,19 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
         nextMoves: ['A2', 'SKILL1', 'SKILL2', 'ULTIMATE'],
       },
       motions: [
-        { frame: 3, vx: 13.5 },
-        { frame: 9, vx: 5.0 },
+        { frame: 3, vx: 15.5 },
+        { frame: 6, vx: 16.5 },
+        { frame: 9, vx: 14.5 },
+        { frame: 12, vx: 10.0 },
       ],
       hitboxes: [
         {
           id: 'shiqi_emp_a',
           startFrame: 5,
           endFrame: 13,
-          offsetX: 56,
+          offsetX: 40,
           offsetY: 22,
-          width: 96,
+          width: 128,
           height: 52,
           zHalfWidth: 34,
           damage: 1880,
@@ -224,7 +227,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
       visualStyle: 'DASH',
       superArmorWindow: { startFrame: 3, endFrame: 14 },
       cancelWindow: {
-        startFrame: 14,
+        startFrame: DASH_THRUST_FRAME,
         endFrame: 26,
         nextMoves: ['A_EMPOWERED', 'A1', 'SKILL1', 'ULTIMATE'],
       },

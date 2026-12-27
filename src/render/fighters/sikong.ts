@@ -1,7 +1,7 @@
 import { skillTransition } from '../skillTransition';
 import { drawingFrame } from '../../content/attackTempo';
 import { thunderLinks, poseAt } from '../links';
-import { stridePhase } from '../stride';
+import { stridePhase, joinStride, weightShift } from '../stride';
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
@@ -301,7 +301,9 @@ export function drawSikong(
     const phase=stridePhase(f,interp);
     pose=Math.floor(phase*4);
     lift=[2,4,0,15][pose]+1.3*(1-Math.cos(phase*4*Math.PI));
-    x=[0,0,0,-5][pose];
+    x=weightShift(phase,0,0,0,-4);
+    tilt=1.4-Math.cos(phase*4*Math.PI);
+    height=1-.009*Math.cos(phase*4*Math.PI);
   } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
     pose = 14;
   } else if (f.state === 'WAKEUP') {
@@ -353,7 +355,9 @@ export function drawSikong(
   }
 
   const step = links?.image.width && m ? poseAt(thunderSteps[m.id], tFrac) : undefined;
-  const joined = skillTransition(f,m,time,tFrac,{id:pose,link:step,x,lift,tilt,height});
+  const body=skillTransition(f,m,time,tFrac,{id:pose,link:step,x,lift,tilt,height});
+  const span=body.link!==undefined?thunderLinks[body.link][3]*.51:SIKONG_FRAMES[body.id][3]*.62;
+  const joined = joinStride(f,time,interp,{...body,span},m?.hitboxes[0]?.startFrame);
   const link = joined.link;
   ({id:pose,x,lift,tilt,height}=joined);
   const { image, ratio } = link !== undefined ? links! : base;

@@ -1,6 +1,6 @@
 import { drawingFrame } from '../../content/attackTempo';
 import { buddiesLinks, poseAt, skillLinks } from '../links';
-import { stridePhase } from '../stride';
+import { stridePhase, joinStride, weightShift } from '../stride';
 import type {FighterEntity, MoveDef} from '../../core/types'
 
 type Brush=CanvasRenderingContext2D
@@ -112,7 +112,7 @@ const frogSteps: Partial<Record<MoveDef['id'],number[]>> = {
   ULTIMATE:[1,12, 5,13, 9,-1, 13,14, 17,15, 20,13, 22,-1,
     26,14, 29,15, 32,12, 34,14, 38,-1, 41,15, 44,-1],
 }
-export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveDef,interp=1,links?:Atlas,skill?:Atlas){
+export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveDef,interp=1,links?:Atlas,skill?:Atlas,time=f.stateFrame){
   const tf=drawingFrame(m,Math.max(0,f.stateFrame-1+interp))
   const t=m?Math.floor(tf):f.stateFrame
   let id=0,x=0,y=0,tilt=0,height=1
@@ -121,7 +121,9 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
     const phase=stridePhase(f,interp)
     id=phase<.5?2:3
     y=-(id===2?2.8:0)-1.25*(1-Math.cos(phase*tau*2))
-    x=id===3?-3:0
+    x=weightShift(phase,0,-1,-3,-1)
+    tilt=.027*Math.sin(phase*tau)
+    height=1-.024*Math.cos(phase*tau*2)
   }else if(f.state==='AIRBORNE'||f.state==='HITSTUN'){
     id=13
     const jolt=tf<4?1-tf/4:0
@@ -185,11 +187,16 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
   if(id>=16&&!plus.image.width)id=0
   const pose=f.state==='MOVE'?{x,y,tilt,height}:smoothPose(f,x,y,tilt,height,interp)
   x=pose.x;y=pose.y;tilt=pose.tilt;height=pose.height
-  const link=links?.image.width && m ? poseAt(frogSteps[m.id],tf) : undefined
-  const step=skill?.image.width && m?.id==='SKILL1'
+  const nextLink=links?.image.width && m ? poseAt(frogSteps[m.id],tf) : undefined
+  const special=skill?.image.width && m?.id==='SKILL1'
     ? poseAt([0,4, 3,-1, 6,6, 9,-1, 12,5, 16,-1, 24,5, 27,6, 30,4, 33,-1],tf)
     : skill?.image.width && m?.id==='SKILL2'
       ? poseAt([0,4, 3,6, 4,7, 8,-1, 18,7, 21,6, 25,4, 29,-1],tf) : undefined
+  const span=special!==undefined?skillLinks[special][3]*.416:
+    nextLink!==undefined?buddiesLinks[nextLink][3]*.42:frames[id][3]*.405
+  const joined=joinStride(f,time,interp,{id,span,link:nextLink,special,x,lift:-y,tilt,height},m?.hitboxes[0]?.startFrame)
+  const {link,special:step}=joined
+  id=joined.id;x=joined.x;y=-joined.lift;tilt=joined.tilt;height=joined.height
   const s=step!==undefined ? .416 : link===undefined ? .405 : .42
   const drawSprite=(pid:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
     const {image,ratio}=step!==undefined?skill!:link!==undefined?links!:pid>=16?plus:base

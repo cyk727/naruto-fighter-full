@@ -1,7 +1,7 @@
 import { skillTransition } from '../skillTransition';
 import { drawingFrame } from '../../content/attackTempo';
 import { duoLinks, poseAt, skillLinks } from '../links';
-import { stridePhase } from '../stride';
+import { stridePhase, joinStride, weightShift } from '../stride';
 import type { FighterEntity, MoveDef } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
 
@@ -103,7 +103,10 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     const phase=stridePhase(f,interp);
     const step=Math.floor(phase*4);
     pose=mint?[0,1,2,3][step]:[0,25,3,25][step];
-    x=mint?[0,0,-2,-13][step]:[0,-3,-11,-3][step];
+    x=mint?weightShift(phase,0,0,-2,-5)-(step===3?7:0)
+      :weightShift(phase,0,-3,-5,-3)-(step===2?6:0);
+    tilt=1.2+1.1*Math.sin(phase*2*Math.PI);
+    height=1-.012*Math.cos(phase*4*Math.PI);
     lift=(mint?[0,1,3,3][step]:[0,2,5,2][step])+1.2*(1-Math.cos(phase*4*Math.PI));
   } else if (f.state==='KO'||f.state==='KNOCKDOWN') pose=14;
   else if (f.state==='WAKEUP') { pose=tPose<5?14:tPose<8?(mint?23:31):tPose<11?5:4; height=tPose<5?.92:1.04; }
@@ -139,11 +142,12 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
   }
 
   const step=links?.image.width && m ? poseAt((mint?mintSteps:kunSteps)[m.id],tFrac) : undefined;
-  const joined=skillTransition(f,m,time,tFrac,{id:pose,link:step,x,lift,tilt,height});
-  const link=joined.link;
-  ({id:pose,x,lift,tilt,height}=joined);
-  const shot=skill?.image.width && m?.id==='SKILL2'
+  const special=skill?.image.width && m?.id==='SKILL2'
     ? poseAt([2,8, 4,9, 6,-1, 8,10, 12,-1, 15,11, 20,-1],tFrac) : undefined;
+  const body=skillTransition(f,m,time,tFrac,{id:pose,link:step,x,lift,tilt,height});
+  const joined=joinStride(f,time,interp,{...body,special},m?.hitboxes[0]?.startFrame);
+  const {link,special:shot}=joined;
+  ({id:pose,x,lift,tilt,height}=joined);
   const drawPose=(pVal:number,px:number,plift:number,ptilt:number,pheight:number)=>{
     const pflip=link===undefined && pVal<0;
     let pid=Math.abs(pVal);

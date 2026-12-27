@@ -1,4 +1,5 @@
 import { drawingFrame, drawingMove } from '../content/attackTempo';
+import { reachableDagger } from '../core/dagger';
 import { advanceStride } from './stride';
 import { getEmoteDef, type EmoteId } from '../content/emotes';
 import { getIntroBanter, getVictoryBanter } from '../content/fighterBanter';
@@ -225,7 +226,9 @@ export class CanvasRenderer {
       } else if (item.kind === 'decoy') {
         this.drawDecoy(ctx, item.entity, camX);
       } else if (item.kind === 'groundItem') {
-        this.drawGroundDagger(ctx, item.entity, camX, world.frame);
+        const blade = item.entity;
+        this.drawGroundDagger(ctx, blade, camX, world.frame,
+          reachableDagger(world.fighters[blade.ownerSlot],world.groundItems) === blade);
       } else {
         this.drawProjectile(ctx, item.entity, camX, world.frame, interp);
       }
@@ -301,7 +304,7 @@ export class CanvasRenderer {
     const tp = Math.max(0, this.turnPulse[f.slot] - interp);
     if (tp > 0) {
       const tu = tp / 4;
-      const turnScaleX = 1 - (f.state==='MOVE' ? .07 : .36) * tu * tu;
+      const turnScaleX = 1 - (f.state==='MOVE' || f.state==='ATTACK' ? .06 : .16) * tu * tu;
       ctx.scale(turnScaleX, 1 + 0.04 * tu);
     }
     const lp = Math.max(0, this.landPulse[f.slot] - interp);
@@ -674,7 +677,8 @@ export class CanvasRenderer {
     ctx: CanvasRenderingContext2D,
     item: GroundItemEntity,
     camX: number,
-    worldFrame: number
+    worldFrame: number,
+    ready: boolean
   ): void {
     const sx = fromFp(item.x) - camX;
     const sy = GROUND_BASE_Y + fromFp(item.z);
@@ -682,6 +686,15 @@ export class CanvasRenderer {
     const lifeRatio = Math.max(0, item.remainingFrames / GROUND_WEAPON_LIFETIME_FRAMES);
 
     ctx.save();
+    if (ready) {
+      ctx.font='bold 14px "Microsoft YaHei",sans-serif';
+      ctx.textAlign='center';
+      ctx.lineWidth=4;
+      ctx.strokeStyle='#132039';
+      ctx.strokeText('A · 瞬刺',sx,sy-63);
+      ctx.fillStyle='#fff2a8';
+      ctx.fillText('A · 瞬刺',sx,sy-63);
+    }
     // 拾取提示金色光圈
     ctx.strokeStyle = item.ownerSlot === 0 ? '#facc15' : '#38bdf8';
     ctx.lineWidth = 2.5;

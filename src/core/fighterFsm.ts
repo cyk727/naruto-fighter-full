@@ -19,6 +19,7 @@ import {
   WAKEUP_INVULN_FRAMES,
   toFp,
 } from './constants';
+import { reachableDagger } from './dagger';
 import { applyScrollHit } from './combat';
 import { getScrollDef } from './scrolls';
 import { getDepthAxis, getHorizontalAxis, isJustPressed } from './input';
@@ -96,21 +97,31 @@ function walk(f:FighterEntity,cfg:NinjaConfig,bits:number){
 function attackFootwork(f:FighterEntity,cfg:NinjaConfig,bits:number){
   if(f.state!=='ATTACK'||!f.currentMove||f.y!==0||f.vy!==0)return;
   const m=cfg.moves[f.currentMove];
-  if(!m||m.steerable||m.id==='ULTIMATE')return;
+  if(!m||m.id==='ULTIMATE')return;
   const t=f.stateFrame;
+  if(m.steerable && t <= m.steerable.endFrame)return;
+  // Preserve the full dagger thrust even if the thumb is still steering away.
+  if(cfg.id==='shiqi_young' && m.id==='A_EMPOWERED' && t<=m.hitboxes[0].endFrame)return;
   const light=isNormalMoveSlot(m.id);
   const v=walkSpeed(f,cfg,bits);
-  const first=m.motions[0]?.frame??m.hitboxes[0]?.startFrame??0;
+  const first=Math.min(m.motions[0]?.frame??Infinity,m.hitboxes[0]?.startFrame??Infinity,
+    m.projectiles?.[0]?.frame??Infinity);
   const last=Math.max(m.hitboxes.at(-1)?.endFrame??0,m.motions.at(-1)?.frame??0,
     m.projectiles?.at(-1)?.frame??0);
   const exit = m.footworkEndFrame ?? m.totalFrames;
-  if(t>last && t>=exit-5 && (v.x||v.z||light)){
-    const pct=100-Math.max(0,exit-t)*14;
+  if(t>last && t>=exit-6){
+    // Return control on the first recovery tick. Releasing the stick stops sliding.
+    const pct=100-Math.max(0,exit-t)*10;
+    f.vx=Math.trunc(v.x*pct/100);
+    f.vz=Math.trunc(v.z*pct/100);
+  }else if(!light && !m.steerable && t<first && t<=3){
+    // Carry the current direction into the plant, before any authored motion.
+    const pct=[48,30,14,0][t];
     f.vx=Math.trunc(v.x*pct/100);
     f.vz=Math.trunc(v.z*pct/100);
   }else if(light){
     // Keep the thumb in control between authored lunges without adding speed to them.
-    if(t<first)f.vx=Math.trunc(v.x*52/100);
+    if(t<first && Number.isFinite(first))f.vx=Math.trunc(v.x*52/100);
     else if(t>first && !m.motions.some(pulse=>pulse.frame===t) && v.x){
       const stride=Math.trunc(v.x*38/100);
       if(Math.abs(f.vx)<Math.abs(stride)||f.vx*v.x<0)f.vx=stride;
@@ -309,6 +320,21 @@ function tryTriggerSubstitution(
     toZ: fighter.z,
   });
 
+  return true;
+}
+
+function tryDaggerThrust(world:WorldState,f:FighterEntity,opponent:FighterEntity,cfg:NinjaConfig,bits:number){
+  if(!f.weaponDropped || !cfg.moves.A_EMPOWERED ||
+      !(isJustPressed(bits,f.prevInputBits,InputBit.ATTACK) || (bits & InputBit.HOLD_ATTACK)))return false;
+  const blade=reachableDagger(f,world.groundItems,false);
+  if(!blade)return false;
+  world.groundItems.splice(world.groundItems.indexOf(blade),1);
+  f.weaponDropped=false;
+  f.facing=blade.x===f.x ? getHorizontalAxis(bits)||f.facing : blade.x>f.x ? 1 : -1;
+  world.events.push({type:'WEAPON_PICKUP',slot:f.slot,x:blade.x,z:blade.z,empowered:true});
+  startMove(world,f,opponent,cfg,'A_EMPOWERED');
+  // Depth velocity decays under ordinary attack friction, converging on the blade's lane.
+  f.vz=Math.trunc((blade.z-f.z)*16/100);
   return true;
 }
 
@@ -597,6 +623,7 @@ export function stepFighterFSM(
         break;
       }
 
+      if(tryDaggerThrust(world,fighter,opponent,config,bits))break;
       walk(fighter,config,bits);
       break;
     }
@@ -807,6 +834,10 @@ export function stepFighterFSM(
           break;
         }
       }
+
+      // The blade stays reachable through the final recovery ticks of the dash.
+      if (!fighter.bufferedMove && moveSlot==='SKILL2' &&
+          tryDaggerThrust(world,fighter,opponent,config,bits))break;
 
       // Buffer a new opener during the final five recovery frames.
       if (fighter.stateFrame > move.totalFrames - 5 && !fighter.bufferedMove) {

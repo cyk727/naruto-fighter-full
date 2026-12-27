@@ -4,7 +4,7 @@ import { skillLinks, poseAt } from '../links';
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
-import { stridePhase } from '../stride';
+import { stridePhase, joinStride, weightShift } from '../stride';
 
 type Rect = readonly [number, number, number, number];
 
@@ -172,7 +172,9 @@ export function drawTaidi(
   } else if (f.state === 'MOVE') {
     const phase = stridePhase(f, interp);
     pose = Math.floor(phase * 4);
-    x = [0,-3,-7,-2][pose];
+    x = weightShift(phase,0,-3,-6,-2);
+    tilt = 1.5+1.2*Math.sin(phase*2*Math.PI);
+    height = 1-.014*Math.cos(phase*4*Math.PI);
     lift = [0,.6,2,2][pose] + 1 - Math.cos(phase * 4 * Math.PI);
   } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
     pose = 14;
@@ -241,11 +243,13 @@ export function drawTaidi(
     height = prev.prevHeight + (prev.height - prev.prevHeight) * interp;
   }
 
-  const joined=skillTransition(f,m,time,tFrac,{id:pose,x,lift,tilt,height});
-  ({id:pose,x,lift,tilt,height}=joined);
-  const skillPose = skill?.image.width && m?.id==='SKILL1'
+  const special = skill?.image.width && m?.id==='SKILL1'
     ? poseAt([2,12, 4,-1, 6,13, 8,14, 11,-1],tFrac)
     : skill?.image.width && m?.id==='SKILL2' ? poseAt([6,15, 10,-1],tFrac) : undefined;
+  const body=skillTransition(f,m,time,tFrac,{id:pose,x,lift,tilt,height});
+  const joined=joinStride(f,time,interp,{...body,special},m?.hitboxes[0]?.startFrame);
+  ({id:pose,x,lift,tilt,height}=joined);
+  const skillPose=joined.special;
   const transition = pose >= 32 && flow?.image.width ? flow : undefined;
   if (pose >= 32 && !transition) pose = flowFallback[pose - 32];
   const extended = !transition && pose >= 16 && plus?.image.width ? plus : undefined;
