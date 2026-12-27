@@ -1,3 +1,5 @@
+import { drawingFrame } from '../../content/attackTempo';
+import { buddiesLinks, poseAt } from '../links';
 import { stridePhase } from '../stride';
 import type {FighterEntity, MoveDef} from '../../core/types'
 
@@ -102,9 +104,17 @@ function laugh(c:Brush,t:number){
     c.restore()
   }
 }
-export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveDef,interp=1){
-  const t=f.stateFrame
-  const tf=t>0?Math.max(0,t-1+interp):0
+const frogSteps: Partial<Record<MoveDef['id'],number[]>> = {
+  A1:[0,8, 3,9, 5,-1, 10,9, 13,8, 16,-1],
+  A2:[1,8, 3,10, 6,-1, 14,10, 17,8, 20,-1],
+  A3:[4,11, 7,-1, 15,8, 19,9, 22,-1],
+  A4:[0,12, 3,10, 5,-1, 22,8, 25,-1],
+  ULTIMATE:[1,12, 5,13, 9,-1, 13,14, 17,15, 20,13, 22,-1,
+    26,14, 29,15, 32,12, 34,14, 38,-1, 41,15, 44,-1],
+}
+export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveDef,interp=1,links?:Atlas){
+  const tf=drawingFrame(m,Math.max(0,f.stateFrame-1+interp))
+  const t=m?Math.floor(tf):f.stateFrame
   let id=0,x=0,y=0,tilt=0,height=1
   c.save()
   if(f.state==='MOVE'){
@@ -175,10 +185,11 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
   if(id>=16&&!plus.image.width)id=0
   const pose=f.state==='MOVE'?{x,y,tilt,height}:smoothPose(f,x,y,tilt,height,interp)
   x=pose.x;y=pose.y;tilt=pose.tilt;height=pose.height
-  const s=.405
+  const link=links?.image.width && m ? poseAt(frogSteps[m.id],tf) : undefined
+  const s=link===undefined?.405:.42
   const drawSprite=(pid:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
-    const {image,ratio}=pid>=16?plus:base
-    const [sx,sy,w,h]=frames[pid]
+    const {image,ratio}=link!==undefined?links!:pid>=16?plus:base
+    const [sx,sy,w,h]=link!==undefined?buddiesLinks[link]:frames[pid]
     c.save()
     c.globalAlpha*=alpha
     c.translate(ox,oy)
@@ -190,6 +201,6 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
   }
   drawSprite(id,x,y,tilt,height,1)
   if(m?.visualStyle==='TONGUE_PULL')tongue(c,t,m.id==='SKILL2')
-  if(m?.visualStyle==='FROG_LAUGH')laugh(c,t)
+  if(m?.visualStyle==='FROG_LAUGH')laugh(c,tf)
   c.restore()
 }

@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig, ProjectileSpawnDef } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -221,7 +222,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
     },
 
     // 3技能（奥义）：召唤狗家军 — 8 只小狗全纵深波次冲锋 + 3 只 AI 精锐小狗留场持续作战 9 秒！
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·召唤狗家军',
       totalFrames: 52,
@@ -270,6 +271,6 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           flankOffsetZ: 20,
         },
       ],
-    },
+    }),
   },
 };

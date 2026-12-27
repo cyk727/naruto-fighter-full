@@ -25,10 +25,10 @@ export function advanceFeedback(world:WorldState){
     const kun=owner.ninjaId==='xiaoheizi_kun'
     const thunder=owner.ninjaId==='sikong_thunder'
     const panda=owner.ninjaId==='taidi_panda' && !ev.blockedByArmor
-    const accent=(mint||kun||thunder||finisher)&&!ev.blockedByArmor
+    const accent=(mint||kun||thunder||finisher||ev.heavyContact===true)&&!ev.blockedByArmor
     const heavy=ev.heavyContact
     const power=panda ? (heavy ? (ev.isUltimate ? 2.4 : 1.85) : ev.isUltimate ? 1.45 : 1.2)
-      : heavy?2.35:ev.blockedByArmor?.82:charge?2.18:ev.isUltimate?2.05:finisher?1.6:1.18
+      : heavy?(ev.isUltimate?2.15:1.8):ev.blockedByArmor?.82:charge?1.65:ev.isUltimate?1.42:finisher?1.35:1.08
     impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.chargeFacing??owner.facing,age:0,power,charge,accent,
       color:panda?(heavy?'#ffcf65':'#55eab2'):ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
   }
@@ -52,7 +52,7 @@ export function paintImpact(ctx:Brush,cam:number,alpha=1){
     ctx.save()
     ctx.translate(i.x-cam,i.y);ctx.scale(size*i.dir,size)
     ctx.globalCompositeOperation='lighter'
-    ctx.globalAlpha=.86*(1-t)**1.8
+    ctx.globalAlpha=.74*(1-t)**2.2
     const flash=ctx.createRadialGradient(0,0,1,0,0,58)
     flash.addColorStop(0,'#ffffff');flash.addColorStop(.28,i.color+'cc');flash.addColorStop(1,i.color+'00')
     ctx.fillStyle=flash;ctx.fillRect(-58,-58,116,116)

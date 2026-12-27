@@ -1,3 +1,4 @@
+import { drawingFrame, drawingMove } from '../content/attackTempo';
 import { advanceStride } from './stride';
 import { getEmoteDef, type EmoteId } from '../content/emotes';
 import { getIntroBanter, getVictoryBanter } from '../content/fighterBanter';
@@ -287,17 +288,11 @@ export class CanvasRenderer {
 
     const armored = hasSuperArmor(f, cfg);
 
-    // 命中顿帧靶体高频震颤（格斗游戏核心打击感：命中瞬间受击者定帧抖动 ±5.5px！）
-    const hitFreezeJitter =
-      (f.state === 'HITSTUN' || f.state === 'AIRBORNE') && f.stateFrame <= 4
-        ? ((worldFrame % 2 === 0 ? 1 : -1) * (f.stateFrame <= 1 ? 6 : 3.5))
-        : 0;
-
-    ctx.translate(sx + hitFreezeJitter, sy);
-
-    if (f.state === 'HITSTUN') {
-      ctx.translate(-f.facing * 7, 0);
-    }
+    // A single directional recoil stays still during hitstop, then settles.
+    const struck = f.state === 'HITSTUN' || f.state === 'AIRBORNE';
+    const recoilAge = Math.max(0, f.stateFrame - 1 + interp);
+    const recoil = struck ? 8 * Math.max(0, 1 - recoilAge / 6) ** 2 : 0;
+    ctx.translate(sx - f.facing * recoil, sy);
 
     ctx.scale(f.facing, 1);
 
@@ -420,17 +415,18 @@ export class CanvasRenderer {
         if (cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
           ctx.save();
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
-          const fxTime=Math.max(0,f.stateFrame-1+interp);
+          const fxTime=drawingFrame(move,Math.max(0,f.stateFrame-1+interp));
+          const art=drawingMove(move);
           if(cfg.appearance==='BOHE_CAT'){
             drawBoheMoveVisual(ctx,move.visualStyle,fxTime);
           }else if(cfg.appearance==='XIAOHEIZI_KUN'){
-            drawXiaoheiziMoveVisual(ctx,move.visualStyle,fxTime,f.facing,start,end);
+            drawXiaoheiziMoveVisual(ctx,move.visualStyle,fxTime,f.facing,art.hitboxes[0]?.startFrame??start,art.hitboxes.at(-1)?.endFrame??end);
           }else if(cfg.appearance==='SIKONG_THUNDER'){
             drawSikongMoveVisual(ctx,move.visualStyle,fxTime);
           }else if(cfg.appearance==='TAIDI_PANDA'){
             drawTaidiMoveVisual(ctx,move.visualStyle,fxTime);
-          }else if (!paintSkill(ctx, move, fxTime))
-            this.drawMoveVisual(ctx, move.visualStyle, f.stateFrame, cfg.accentColor);
+          }else if (!paintSkill(ctx, art, fxTime))
+            this.drawMoveVisual(ctx, move.visualStyle, fxTime, cfg.accentColor);
           ctx.restore();
         }
       }

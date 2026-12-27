@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -80,7 +81,7 @@ export const WANZI_PUPPY_CONFIG: NinjaConfig = {
     SKILL2: GOUDIE_PUPPY_CONFIG.moves.SKILL2,
 
     // 3技能（奥义）：召唤狗爹、歪瓜打成一团！
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·打成一团',
       totalFrames: 64,
@@ -159,6 +160,6 @@ export const WANZI_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
   },
 };

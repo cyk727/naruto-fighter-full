@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -29,7 +30,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
   },
   moves: {
     // 平A ①：胯下运球拍击
-    A1: {
+    A1: pacedAttack({
       id: 'A1',
       name: '平A一段·胯下运球',
       totalFrames: 16,
@@ -61,10 +62,10 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ②：转身背运肘击
-    A2: {
+    A2: pacedAttack({
       id: 'A2',
       name: '平A二段·转身背运',
       totalFrames: 20,
@@ -96,10 +97,10 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ③：单手转球挑飞
-    A3: {
+    A3: pacedAttack({
       id: 'A3',
       name: '平A三段·指尖转球挑飞',
       totalFrames: 24,
@@ -131,10 +132,10 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ④：背带裤滑步暴扣砸地
-    A4: {
+    A4: pacedAttack({
       id: 'A4',
       name: '平A四段·背带裤暴扣',
       totalFrames: 28,
@@ -169,7 +170,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 1技能：招牌铁山靠（起手霸体 + 高速侧肩撞飞）
     SKILL1: {
@@ -250,7 +251,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
     },
 
     // 3技能（奥义）：鸡你太美（聚光灯舞台开启，唱·跳·Rap·篮球全屏3段节奏轰炸！）
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·鸡你太美',
       totalFrames: 64,
@@ -317,6 +318,6 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
   },
 };

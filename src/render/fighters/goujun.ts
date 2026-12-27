@@ -1,3 +1,5 @@
+import { drawingFrame } from '../../content/attackTempo';
+import { buddiesLinks, poseAt } from '../links';
 import { stridePhase } from '../stride';
 import {fromFp} from '../../core/constants'
 import type {FighterEntity, MoveDef} from '../../core/types'
@@ -108,9 +110,17 @@ function vortex(c:Brush,t:number){
   c.restore()
 }
 
-export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef,interp=1){
-  const t=f.stateFrame
-  const tf=t>0?Math.max(0,t-1+interp):0
+const bearSteps: Partial<Record<MoveDef['id'],number[]>> = {
+  A1:[0,0, 2,1, 4,-1, 8,2, 11,1, 14,0],
+  A2:[0,0, 2,2, 5,-1, 9,4, 12,2, 15,7],
+  A3:[0,7, 3,1, 5,-1, 8,3, 11,-1, 14,7, 18,0],
+  A5:[22,7, 25,0],
+  ULTIMATE:[1,0, 4,4, 7,5, 10,-1, 14,6, 18,-1, 23,6, 28,-1,
+    32,6, 37,5, 40,-1, 44,4, 47,7, 50,-1],
+}
+export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef,interp=1,links?:typeof extra){
+  const tf=drawingFrame(m,Math.max(0,f.stateFrame-1+interp))
+  const t=m?.id==='ULTIMATE'?Math.floor(tf):f.stateFrame
   let id=0,x=0,y=0,pose=-1,tilt=0,height=1
   const style=m?.visualStyle
   const burrow=style==='BURROW_HIDE'||style==='BURROW_ERUPT'
@@ -193,16 +203,17 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     y=-1.8*(1-Math.cos(tf*.095))
     height=1+.018*Math.sin(tf*.095)
   }
+  const link=links?.image.width && m ? poseAt(bearSteps[m.id],tf) : undefined
   const useExtra=pose>=0 && extra.image.width>0
   const curTag=useExtra?100+pose:id
   const sp=smoothPose(f,x,y,tilt,height,burrow||f.state==='MOVE',interp)
   x=sp.x;y=sp.y;tilt=sp.tilt;height=sp.height
-  const scale=.36
+  const scale=link===undefined?.36:.354
   const drawSprite=(tag:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
     const isEx=tag>=100 && extra.image.width>0
-    const [sx,sy,w,h]=isEx?extraRects[tag-100]:rects[tag%100]
-    const img=isEx?extra.image:sheet
-    const rt=isEx?extra.ratio:ratio
+    const [sx,sy,w,h]=link!==undefined?buddiesLinks[link]:isEx?extraRects[tag-100]:rects[tag%100]
+    const img=link!==undefined?links!.image:isEx?extra.image:sheet
+    const rt=link!==undefined?links!.ratio:isEx?extra.ratio:ratio
     c.save()
     c.globalAlpha*=alpha
     c.translate(ox,oy)

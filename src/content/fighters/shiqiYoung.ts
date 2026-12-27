@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -30,7 +31,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
   },
   moves: {
     // 平A ①：向前平刺
-    A1: {
+    A1: pacedAttack({
       id: 'A1',
       name: '平A一段·平刺',
       totalFrames: 17,
@@ -62,10 +63,10 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ②：斜上挑斩（浮空起手）
-    A2: {
+    A2: pacedAttack({
       id: 'A2',
       name: '平A二段·上挑',
       totalFrames: 21,
@@ -97,10 +98,10 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ③：弧形下劈（高伤扫地收尾）
-    A3: {
+    A3: pacedAttack({
       id: 'A3',
       name: '平A三段·下劈',
       totalFrames: 26,
@@ -132,10 +133,10 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 捡起地上短刀后触发的【强化平A】：高速远距贯穿突刺（带起手短暂霸体，回报高风险丢刀！）
-    A_EMPOWERED: {
+    A_EMPOWERED: pacedAttack({
       id: 'A_EMPOWERED',
       name: '强化平A·瞬刺',
       totalFrames: 24,
@@ -171,7 +172,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           chakraGain: 1,
         },
       ],
-    },
+    }),
 
     // 1技能：掷刃（没命中则刀留地上并禁用平A，捡起触发强化平A）
     SKILL1: {
@@ -253,7 +254,7 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
     },
 
     // 3技能（奥义）：刀分裂 — 短刀分裂为 5 把灵刃排阵齐射
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·刀分裂',
       totalFrames: 58,
@@ -375,6 +376,6 @@ export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
           isUltimate: true,
         },
       ],
-    },
+    }),
   },
 };

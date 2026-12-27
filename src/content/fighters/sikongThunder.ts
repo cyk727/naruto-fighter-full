@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -30,7 +31,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
   },
   moves: {
     // 平A ①：奔雷直拳
-    A1: {
+    A1: pacedAttack({
       id: 'A1',
       name: '平A一段·奔雷直拳',
       totalFrames: 17,
@@ -62,10 +63,10 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ②：雷霆罚肘（高爆发近身肘击突进）
-    A2: {
+    A2: pacedAttack({
       id: 'A2',
       name: '平A二段·雷霆罚肘',
       totalFrames: 20,
@@ -97,10 +98,10 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ③：天雷上勾挑飞
-    A3: {
+    A3: pacedAttack({
       id: 'A3',
       name: '平A三段·天雷上勾',
       totalFrames: 24,
@@ -132,10 +133,10 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ④：落雷重掌劈地
-    A4: {
+    A4: pacedAttack({
       id: 'A4',
       name: '平A四段·落雷劈地',
       totalFrames: 28,
@@ -167,10 +168,10 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 被动·天雷引强化普攻（每次放 1/2/3 技能后自动解锁 4 秒，大范围链式闪电爆发）
-    A_EMPOWERED: {
+    A_EMPOWERED: pacedAttack({
       id: 'A_EMPOWERED',
       name: '被动·天雷强化掌',
       totalFrames: 22,
@@ -202,7 +203,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 1技能·奔雷疾（化身奔雷高速突进 + 雷盾霸体 + 触发 4 秒天雷强化普攻！）
     SKILL1: {
@@ -285,7 +286,7 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
     },
 
     // 3技能（奥义）·雷霆万钧（4 豆全程无敌升空变身雷霆之王：5 雷鼓天雷轰顶 + 落地雷爆 + 8 秒雷霆觉醒！）
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·雷霆万钧',
       totalFrames: 64,
@@ -353,6 +354,6 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
   },
 };

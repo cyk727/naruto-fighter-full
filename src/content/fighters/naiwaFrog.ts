@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -29,7 +30,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
   },
   moves: {
     // 平A ①：招牌太极推掌
-    A1: {
+    A1: pacedAttack({
       id: 'A1',
       name: '平A一段·太极推掌',
       totalFrames: 18,
@@ -61,10 +62,10 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ②：大肚皮一顶
-    A2: {
+    A2: pacedAttack({
       id: 'A2',
       name: '平A二段·大肚顶击',
       totalFrames: 21,
@@ -96,10 +97,10 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ③：蛙跳压踩
-    A3: {
+    A3: pacedAttack({
       id: 'A3',
       name: '平A三段·蛙跳压踩',
       totalFrames: 24,
@@ -134,10 +135,10 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ④：青蛙长舌抽飞
-    A4: {
+    A4: pacedAttack({
       id: 'A4',
       name: '平A四段·长舌抽飞',
       totalFrames: 28,
@@ -169,7 +170,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 1技能：弹力大肚皮（前 15 帧充气格挡免伤回豆 → 嘭！360° 弹力震飞）
     SKILL1: {
@@ -247,7 +248,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
     },
 
     // 3技能（奥义）：招牌捂肚魔性大笑（3 段范围音波精神轰炸 + 笑晕减速 + 自回 420 血 + 笑倒倒放彩蛋！）
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·奶蛙魔性大笑',
       totalFrames: 64,
@@ -313,6 +314,6 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
   },
 };

@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -30,7 +31,7 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
   },
   moves: {
     // 平A ①：傲娇喵爪前扑
-    A1: {
+    A1: pacedAttack({
       id: 'A1',
       name: '平A一段·喵爪前扑',
       totalFrames: 16,
@@ -62,10 +63,10 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ②：双爪疾步连挠
-    A2: {
+    A2: pacedAttack({
       id: 'A2',
       name: '平A二段·疾步连挠',
       totalFrames: 20,
@@ -97,10 +98,10 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ③：薄荷尾旋挑飞
-    A3: {
+    A3: pacedAttack({
       id: 'A3',
       name: '平A三段·尾旋挑飞',
       totalFrames: 23,
@@ -132,10 +133,10 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ④：疾风飞扑头槌
-    A4: {
+    A4: pacedAttack({
       id: 'A4',
       name: '平A四段·疾风头槌',
       totalFrames: 27,
@@ -148,7 +149,7 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
         nextMoves: ['SKILL1', 'SKILL2', 'ULTIMATE'],
       },
       motions: [
-        { frame: 3, vx: 9.8, vy: 5.5 },
+        { frame: 3, vx: 4.0, vy: 5.5 },
         { frame: 10, vx: 4.5, vy: -7.5 },
       ],
       hitboxes: [
@@ -170,7 +171,7 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 1技能：薄荷飞弹冲锋（起手霸体 + 超高速直线前冲 2 段撞飞）
     SKILL1: {
@@ -309,7 +310,7 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
     },
 
     // 3技能（奥义）：薄荷超强龙卷风（4 豆全程无敌，化身巨型青粉龙卷风一路往前狂卷，方向可控！）
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·薄荷龙卷风',
       totalFrames: 68,
@@ -399,6 +400,6 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
   },
 };

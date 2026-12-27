@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -35,7 +36,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
     A3: GOUDIE_PUPPY_CONFIG.moves.A3,
 
     // 平A ④：高速转圈（旋风二连击）
-    A4: {
+    A4: pacedAttack({
       id: 'A4',
       name: '平A四段·转圈',
       totalFrames: 24,
@@ -84,10 +85,10 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ⑤：转晕了（期间霸体，最后 4 帧留精准抓后摇博弈点！）
-    A5: {
+    A5: pacedAttack({
       id: 'A5',
       name: '平A五段·晕了(霸体)',
       totalFrames: 34,
@@ -120,7 +121,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 1技能：吐水（口水）
     SKILL1: {
@@ -238,7 +239,7 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
     },
 
     // 3技能（奥义）：蓄力一炮（口水）
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·口水蓄力炮',
       totalFrames: 62,
@@ -303,6 +304,6 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
   },
 };

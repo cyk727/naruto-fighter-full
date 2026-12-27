@@ -310,8 +310,9 @@ function applyHitToDefender(
     blockedByArmor: armored,
     // Use the actual hit payload, including delayed projectiles, for impact accents.
     heavyContact: !armored && payload.hitstopFrames >= 5 &&
-      (attacker.ninjaId === 'bohe_cat' || attacker.ninjaId === 'xiaoheizi_kun' || attacker.ninjaId === 'taidi_panda') &&
-      (!payload.isUltimate || payload.hitstopFrames >= 8),
+      (!payload.isUltimate || payload.hitstopFrames >= 8 ||
+        (payload.chargeFacing !== undefined && payload.hitstopFrames === 6) ||
+        (attacker.ninjaId === 'shiqi_young' && payload.hitstopFrames === 7)),
   });
 
   if (defender.hp <= 0) {

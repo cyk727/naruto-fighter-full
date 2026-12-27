@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { DEFAULT_MAX_HP, FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
@@ -29,7 +30,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
   },
   moves: {
     // 平A ①：小狗向前飞扑冲撞
-    A1: {
+    A1: pacedAttack({
       id: 'A1',
       name: '平A一段·前扑冲撞',
       totalFrames: 17,
@@ -61,10 +62,10 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ②：蓬松大尾巴横扫
-    A2: {
+    A2: pacedAttack({
       id: 'A2',
       name: '平A二段·尾巴横扫',
       totalFrames: 19,
@@ -96,10 +97,10 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ③：前爪狂挠（快速两连击）
-    A3: {
+    A3: pacedAttack({
       id: 'A3',
       name: '平A三段·狂爪连挠',
       totalFrames: 22,
@@ -148,10 +149,10 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ④：扑倒压制
-    A4: {
+    A4: pacedAttack({
       id: 'A4',
       name: '平A四段·扑倒',
       totalFrames: 24,
@@ -163,7 +164,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
         endFrame: 22,
         nextMoves: ['A5', 'SKILL1', 'SKILL2', 'ULTIMATE'],
       },
-      motions: [{ frame: 4, vx: 6.8, vy: 4.0 }],
+      motions: [{ frame: 4, vx: 4.0, vy: 4.0 }],
       hitboxes: [
         {
           id: 'goudie_a4',
@@ -184,10 +185,10 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ⑤：强力击飞（可把扑倒的敌人挑起高高击飞）
-    A5: {
+    A5: pacedAttack({
       id: 'A5',
       name: '平A五段·击飞',
       totalFrames: 28,
@@ -219,7 +220,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 1技能：召唤歪瓜、丸子（两只哈士奇兄弟上下双线冲锋）
     SKILL1: {
@@ -319,7 +320,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
     },
 
     // 3技能（奥义）：触发红眼并狂暴（爆发猩红冲击波 + 9 秒红眼狂暴变身）
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·红眼狂暴',
       totalFrames: 44,
@@ -348,6 +349,6 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
   },
 };

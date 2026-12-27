@@ -1,3 +1,5 @@
+import { drawingFrame } from '../../content/attackTempo';
+import { duoLinks, poseAt } from '../links';
 import { stridePhase } from '../stride';
 import type { FighterEntity, MoveDef } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
@@ -59,16 +61,33 @@ export function sampleMotion(mint:boolean, move:MoveDef['id'], t:number) {
   return {pose,x,lift,tilt,height};
 }
 
+const mintSteps: TracksByMove = {
+  A1:[0,0, 2,1, 4,-1, 8,4, 11,0, 14,-1],
+  A2:[0,0, 3,2, 5,-1, 8,1, 11,-1, 14,7, 17,-1],
+  A3:[0,7, 3,2, 6,-1, 10,6, 13,3, 16,7, 19,0, 21,-1],
+  A4:[0,7, 3,2, 5,3, 7,-1, 13,3, 16,-1, 20,7, 23,0, 25,-1],
+  ULTIMATE:[1,0, 4,7, 7,6, 10,-1, 15.5,5, 18.25,-1, 29.25,6, 32,-1,
+    37.5,5, 40.25,-1, 51.25,6, 54,3, 57,-1, 61,7, 64,-1],
+};
+type TracksByMove = Partial<Record<MoveDef['id'],number[]>>;
+const kunSteps: TracksByMove = {
+  A1:[1,8, 3,9, 4,-1, 8,9, 11,8, 14,-1],
+  A2:[0,8, 3,10, 5,-1, 9,9, 12,-1, 15,8, 18,-1],
+  A3:[0,8, 2,11, 4,13, 6,-1, 11,10, 14,9, 17,8, 21,-1],
+  A4:[1,11, 4,13, 6,14, 9,-1, 14,15, 17,-1, 21,8, 25,-1],
+  ULTIMATE:[1,8, 4,12, 7,-1, 13,12, 16,13, 19,14, 22,-1, 26,15, 29,-1,
+    32,10, 35,-1, 42,9, 46,-1, 50,12, 54,-1, 60,8, 62,-1],
+};
 const smoothState = new WeakMap<FighterEntity,{
   frame:number,prevX:number,prevLift:number,prevTilt:number,prevHeight:number,
   x:number,lift:number,tilt:number,height:number,face:number
 }>();
 
 export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, frames:readonly Rect[],
-  f:FighterEntity, m:MoveDef|undefined, time:number, mint:boolean, interp=1) {
+  f:FighterEntity, m:MoveDef|undefined, time:number, mint:boolean, interp=1, links?:Atlas) {
   if (!base.image.width) return;
   const t=f.stateFrame;
-  const tFrac=t>0?Math.max(0,t-1+interp):0;
+  const tFrac=drawingFrame(m,Math.max(0,t-1+interp));
   const tPose=Math.floor(tFrac+.5);
   const timeFrac=time>0?Math.max(0,time-1+interp):time;
   let pose=4, x=0, lift=0, tilt=0, height=1;
@@ -113,13 +132,14 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     height=prev.prevHeight+(prev.height-prev.prevHeight)*interp;
   }
 
+  const link=links?.image.width && m ? poseAt((mint?mintSteps:kunSteps)[m.id],tFrac) : undefined;
   const drawPose=(pVal:number,px:number,plift:number,ptilt:number,pheight:number)=>{
-    const pflip=pVal<0;
+    const pflip=link===undefined && pVal<0;
     let pid=Math.abs(pVal);
     if (pid>=16 && !plus.image.width) pid=mint?9:5;
-    const {image,ratio}=pid>=16?plus:base;
-    const [sx,sy,w,h]=pid>=16?extra[pid-16]:frames[pid];
-    const scale=pid>=16 ? .4 : .5;
+    const {image,ratio}=link!==undefined?links!:pid>=16?plus:base;
+    const [sx,sy,w,h]=link!==undefined?duoLinks[link]:pid>=16?extra[pid-16]:frames[pid];
+    const scale=link!==undefined ? (mint ? .38 : .406) : pid>=16 ? .4 : .5;
     const dw=(w+6)*scale, dh=(h+6)*scale;
     c.save();
     c.imageSmoothingEnabled=true;

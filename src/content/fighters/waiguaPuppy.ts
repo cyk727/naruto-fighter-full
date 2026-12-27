@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -95,7 +96,7 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
     },
 
     // 3技能（奥义）：从天而降召唤巨型冰柱砸落冰爆
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·召唤冰柱',
       totalFrames: 60,
@@ -142,6 +143,6 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
   },
 };

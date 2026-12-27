@@ -1,3 +1,4 @@
+import { drawingFrame, drawingMove } from '../content/attackTempo';
 import { stridePhase } from './stride';
 import {paintMotion} from './fighters/mintKunMotion'
 import {drawSikong} from './fighters/sikong'
@@ -12,6 +13,9 @@ import {transitions} from './transitions'
 import {frames} from './frames'
 
 const urls:Record<string,string>={
+  thunder:'/assets/thunder-links.png',
+  buddies:'/assets/buddies-links.png',
+  duo:'/assets/duo-links.png',
   flowMINT_KUN:'/assets/flow-MINT_KUN.png',
   SIKONG_THUNDER:'/assets/SIKONG_THUNDER.png',
   flowTAIDI_PANDA:'/assets/flow-TAIDI_PANDA.png',
@@ -63,7 +67,9 @@ export function prepareActors(kinds:string[]){
   const wanted=new Set<string>()
   for(const kind of kinds){
     if(!urls[kind])continue
-    if(kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN')wanted.add('flowMINT_KUN')
+    if(kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN'){wanted.add('flowMINT_KUN');wanted.add('duo')}
+    if(kind==='GOUJUN_BEAR'||kind==='NAIWA_FROG')wanted.add('buddies')
+    if(kind==='SIKONG_THUNDER')wanted.add('thunder')
     for(const prefix of ['', 'flow', 'plus'])if(urls[prefix+kind])wanted.add(prefix+kind)
   }
   if(kinds.includes('GOUJUN_BEAR')||kinds.includes('GOUDIE_PUPPY')||kinds.includes('WANZI_PUPPY')){
@@ -88,7 +94,7 @@ const origins=new WeakMap<FighterEntity,{
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef,interp=1){
   if(!urls[kind])return
   if(kind==='SIKONG_THUNDER' && f){
-    drawSikong(ctx,load(kind),f,m,time,interp)
+    drawSikong(ctx,load(kind),f,m,time,interp,load('thunder'))
     return
   }
   if(kind==='TAIDI_PANDA' && f){
@@ -97,24 +103,25 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   }
   if((kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN') && f){
     const mint=kind==='BOHE_CAT'
-    paintMotion(ctx,load(kind),load('flowMINT_KUN'),mint?BOHE_FRAMES:XIAOHEIZI_FRAMES,f,m,time,mint,interp)
+    paintMotion(ctx,load(kind),load('flowMINT_KUN'),mint?BOHE_FRAMES:XIAOHEIZI_FRAMES,f,m,time,mint,interp,load('duo'))
     return
   }
   if(kind==='NAIWA_FROG' && f){
     const main=load(kind)
-    if(main.image.width)drawNaiwa(ctx,main,load('plus'+kind),f,m,interp)
+    if(main.image.width)drawNaiwa(ctx,main,load('plus'+kind),f,m,interp,load('buddies'))
     return
   }
   if(kind==='GOUJUN_BEAR' && f){
     const {image,ratio}=load(kind)
     const extra=load('plusGOUJUN_BEAR')
-    if(image.width)drawGoujun(ctx,image,ratio,extra,f,m,interp)
+    if(image.width)drawGoujun(ctx,image,ratio,extra,f,m,interp,load('buddies'))
     return
   }
   const boy=kind==='SHIQI_YOUNG', t=f?.stateFrame??time, state=f?.state??'MOVE'
   const walking=f && state==='MOVE'
-  const tFrac=walking ? stridePhase(f,interp)*(boy?16:24) : t>0?Math.max(0,t-1+interp):0
-  const tPose=Math.floor(tFrac+(walking?0:.5))
+  const tFrac=walking ? stridePhase(f,interp)*(boy?16:24) : drawingFrame(m,Math.max(0,t-1+interp))
+  if(m)m=drawingMove(m)
+  const tPose=Math.floor(tFrac)
   const timeFrac=time>0?Math.max(0,time-1+interp):time
   const style=m?.visualStyle
   const start=Math.max(1,m?.hitboxes[0]?.startFrame??m?.projectiles?.[0]?.frame??6)
@@ -147,12 +154,12 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     if(style==='DASH'){id=!active?25:recovering?27:[42,26,43,3][Math.floor((tPose-start)/5)%4];tilt=9;stretch=.95}
     else if(boy&&f?.weaponDropped)id=[42,26,43,27][step]
   }else if(m){
-    // 0..15 original sheet, 16..31 handoff and recovery poses（姿态严格对齐 tPose 避免 120Hz 提前 1 帧跳变）
-    const a=tPose/start,b=(tPose-start)/(end-start+1),c=(tPose-end-1)/Math.max(1,m.totalFrames-end-1)
-    // Hold the silhouette for at least three ticks where the phase allows it.
+    // Use the authored clock for the original, recovery and transition sheets.
+    const a=tFrac/start,b=(tFrac-start)/(end-start+1),c=(tFrac-end-1)/Math.max(1,m.totalFrames-end-1)
+    // Keep two ticks per drawing for fast attacks, three for longer flourishes.
     // Always show the first contact pose and the end of a longer recovery.
     const sample=(seq:number[],q:number,duration:number)=>{
-      const count=Math.min(seq.length,Math.max(1,Math.floor(duration/3)))
+      const count=Math.min(seq.length,Math.max(1,Math.floor(duration/(m.id==='ULTIMATE'?3:2))))
       const step=Math.max(0,Math.min(count-1,Math.floor(q*count)))
       return seq[count===1?0:Math.round(step*(seq.length-1)/(count-1))]
     }
@@ -164,7 +171,17 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
       case 'DAGGER_UPSLASH':id=sequence([35,36,33,20,9],[37,21,7],[38,22,8,5,32]);break
       case 'DAGGER_DOWNSLASH':id=sequence([7,38,22,8],[39,23,36,9],[24,20,33,25,32,4]);break
       case 'DAGGER_THROW':id=sequence([32,5,10,40,28],[41,29,11],[29,46,30,12]);break
-      case 'ULTIMATE':id=sequence([12,44,30,45,46],[47,31,15],[15,47,46,45,30,12,idle]);break
+      case 'ULTIMATE':
+        id=sequence([12,44,30,45,46],[47,31,15],[15,47,46,45,30,12,idle])
+        lift=4*Math.sin(Math.PI*Math.min(1,tFrac/26))
+        break
+      case 'BERSERK_ROAR':
+        id=sequence([16,17,28,29],[30,46,31,47],[47,31,46,30,29,21,16])
+        lift=5*Math.sin(Math.PI*Math.min(1,tFrac/19))
+        break
+      case 'ICE_PILLAR':
+        id=sequence([16,36,17,44,29],[45,30,46,31,47,15],[31,46,30,29,21,16])
+        break
       case 'BROTHERS_BRAWL':
         id=sequence([16,44,45,18,46],[47,39,7,23,42,43,38,7],[20,27,21,16])
         lift=24*Math.sin(Math.PI*Math.min(1,tFrac/start))
@@ -198,8 +215,19 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     const ease=(u:number)=>u*u*(3-2*u)
     const af=Math.max(0,Math.min(1,tFrac/start)),bf=Math.max(0,Math.min(1,(tFrac-start)/(end-start+1))),cf=Math.max(0,Math.min(1,(tFrac-end-1)/Math.max(1,m.totalFrames-end-1)))
     x=!active?-4*Math.sin(af*Math.PI)+9*ease(Math.max(0,(af-.35)/.65)):!recovering?10+4*Math.sin(Math.PI*bf):10*(1-ease(cf))
-    tilt=!active?-6*Math.sin(af*Math.PI):!recovering?7*Math.sin(Math.PI*Math.min(1,bf+.25)):4*(1-ease(cf))
-    stretch=!active?1-.065*Math.sin(af*Math.PI):!recovering?1+.045*Math.sin(Math.PI*bf):1-.02*Math.sin(Math.PI*cf)
+    tilt=!active?-5*Math.sin(af*Math.PI):!recovering?6*Math.sin(Math.PI*bf):0
+    stretch=!active?1-.04*Math.sin(af*Math.PI):!recovering?1+.045*Math.sin(Math.PI*bf):1-.02*Math.sin(Math.PI*cf)
+    if(m.id==='ULTIMATE'){
+      // Separate the recoil of successive blows, including repeated claw waves.
+      for(const h of m.hitboxes){
+        const age=tFrac-h.startFrame
+        if(age<0||age>8)continue
+        const pulse=Math.sin(Math.PI*age/8)
+        x-=4*pulse
+        tilt-=3*pulse
+        stretch-=.035*pulse
+      }
+    }
   }else{
     stretch=1+.016*Math.sin(timeFrac*.095)
     if(!boy&&(time+37*(f?.slot??0))%153<6)id=12
@@ -229,7 +257,7 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   const rolling=style==='ROLL_BALL'&&t>=5&&t<=44
   if(rolling)x=0
   if(style==='DIZZY_ARMOR')x=5*Math.sin(tFrac*.47)
-  if(walking)origins.delete(f)
+  if(f && (walking||m))origins.delete(f)
   else if(f){
     const prev=origins.get(f)
     if(!prev || prev.frame!==time){

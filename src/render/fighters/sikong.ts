@@ -1,3 +1,5 @@
+import { drawingFrame } from '../../content/attackTempo';
+import { thunderLinks, poseAt } from '../links';
 import { stridePhase } from '../stride';
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
@@ -36,12 +38,21 @@ export const SIKONG_FRAMES: readonly Rect[] = [
 type Key = [frame: number, pose: number, forward: number, lift: number, tilt: number, height: number];
 type Tracks = Partial<Record<MoveDef['id'], Key[]>>;
 
+const thunderSteps: Partial<Record<MoveDef['id'],number[]>> = {
+  A1:[1,0, 3,1, 4,-1, 9,1, 12,0, 15,-1],
+  A2:[1,2, 4,3, 6,-1, 10,3, 13,2, 17,0, 19,-1],
+  A3:[1,4, 4,5, 6,-1, 11,6, 15,4, 18,15, 21,-1],
+  A4:[1,9, 4,7, 6,13, 8,-1, 13,14, 17,4, 21,15, 25,-1],
+  A_EMPOWERED:[1,8, 4,1, 5,-1, 11,1, 15,0, 19,-1],
+  ULTIMATE:[1,8, 4,9, 7,10, 10,11, 12,-1, 16,12, 21,11, 24,-1,
+    28,12, 32,7, 35,13, 38,-1, 44,14, 49,4, 53,15, 58,0, 61,-1],
+};
 const rest: Key = [0, 4, 0, 0, 0, 1];
 const sikongTracks: Tracks = {
   A1: [
     rest,
     [2, 10, -3, 0, -4, 0.95],
-    [3, 10, -5, 0, -6, 0.92],
+    [3, 10, 3, 1, 1, 0.99],
     [4, 5, 11, 2, 8, 1.03],
     [7, 5, 12, 1, 6, 0.99],
     [10, 11, 7, 0, 3, 0.97],
@@ -119,7 +130,7 @@ const sikongTracks: Tracks = {
     [17, 12, 3, 38, 4, 1.04],
     [26, 12, -3, 42, -4, 1.05],
     [34, 12, 5, 32, 7, 1.03],
-    [37, 15, 16, 4, 13, 0.92],
+    [38, 15, 12, 2, 8, 0.95],
     [39, 15, 15, 0, 11, 0.86],
     [48, 15, 11, 0, 6, 0.93],
     [56, 8, 4, 2, -2, 1.01],
@@ -265,12 +276,13 @@ export function drawSikong(
   f: FighterEntity,
   m: MoveDef | undefined,
   time: number,
-  interp = 1
+  interp = 1,
+  links?: Atlas
 ): void {
   if (!base.image.width) return;
 
   const t = f.stateFrame;
-  const tFrac = t > 0 ? Math.max(0, t - 1 + interp) : 0;
+  const tFrac = drawingFrame(m, Math.max(0, t - 1 + interp));
   const tPose = Math.floor(tFrac + 0.5);
   const timeFrac = time > 0 ? Math.max(0, time - 1 + interp) : time;
   let pose = 4;
@@ -336,8 +348,9 @@ export function drawSikong(
     height = prev.prevHeight + (prev.height - prev.prevHeight) * interp;
   }
 
-  const { image, ratio } = base;
-  const scale = 0.62;
+  const link = links?.image.width && m ? poseAt(thunderSteps[m.id], tFrac) : undefined;
+  const { image, ratio } = link !== undefined ? links! : base;
+  const scale = link !== undefined ? 0.51 : 0.62;
 
   c.save();
 
@@ -375,7 +388,7 @@ export function drawSikong(
   c.imageSmoothingQuality = isMobileDevice ? 'low' : 'high';
 
   const paintPose = (pId: number, px: number, plift: number, ptilt: number, pheight: number) => {
-    const [sx, sy, w, h] = SIKONG_FRAMES[pId];
+    const [sx, sy, w, h] = link !== undefined ? thunderLinks[link] : SIKONG_FRAMES[pId];
     const pad = Math.min(3, sx, sy, image.width / ratio - sx - w, image.height / ratio - sy - h);
     const dw = (w + pad * 2) * scale;
     const dh = (h + pad * 2) * scale;

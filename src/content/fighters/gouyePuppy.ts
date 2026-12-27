@@ -1,3 +1,4 @@
+import { pacedAttack } from '../attackTempo';
 import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
@@ -36,7 +37,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
     A3: GOUDIE_PUPPY_CONFIG.moves.A3,
 
     // 平A ④：上天，带抓取（破霸体抓取并凌空跃起）
-    A4: {
+    A4: pacedAttack({
       id: 'A4',
       name: '平A四段·抓取上天',
       totalFrames: 24,
@@ -69,10 +70,10 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 平A ⑤：空中轰然落地重砸（激起放射冲击波扫地击飞）
-    A5: {
+    A5: pacedAttack({
       id: 'A5',
       name: '平A五段·落地重砸',
       totalFrames: 28,
@@ -104,7 +105,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
 
     // 1技能：团成一个球，撞击敌人，可控制 2.5D 方向
     SKILL1: {
@@ -205,7 +206,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
     SKILL2_B: HAHA_PUPPY_CONFIG.moves.SKILL2_B,
 
     // 3技能（奥义）：裂地双环轰击，结束后地面留下小范围持续扣血裂痕！
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·裂地轰击',
       totalFrames: 58,
@@ -260,6 +261,6 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }),
   },
 };
