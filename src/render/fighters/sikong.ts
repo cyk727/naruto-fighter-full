@@ -1,3 +1,4 @@
+import { stridePhase } from '../stride';
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
@@ -283,12 +284,10 @@ export function drawSikong(
     ({ pose, x, lift, tilt, height } = sampleSikongMotion(m.id, tFrac));
     afterimage = m.visualStyle === 'THUNDER_DASH' && tPose >= 4 && tPose <= 15;
   } else if (f.state === 'MOVE') {
-    const period = 18;
-    const phase = (tFrac % period) / period;
-    pose = Math.floor(((tPose % period) / period) * 4);
-    lift = 3.0 * (1 - Math.cos(phase * 4 * Math.PI));
-    tilt = 4.2 * Math.sin(phase * 2 * Math.PI);
-    height = 1 + 0.032 * Math.sin(phase * 4 * Math.PI);
+    const phase=stridePhase(f,interp);
+    pose=Math.floor(phase*4);
+    lift=[2,4,0,15][pose]+1.3*(1-Math.cos(phase*4*Math.PI));
+    x=[0,0,0,-5][pose];
   } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
     pose = 14;
   } else if (f.state === 'WAKEUP') {
@@ -305,7 +304,8 @@ export function drawSikong(
 
   // 严格每逻辑帧推进一次阻尼器，并在 120Hz 亚帧间做单调线性插值（彻底消除 60Hz 来回回弹与重影）
   const prev = origins.get(f);
-  if (!prev || prev.frame !== time) {
+  if (f.state==='MOVE') origins.delete(f);
+  else if (!prev || prev.frame !== time) {
     let px = x;
     let py = lift;
     let pt = tilt;
@@ -407,7 +407,7 @@ export function drawSikong(
     c.restore();
   }
 
-  if (!isMobileDevice) {
+  if (!isMobileDevice && f.state!=='MOVE') {
     c.shadowColor = f.berserkFrames > 0 ? 'rgba(56, 189, 248, 0.9)' : 'rgba(6, 12, 30, 0.75)';
     c.shadowOffsetY = 2;
     c.shadowBlur = 7;

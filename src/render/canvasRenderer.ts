@@ -1,3 +1,4 @@
+import { advanceStride } from './stride';
 import { getEmoteDef, type EmoteId } from '../content/emotes';
 import { getIntroBanter, getVictoryBanter } from '../content/fighterBanter';
 import {drawBoheMoveVisual} from './fighters/bohe';
@@ -115,6 +116,7 @@ export class CanvasRenderer {
     for (const slot of [0, 1] as const) {
       const f = world.fighters[slot];
       const prev = this.prevFighters[slot];
+      advanceStride(f,prev,world.frame);
       if (prev && prev.ninjaId === f.ninjaId) {
         if (prev.facing !== f.facing && f.state !== 'KNOCKDOWN' && f.state !== 'KO') {
           this.turnPulse[slot] = 4;
@@ -300,7 +302,7 @@ export class CanvasRenderer {
     const tp = Math.max(0, this.turnPulse[f.slot] - interp);
     if (tp > 0) {
       const tu = tp / 4;
-      const turnScaleX = 1 - 0.36 * tu * tu;
+      const turnScaleX = 1 - (f.state==='MOVE' ? .07 : .36) * tu * tu;
       ctx.scale(turnScaleX, 1 + 0.04 * tu);
     }
     const lp = Math.max(0, this.landPulse[f.slot] - interp);

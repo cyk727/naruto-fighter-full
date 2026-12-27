@@ -1,3 +1,4 @@
+import { stridePhase } from '../stride';
 import {fromFp} from '../../core/constants'
 import type {FighterEntity, MoveDef} from '../../core/types'
 
@@ -110,18 +111,15 @@ function vortex(c:Brush,t:number){
 export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef,interp=1){
   const t=f.stateFrame
   const tf=t>0?Math.max(0,t-1+interp):0
-  const tp=Math.floor(tf+.5)
   let id=0,x=0,y=0,pose=-1,tilt=0,height=1,trail=false
   const style=m?.visualStyle
   const burrow=style==='BURROW_HIDE'||style==='BURROW_ERUPT'
   c.save()
   if(f.state==='MOVE'){
-    const stride=tp%18
-    const arc=Math.sin((tf%18)*Math.PI/18)
-    id=stride<4?1:stride<10?2:stride<15?3:1
-    y=-6.5*arc
-    tilt=.06+.03*arc
-    height=.97+.05*arc
+    const phase=stridePhase(f,interp);
+    id=[1,2,3,2][Math.floor(phase*4)]
+    x=id===3?6:0
+    y=-(id===1?4:0)-1.5*(1-Math.cos(2*Math.PI*phase))
   }else if(f.state==='KO'||f.state==='KNOCKDOWN'){
     id=10;height=.93
   }else if(f.state==='AIRBORNE'||f.state==='HITSTUN'){
@@ -198,7 +196,7 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
   }
   const useExtra=pose>=0 && extra.image.width>0
   const curTag=useExtra?100+pose:id
-  const sp=smoothPose(f,x,y,tilt,height,burrow,interp)
+  const sp=smoothPose(f,x,y,tilt,height,burrow||f.state==='MOVE',interp)
   x=sp.x;y=sp.y;tilt=sp.tilt;height=sp.height
   const scale=.36
   const drawSprite=(tag:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{

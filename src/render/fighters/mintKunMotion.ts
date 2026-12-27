@@ -1,3 +1,4 @@
+import { stridePhase } from '../stride';
 import type { FighterEntity, MoveDef } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
 
@@ -73,12 +74,11 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     const end=m.hitboxes.at(-1)?.endFrame??start+6;
     afterimage=(m.id==='SKILL1'||m.id==='ULTIMATE') && tPose>=start && tPose<=end;
   } else if (f.state==='MOVE') {
-    const period=mint?16:20;
-    const phase=(tFrac%period)/period;
-    pose=mint ? Math.floor((tPose%period)/period*4) : [0,25,1,2,2,1,25,3][Math.floor((tPose%period)/period*8)];
-    lift=2.8*(1-Math.cos(phase*4*Math.PI));
-    tilt=3.8*Math.sin(phase*2*Math.PI);
-    height=1+.034*Math.sin(phase*4*Math.PI);
+    const phase=stridePhase(f,interp);
+    const step=Math.floor(phase*4);
+    pose=mint?[0,1,2,3][step]:[0,25,3,25][step];
+    x=mint?[0,0,-2,-13][step]:[0,-3,-11,-3][step];
+    lift=(mint?[0,1,3,3][step]:[0,2,5,2][step])+1.2*(1-Math.cos(phase*4*Math.PI));
   } else if (f.state==='KO'||f.state==='KNOCKDOWN') pose=14;
   else if (f.state==='WAKEUP') { pose=tPose<5?14:tPose<8?(mint?23:31):tPose<11?5:4; height=tPose<5?.92:1.04; }
   else if (f.state==='HITSTUN'||f.state==='AIRBORNE') {
@@ -87,7 +87,8 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
 
   // 严格每逻辑帧推进一次阻尼器，并在 120Hz 亚帧间做单调线性插值（消除 60Hz 来回回弹与重影）
   const prev=smoothState.get(f);
-  if (!prev || prev.frame!==time) {
+  if (f.state==='MOVE') smoothState.delete(f);
+  else if (!prev || prev.frame!==time) {
     let px=x,pl=lift,pt=tilt,ph=height;
     let cx=x,cl=lift,ct=tilt,ch=height;
     if (prev && prev.face===f.facing && time>prev.frame && time-prev.frame<5 && f.state!=='KO' && f.state!=='KNOCKDOWN') {

@@ -1,3 +1,4 @@
+import { stridePhase } from './stride';
 import {paintMotion} from './fighters/mintKunMotion'
 import {drawSikong} from './fighters/sikong'
 import {BOHE_FRAMES} from './fighters/bohe'
@@ -103,8 +104,9 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     return
   }
   const boy=kind==='SHIQI_YOUNG', t=f?.stateFrame??time, state=f?.state??'MOVE'
-  const tFrac=t>0?Math.max(0,t-1+interp):0
-  const tPose=Math.floor(tFrac+.5)
+  const walking=f && state==='MOVE'
+  const tFrac=walking ? stridePhase(f,interp)*(boy?16:24) : t>0?Math.max(0,t-1+interp):0
+  const tPose=Math.floor(tFrac+(walking?0:.5))
   const timeFrac=time>0?Math.max(0,time-1+interp):time
   const style=m?.visualStyle
   const start=Math.max(1,m?.hitboxes[0]?.startFrame??m?.projectiles?.[0]?.frame??6)
@@ -119,6 +121,16 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     x=-7*Math.exp(-tFrac/5)
     tilt=-12*Math.exp(-tFrac/6)
     stretch=1+.05*Math.exp(-tFrac/4)
+  }else if(walking){
+    if(boy){
+      id=f.weaponDropped?[42,26,43,27][step]:step
+      x=[0,-1,-3,-1][step]
+      lift=(f.weaponDropped?[0,18,5,27][step]:[0,1,0,15][step])+1.4*(1-Math.cos(tFrac*Math.PI/4))
+    }else{
+      id=[2,3,0,1][Math.floor(tFrac/6)%4]
+      x=[-2,1,4,-2][id]
+      lift=1.3*(1-Math.cos(tFrac*Math.PI/12))
+    }
   }else if(state==='MOVE'||style==='DASH'){
     id=boy?step:[32,0,33,3,34,1,35,2][Math.floor(tPose/3)%8]
     // 舒展自然的奔跑步频（与 120Hz 亚帧位置严格同相，告别急促小碎步）
@@ -192,10 +204,17 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   const scale=boy?.495:isFlow?(kind==='WAIGUA_PUPPY'||kind==='GOUYE_PUPPY'?.37:.345):kind==='HAHA_PUPPY'?(extra?.325:.35):kind==='GOUYE_PUPPY'?.37:kind==='GOUDIE_PUPPY'?.374:kind==='WANZI_PUPPY'?(extra?.36:.343):.335
   const pad=Math.min(4,sx,sy,sheet.width/ratio-sx-w,sheet.height/ratio-sy-h)
   const width=(w+2*pad)*scale,height=(h+2*pad)*scale
+  if(walking&&!boy){
+    // Tucked paws shorten the visible bounds. Keep the head at the same height.
+    const r=frames[kind]
+    const tallest=Math.max(r[0][3],r[1][3],r[2][3],r[3][3])
+    lift+=Math.max(0,tallest-h)*scale*.9
+  }
   const rolling=style==='ROLL_BALL'&&t>=5&&t<=44
   if(rolling)x=0
   if(style==='DIZZY_ARMOR')x=5*Math.sin(tFrac*.47)
-  if(f){
+  if(walking)origins.delete(f)
+  else if(f){
     const prev=origins.get(f)
     if(!prev || prev.frame!==time){
       let px=x,py=lift,pt=tilt,ph=stretch
@@ -251,7 +270,7 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     paint(-24)
     ctx.restore()
   }
-  if(!isMobileDevice){
+  if(!isMobileDevice&&!walking){
     ctx.shadowColor='rgba(6,12,30,.75)'
     ctx.shadowOffsetY=2
     ctx.shadowBlur=6

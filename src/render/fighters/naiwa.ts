@@ -1,3 +1,4 @@
+import { stridePhase } from '../stride';
 import type {FighterEntity, MoveDef} from '../../core/types'
 
 type Brush=CanvasRenderingContext2D
@@ -104,17 +105,13 @@ function laugh(c:Brush,t:number){
 export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveDef,interp=1){
   const t=f.stateFrame
   const tf=t>0?Math.max(0,t-1+interp):0
-  const tp=Math.floor(tf+.5)
   let id=0,x=0,y=0,tilt=0,height=1
   c.save()
   if(f.state==='MOVE'){
-    // 只在两帧真正前倾奔跑步态（2/3）之间舒展切换，去掉原地正面马步(1)避免跑步中突然停顿闪切
-    id=Math.floor(tp/6)%2===0?2:3
-    const phase=(tf%12)/12
-    const bounce=Math.abs(Math.sin(phase*tau))
-    y=-5.5*bounce
-    tilt=.05+.03*bounce
-    height=.98+.05*bounce
+    const phase=stridePhase(f,interp)
+    id=phase<.5?2:3
+    y=-(id===2?2.8:0)-1.25*(1-Math.cos(phase*tau*2))
+    x=id===3?-3:0
   }else if(f.state==='AIRBORNE'||f.state==='HITSTUN'){
     id=13
     const jolt=tf<4?1-tf/4:0
@@ -176,7 +173,7 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       height=1+.018*Math.sin(tf*.1)
   }
   if(id>=16&&!plus.image.width)id=0
-  const pose=smoothPose(f,x,y,tilt,height,interp)
+  const pose=f.state==='MOVE'?{x,y,tilt,height}:smoothPose(f,x,y,tilt,height,interp)
   x=pose.x;y=pose.y;tilt=pose.tilt;height=pose.height
   const s=.405
   const drawSprite=(pid:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
