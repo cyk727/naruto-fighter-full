@@ -6,6 +6,7 @@ import { drawingFrame, drawingMove } from '../content/attackTempo';
 import { stridePhase, joinStride, weightShift } from './stride';
 import {paintMotion} from './fighters/mintKunMotion'
 import {drawSikong} from './fighters/sikong'
+import {drawMaodie} from './fighters/maodie';
 import {drawTaidi} from './fighters/taidi'
 import {BOHE_FRAMES} from './fighters/bohe'
 import {XIAOHEIZI_FRAMES} from './fighters/xiaoheizi'
@@ -127,6 +128,7 @@ const skillSteps: Partial<Record<MoveDef['visualStyle'],number[]>> = {
 const thrustSteps=[0,17, 2,18, 4,19, 7,6, 11,35, 15,6, 18,19, 20,34, 22,18, 24,17, 26,32, 28,16]
 export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f?:FighterEntity,m?:MoveDef,interp=1,ballAway=false){
   if(kind==='JINGEN' && f)return drawJingen(ctx,f,m,time,interp,jingenSheet(),jingenFlow(),jingenBasic());
+  if(kind==='MAODIE' && f)return drawMaodie(ctx,f,m,time,interp);
   if(!urls[kind])return
   if(kind==='SIKONG_THUNDER' && f){
     drawSikong(ctx,load(kind),f,m,time,interp,load('thunder'))

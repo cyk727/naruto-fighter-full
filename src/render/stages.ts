@@ -1,3 +1,5 @@
+import {backdrop,warmArena} from './arenaArt';
+warmArena();
 import { isMobileDevice } from './actors';
 import { paintGarden } from './garden';
 
@@ -170,7 +172,7 @@ const still = typeof window !== 'undefined' && window.matchMedia
   : { matches: false };
 
 /**
- * 4 大主题决斗场统一渲染入口（全 120Hz 连续时间驱动，零额外图片加载体积）
+ * 4 大主题决斗场统一渲染入口（全 120Hz 连续时间驱动，场地按需加载，未就绪时使用原有绘制）
  */
 export function paintStage(
   c: CanvasRenderingContext2D,
@@ -178,6 +180,7 @@ export function paintStage(
   camera: number,
   frame: number
 ): void {
+  if(backdrop(c,stageId,camera,still.matches?0:frame/60))return;
   if (stageId === 'MOON_GARDEN') {
     paintGarden(c, camera, frame);
     return;

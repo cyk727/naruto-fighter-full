@@ -1,3 +1,4 @@
+import {fx} from './arenaArt';
 import {fromFp} from '../core/constants'
 import type {WorldState,MoveDef} from '../core/types'
 import {isMobileDevice} from './actors'
@@ -57,6 +58,10 @@ export function paintImpact(ctx:Brush,cam:number,alpha=1){
     const t=Math.max(0,Math.min(0.999,(i.age-1+alpha)/16)), size=i.power
     ctx.save()
     ctx.translate(i.x-cam,i.y);ctx.scale(size*i.dir,size)
+    const hitSize=(i.guard?94:i.accent?79:66)*(.83+.46*Math.sqrt(t))
+    if(fx(ctx,i.guard?2:i.accent?1:0,0,0,hitSize,hitSize,(1-t)**1.6,i.guard?0:.28*t)){
+      ctx.restore();continue
+    }
     ctx.globalCompositeOperation='lighter'
     ctx.globalAlpha=(i.duo?.43:.74)*(1-t)**2.2
     if(isMobileDevice){
@@ -172,6 +177,9 @@ export function paintSkill(ctx:Brush,m:MoveDef,t:number){
   let replaced=true
   if(id==='DAGGER_UPSLASH'||id==='DAGGER_DOWNSLASH'){
     const sign=id==='DAGGER_UPSLASH'?1:-1
+    if(fx(ctx,8,56,-70,112,119,Math.sin(q*Math.PI)**.55,sign*(q-.5)*2.2)){
+      ctx.restore();return true
+    }
     sweep(ctx,5,-78,90,1.49*sign,-1.2*sign,q,sign===1?gold:ice)
     sweep(ctx,12,-74,69,1.25*sign,-1.04*sign,q*.92,'#fff2c2')
   }else if(id==='CLAW_FLURRY'){

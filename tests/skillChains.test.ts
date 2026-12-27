@@ -20,7 +20,7 @@ it.each(listNinjas().filter(c=>c.id!=='prototype'))('$id can buffer its linked s
   const second=first===B.SKILL1?B.SKILL2:B.SKILL1;
   const events=[];
   for(let t=0;t<80;t++){
-    step(t===0?first:t===5?second:0,t===0 && cfg.id==='goujun_bear'?B.ATTACK:0);
+    step(t===0?first:t===5?second:0,t===0 && ['maodie','goujun_bear'].includes(cfg.id)?B.ATTACK:0);
     for(const e of w.events)if(e.type==='SKILL_LINK'){
       events.push(e.label);
       expect(a.currentMove).toBe(route.to);

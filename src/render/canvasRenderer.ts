@@ -1,3 +1,4 @@
+import {fx,projectileArt} from './arenaArt';
 import { getScrollDef, SCROLL_WINDUP_FRAMES } from '../core/scrolls';
 import { drawingFrame, drawingMove } from '../content/attackTempo';
 import { bladeDestination } from '../core/skillChains';
@@ -812,6 +813,9 @@ export class CanvasRenderer {
       const pillarBottomY = -220 + dropProgress * 220;
       const pillarH = 195;
       const pillarW = 76;
+      if(frame>=6 && frame<=46 && fx(ctx,10,pillarX,pillarBottomY-85,182,202,Math.min(1,(46-frame)/10))){
+        ctx.restore();return;
+      }
 
       if (frame >= 6 && frame <= 46) {
         ctx.save();
@@ -959,6 +963,9 @@ export class CanvasRenderer {
     const rx = fromFp(hz.width) * 0.5;
     const ry = fromFp(hz.zHalfWidth) * 0.55;
     const fade = Math.min(1, hz.remainingFrames / 24);
+    if(fx(ctx,11,sx,sy-rx*.92,rx*2.26,rx*2.28,.82*fade,.03*Math.sin(worldFrame*.15))){
+      fx(ctx,14,sx,sy,rx*2.15,ry*3,.72*fade);return;
+    }
     ctx.save();
     ctx.globalAlpha = 0.86 * fade;
     const grad = ctx.createRadialGradient(sx, sy, 8, sx, sy, rx);
@@ -1139,7 +1146,9 @@ export class CanvasRenderer {
     ctx.ellipse(sx, groundY, 20, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if(p.kind==='BASKETBALL'){
+    if(projectileArt(ctx,p.kind,sx,sy,fromFp(p.width),fromFp(p.height),worldFrame,p.facing)){
+      // Keep the original shadow and collision debug overlay.
+    }else if(p.kind==='BASKETBALL'){
       // Ease the returning ball into the palms instead of the fighter's root.
       const reach=owner && p.ballMode==='return' && (owner.state==='IDLE'||owner.currentMove==='SKILL2')
         ? Math.max(0,1-Math.hypot(fromFp(px-owner.x),fromFp(pz-owner.z))/100):0;

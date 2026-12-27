@@ -1,6 +1,7 @@
 import { JINGEN_CONFIG } from './fighters/jingen';
 import { BOHE_CAT_CONFIG } from './fighters/boheCat';
 import { SIKONG_THUNDER_CONFIG } from './fighters/sikongThunder';
+import { MAODIE_CONFIG } from './fighters/maodie';
 import { TAIDI_PANDA_CONFIG } from './fighters/taidiPanda';
 import { XIAOHEIZI_KUN_CONFIG } from './fighters/xiaoheiziKun';
 import { NAIWA_FROG_CONFIG } from './fighters/naiwaFrog';
@@ -32,6 +33,7 @@ const REGISTRY = new Map<string, NinjaConfig>([
   [SIKONG_THUNDER_CONFIG.id, SIKONG_THUNDER_CONFIG],
   [TAIDI_PANDA_CONFIG.id, TAIDI_PANDA_CONFIG],
   [JINGEN_CONFIG.id, JINGEN_CONFIG],
+  [MAODIE_CONFIG.id, MAODIE_CONFIG],
   [PROTOTYPE_FIGHTER.id, PROTOTYPE_FIGHTER],
 ]);
 

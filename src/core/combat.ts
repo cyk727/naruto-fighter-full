@@ -248,6 +248,11 @@ function applyHitToDefender(
       world.hitstopFrames = Math.max(world.hitstopFrames, 4);
       defender.chakra = Math.min(MAX_CHAKRA, defender.chakra + 1);
       defender.moveGrantedGuardChakra = true;
+      if(defender.ninjaId==='maodie' && defender.currentMove==='SKILL2'){
+        // Skip to the last guard frame, then play the three-tick counter startup.
+        defender.stateFrame=16;
+        if(attacker.x!==defender.x)defender.facing=attacker.x>defender.x?1:-1;
+      }
     }
     // 近身攻击者被格挡弹开一点距离
     if (Math.abs(attacker.x - defender.x) < toFp(120)) {
@@ -490,6 +495,7 @@ export function resolveCombatCollisions(
     if (world.winnerSlot !== null || world.roundTransitionFrames) return;
     if (attacker.state !== 'ATTACK' || !attacker.currentMove) continue;
 
+    if(attacker.ninjaId==='maodie' && attacker.currentMove==='SKILL2' && !attacker.moveGrantedGuardChakra)continue;
     const move = atkCfg.moves[attacker.currentMove];
     if (!move) continue;
 

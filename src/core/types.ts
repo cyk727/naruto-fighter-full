@@ -307,6 +307,7 @@ export interface NinjaConfig {
     | 'BOHE_CAT'
     | 'SIKONG_THUNDER'
     | 'JINGEN'
+    | 'MAODIE'
     | 'TAIDI_PANDA';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;

@@ -1,3 +1,4 @@
+import {fx,scrollArt} from './arenaArt';
 import { fromFp } from '../core/constants';
 import { getScrollDef } from '../core/scrolls';
 import type { ScrollId } from '../core/scrolls';
@@ -7,6 +8,7 @@ import { isMobileDevice } from './actors';
 const MAX_PARTICLES = isMobileDevice ? 48 : 160;
 
 interface Particle {
+  art?: number;
   x: number;
   z: number;
   y: number;
@@ -81,7 +83,7 @@ export class VfxSystem {
               y,
               vx: Math.cos(angle) * speed,
               vy: Math.sin(angle) * speed,
-              size: ev.isUltimate ? 6 : 4,
+              art:17,size: ev.isUltimate ? 6 : 4,
               color,
               life: 18,
               maxLife: 18,
@@ -319,7 +321,7 @@ export class VfxSystem {
   }
 
   private spawnSmoke(x: number, z: number, y: number): void {
-    const count = isMobileDevice ? 8 : 16;
+    const count = isMobileDevice ? 3 : 5;
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count;
       const speed = 1.2 + Math.random() * 3.2;
@@ -329,7 +331,7 @@ export class VfxSystem {
         y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed + 0.8,
-        size: 10 + Math.random() * 10,
+        art:3,size: 14 + Math.random() * 8,
         color: '#e2e8f0',
         life: 24,
         maxLife: 24,
@@ -383,6 +385,7 @@ export class VfxSystem {
       const sy = groundBaseY + b.z;
       ctx.save();
       ctx.globalAlpha = alpha;
+      if(scrollArt(ctx,b.scrollId,sx,sy,progress)){ctx.restore();continue;}
       if (b.scrollId === 'LIGHTNING_STRIKE') {
         // 雷电击：双叉青白主雷柱 + 地面雷电焦环冲击波
         ctx.globalCompositeOperation = 'lighter';
@@ -467,6 +470,10 @@ export class VfxSystem {
         const px = p.x - p.vx * back;
         const py = p.y - p.vy * back;
         ctx.globalAlpha = alpha;
+        if(p.art!==undefined){
+          const size=p.art===3?p.size*(3.4+2*(1-alpha)):r*3;
+          if(fx(ctx,p.art,px-cameraX,groundBaseY+p.z-py,size,size,.8,p.vx*.19))continue;
+        }
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(px - cameraX, groundBaseY + p.z - py, r, 0, Math.PI * 2);

@@ -1,12 +1,12 @@
 body{--gold:#ffda94;--ink:#091624;--serif:STKaiti,KaiTi,'Songti SC',serif}
-.app-shell{background:#07101c url('/assets/moon.png') center/cover;background-blend-mode:soft-light}
+.app-shell{background:#07101c url('/assets/arena/moon.webp') center/cover;background-blend-mode:soft-light}
 .stage-frame,.modal-card,.floating-toolbar{border-color:#efc08550;border-radius:2px}
 .floating-toolbar,.desktop-footer{background:#06101de6}
 .pill-btn,.mode-pill,.btn{border-radius:3px}
 .pill-btn.highlight,.btn.primary,.mode-pill{background:#edc68a;color:#231c1b}
 #roster-modal{position:fixed;inset:0;z-index:45;display:grid;grid-template-rows:12% 62% 26%;isolation:isolate;background:#071527;color:#ffefd0;overflow:hidden;--unit:min(1cqw,1.8cqh);font-size:clamp(12px,1.12cqw,21px)}
 #online-modal{z-index:60}
-#roster-modal:before,#roster-modal:after{content:'';position:absolute;inset:0;z-index:-2;background:url('/assets/moon.png') center/cover}
+#roster-modal:before,#roster-modal:after{content:'';position:absolute;inset:0;z-index:-2;background:url('/assets/arena/moon.webp') center/cover}
 #roster-modal:after{z-index:-1;background:linear-gradient(180deg,#041024e8,transparent 30%,#07122255 53%,#061121 79%),linear-gradient(90deg,#661522a8,transparent 45% 55%,#0051919c)}
 #roster-modal button{cursor:pointer;color:inherit;font:inherit;border:0;background:none}
 #roster-modal button:focus-visible{outline:2px solid white;outline-offset:3px}
@@ -238,6 +238,11 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 #one .art.sikong_thunder{transform:scaleX(-1)}
 #two .art.sikong_thunder{transform:none}
 
+.art.maodie,.face.maodie{background-image:url('/assets/MAODIE.png');background-repeat:no-repeat}
+.art.maodie{background-size:417% auto;background-position:.4% 34%}
+.face.maodie{background-size:650% auto;background-position:8.5% 32%}
+#one .art.maodie{transform:none}
+#two .art.maodie{transform:scaleX(-1)}
 .art.taidi_panda,.face.taidi_panda{background-image:url('/assets/fighters/taidi_panda.png')}
 .art.taidi_panda{background-size:contain;background-position:center bottom}
 .face.taidi_panda{background-size:158% auto;background-position:center 14%}

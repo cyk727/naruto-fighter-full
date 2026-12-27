@@ -24,6 +24,7 @@ export const chains: Record<string,Route> = {
   bohe_cat: {to:'SKILL2',label:'回旋',earliest:14,tip:'1技冲锋命中 → 2技回旋，转向对手起旋，之后仍可用摇杆控制。'},
   sikong_thunder: {to:'SKILL2',label:'回雷',earliest:11,tip:'1技突进命中 → 2技回雷，穿过对手后转身发射雷球。'},
   jingen: {to:'SKILL1', label:'双镰', earliest:9, tip:'近身留影 → 三段斩夹击，最多回2豆。也可换影 → 勾月 → 挑月。'},
+  maodie:{to:'SKILL1',label:'追哈',earliest:22,tip:'护碗成功后接1技，挥爪后立即哈气。'},
   taidi_panda: {to:'SKILL2',label:'踏竹',earliest:14,tip:'1技竹牢困住对手 → 2技踏竹，向竹牢迈进再炸气。距离太远时仍需先走近。'},
 };
 
@@ -54,7 +55,7 @@ export function readyLink(w:WorldState,f:FighterEntity):Route|undefined{
   switch(f.ninjaId){
     case 'goudie_puppy': case 'wanzi_puppy':
       return enemy.grabbedByTailFrames>0 && f.moveHitIds.length ? route : undefined;
-    case 'goujun_bear':return f.moveGrantedGuardChakra ? route : undefined;
+    case 'maodie': case 'goujun_bear':return f.moveGrantedGuardChakra ? route : undefined;
     case 'taidi_panda':return enemy.bambooTrapFrames>0 ? route : undefined;
     case 'haha_puppy': case 'xiaoheizi_kun':return f.stateFrame>=15 ? route : undefined;
     case 'waigua_puppy':return route;
