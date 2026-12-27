@@ -34,6 +34,8 @@ export function advanceFeedback(world:WorldState){
       skill:!!ev.skillImpactFacing && !!heavy,
       color:thrust?'#ffc652':panda?(heavy?'#ffcf65':'#55eab2'):ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
   }
+  const maxImpacts = isMobileDevice ? 3 : 8
+  if(impacts.length > maxImpacts) impacts.splice(0, impacts.length - maxImpacts)
 }
 export function zoomImpact(ctx:Brush,cam:number,alpha=1){
   const i=impacts.at(-1)
@@ -55,9 +57,16 @@ export function paintImpact(ctx:Brush,cam:number,alpha=1){
     ctx.translate(i.x-cam,i.y);ctx.scale(size*i.dir,size)
     ctx.globalCompositeOperation='lighter'
     ctx.globalAlpha=.74*(1-t)**2.2
-    const flash=ctx.createRadialGradient(0,0,1,0,0,58)
-    flash.addColorStop(0,'#ffffff');flash.addColorStop(.28,i.color+'cc');flash.addColorStop(1,i.color+'00')
-    ctx.fillStyle=flash;ctx.fillRect(-58,-58,116,116)
+    if(isMobileDevice){
+      ctx.fillStyle=i.color+'66'
+      ctx.beginPath();ctx.arc(0,0,46,0,Math.PI*2);ctx.fill()
+      ctx.fillStyle='#ffffffaa'
+      ctx.beginPath();ctx.arc(0,0,18,0,Math.PI*2);ctx.fill()
+    }else{
+      const flash=ctx.createRadialGradient(0,0,1,0,0,58)
+      flash.addColorStop(0,'#ffffff');flash.addColorStop(.28,i.color+'cc');flash.addColorStop(1,i.color+'00')
+      ctx.fillStyle=flash;ctx.fillRect(-58,-58,116,116)
+    }
     // 双层扩散冲击波（主震环 + 滞后内环，强化打击爆发层次）
     ctx.lineWidth=2.6*(1-t);ctx.strokeStyle=i.color
     ctx.beginPath();ctx.arc(0,0,10+68*Math.sqrt(t),0,Math.PI*2);ctx.stroke()
@@ -120,7 +129,8 @@ export function paintImpact(ctx:Brush,cam:number,alpha=1){
       }
       ctx.restore()
     }
-    for(let n=0;n<15;n++){
+    const shardCount = isMobileDevice ? 6 : 15
+    for(let n=0;n<shardCount;n++){
       ctx.save();ctx.rotate(n*2.399+i.x)
       ctx.fillStyle=n%3?i.color:'#fffde3'
       shard(ctx,4+(48+n*3)*Math.sqrt(t),0,(1-t)*(n%4===0?62:18+n),n%4===0?4:1.6)
@@ -136,13 +146,14 @@ function sweep(ctx:Brush,x:number,y:number,r:number,from:number,to:number,q:numb
   if(!isMobileDevice){ctx.shadowColor=color;ctx.shadowBlur=9}
   const tip=from+(to-from)*Math.min(1,.25+q*1.4)
   const tail=from+(to-from)*Math.max(0,q*1.8-.85)
+  const segs = isMobileDevice ? 12 : 24
   for(const core of [false,true]){
     ctx.fillStyle=core?'#ffffea':color
     ctx.beginPath()
-    for(let j=0;j<=48;j++){
-      const u=j<=24?j/24:2-j/24
+    for(let j=0;j<=segs*2;j++){
+      const u=j<=segs?j/segs:2-j/segs
       const a=tail+u*(tip-tail)
-      const radius=r-(j>24?Math.sin(u*Math.PI)*(core?3:11):0)
+      const radius=r-(j>segs?Math.sin(u*Math.PI)*(core?3:11):0)
       ctx.lineTo(Math.cos(a)*radius,Math.sin(a)*radius)
     }
     ctx.closePath();ctx.fill()

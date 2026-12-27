@@ -1,3 +1,5 @@
+import { isMobileDevice } from './actors';
+
 const garden = typeof Image !== 'undefined' ? new Image() : null;
 if (garden) garden.src='/assets/moon.png';
 const maple = typeof Path2D !== 'undefined' ? new Path2D('M0 1L-9 -1L-6 -3L-8 -8L-2 -5L0 -13L3 -5L9 -8L7 -2L10 0L1 2L0 6Z') : null;
@@ -14,7 +16,8 @@ export function paintGarden(c:CanvasRenderingContext2D, camera:number, frame:num
     c.drawImage(garden,0,split,garden.naturalWidth,garden.naturalHeight-split,x,250,1056,306);
   }
   const t=still.matches?0:frame/60;
-  if(maple)for(let i=0;i<24;i++){
+  const leafCount = isMobileDevice ? 10 : 24;
+  if(maple)for(let i=0;i<leafCount;i++){
     const phase=i*2.4+t*(.65+i%3*.14);
     const depth=.45+i%5*.16;
     const y=(i*127+t*depth*32)%565-24;

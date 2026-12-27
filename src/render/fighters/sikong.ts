@@ -366,23 +366,30 @@ export function drawSikong(
 
   c.save();
 
-  // 雷霆觉醒态（大招落地后 7 秒）：环绕胸肩与战甲雷纹的清透青蓝闪电微弧（不挡腰胯）
+  // 雷霆之力态（大招落地后 8.5 秒）：环绕胸肩与战甲雷纹的清透青蓝闪电微弧（不挡腰胯）
   if (f.berserkFrames > 0) {
     c.save();
     c.globalCompositeOperation = 'lighter';
-    const glow = c.createRadialGradient(0, -86, 6, 0, -86, 66);
-    glow.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
-    glow.addColorStop(0.65, 'rgba(56, 189, 248, 0.1)');
-    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    c.fillStyle = glow;
-    c.beginPath();
-    c.arc(0, -86, 66, 0, Math.PI * 2);
-    c.fill();
+    if (isMobileDevice) {
+      c.fillStyle = 'rgba(56, 189, 248, 0.2)';
+      c.beginPath();
+      c.arc(0, -86, 56, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      const glow = c.createRadialGradient(0, -86, 6, 0, -86, 66);
+      glow.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+      glow.addColorStop(0.65, 'rgba(56, 189, 248, 0.1)');
+      glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      c.fillStyle = glow;
+      c.beginPath();
+      c.arc(0, -86, 66, 0, Math.PI * 2);
+      c.fill();
+    }
     // 围绕左右尖肩与抬手间跃动的细腻静电弧
-    if (time % 2 === 0) {
+    if (time % (isMobileDevice ? 3 : 2) === 0) {
       drawJaggedBolt(c, -26, -104, 24, -100, time, 1.4, 6, false);
     }
-    if ((time + 3) % 3 !== 0) {
+    if (!isMobileDevice && (time + 3) % 3 !== 0) {
       drawJaggedBolt(c, 22, -102, 42, -84, time + 7, 1.3, 5, false);
     }
     c.restore();

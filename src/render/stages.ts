@@ -1,4 +1,77 @@
+import { isMobileDevice } from './actors';
 import { paintGarden } from './garden';
+
+interface StageGradientSet {
+  thunderSky: CanvasGradient;
+  thunderFloor: CanvasGradient;
+  thunderOrb: CanvasGradient;
+  kunWall: CanvasGradient;
+  kunCourt: CanvasGradient;
+  snowSky: CanvasGradient;
+  snowAurora: CanvasGradient;
+  snowFloor: CanvasGradient;
+}
+
+const stageGradCache = new WeakMap<CanvasRenderingContext2D, StageGradientSet>();
+
+function getStageGrads(c: CanvasRenderingContext2D): StageGradientSet {
+  const cached = stageGradCache.get(c);
+  if (cached) return cached;
+
+  const thunderSky = c.createLinearGradient(0, -16, 0, 260);
+  thunderSky.addColorStop(0, '#050816');
+  thunderSky.addColorStop(0.5, '#111b3b');
+  thunderSky.addColorStop(1, '#1e3059');
+
+  const thunderFloor = c.createLinearGradient(0, 250, 0, 556);
+  thunderFloor.addColorStop(0, '#16213a');
+  thunderFloor.addColorStop(0.55, '#0f172a');
+  thunderFloor.addColorStop(1, '#070b17');
+
+  const thunderOrb = c.createRadialGradient(490, 68, 2, 490, 68, 24);
+  thunderOrb.addColorStop(0, '#e0f2fe');
+  thunderOrb.addColorStop(0.45, 'rgba(56, 189, 248, 0.75)');
+  thunderOrb.addColorStop(1, 'rgba(56, 189, 248, 0)');
+
+  const kunWall = c.createLinearGradient(0, -16, 0, 252);
+  kunWall.addColorStop(0, '#090914');
+  kunWall.addColorStop(0.6, '#1a1432');
+  kunWall.addColorStop(1, '#2a1d44');
+
+  const kunCourt = c.createLinearGradient(0, 250, 0, 556);
+  kunCourt.addColorStop(0, '#9a5a28');
+  kunCourt.addColorStop(0.5, '#b87338');
+  kunCourt.addColorStop(1, '#7c431b');
+
+  const snowSky = c.createLinearGradient(0, -16, 0, 255);
+  snowSky.addColorStop(0, '#071426');
+  snowSky.addColorStop(0.55, '#0e2948');
+  snowSky.addColorStop(1, '#1d466d');
+
+  const snowAurora = c.createLinearGradient(100, 30, 860, 120);
+  snowAurora.addColorStop(0, 'rgba(52, 211, 153, 0)');
+  snowAurora.addColorStop(0.35, 'rgba(52, 211, 153, 0.2)');
+  snowAurora.addColorStop(0.65, 'rgba(56, 189, 248, 0.22)');
+  snowAurora.addColorStop(1, 'rgba(56, 189, 248, 0)');
+
+  const snowFloor = c.createLinearGradient(0, 250, 0, 556);
+  snowFloor.addColorStop(0, '#cfe8f9');
+  snowFloor.addColorStop(0.28, '#9ec5e2');
+  snowFloor.addColorStop(1, '#5882a6');
+
+  const set: StageGradientSet = {
+    thunderSky,
+    thunderFloor,
+    thunderOrb,
+    kunWall,
+    kunCourt,
+    snowSky,
+    snowAurora,
+    snowFloor,
+  };
+  stageGradCache.set(c, set);
+  return set;
+}
 
 export type StageId = 'MOON_GARDEN' | 'THUNDER_PALACE' | 'KUN_COURT' | 'SNOW_FOREST';
 export type StageChoice = StageId | 'HOME' | 'RANDOM';
@@ -124,13 +197,10 @@ function paintThunderPalace(c: CanvasRenderingContext2D, camera: number, t: numb
   c.save();
   const par = (camera - 220) * 0.14;
 
-  // 1. 雷暴夜空渐变 + 间歇雷云闪光
+  // 1. 雷暴夜空渐变 + 间歇雷云闪光（静态渐变预缓存，移动端零每帧径向渐变分配）
+  const grads = getStageGrads(c);
   const flash = Math.pow(Math.max(0, Math.sin(t * 2.1) * Math.sin(t * 7.3)), 8) * 0.45;
-  const sky = c.createLinearGradient(0, -16, 0, 260);
-  sky.addColorStop(0, '#050816');
-  sky.addColorStop(0.5, '#111b3b');
-  sky.addColorStop(1, '#1e3059');
-  c.fillStyle = sky;
+  c.fillStyle = grads.thunderSky;
   c.fillRect(-16, -16, 992, 280);
 
   if (flash > 0.02) {
@@ -139,16 +209,27 @@ function paintThunderPalace(c: CanvasRenderingContext2D, camera: number, t: numb
   }
 
   // 翻涌雷云层
-  for (let i = 0; i < 8; i++) {
-    const cx = ((i * 175 + t * 10 - par * 0.4) % 1180) - 90;
-    const cy = 42 + (i % 3) * 28;
-    const grad = c.createRadialGradient(cx, cy, 12, cx, cy, 115);
-    grad.addColorStop(0, i % 2 === 0 ? 'rgba(56, 189, 248, 0.16)' : 'rgba(99, 102, 241, 0.14)');
-    grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
-    c.fillStyle = grad;
-    c.beginPath();
-    c.ellipse(cx, cy, 130, 48, 0, 0, Math.PI * 2);
-    c.fill();
+  if (isMobileDevice) {
+    for (let i = 0; i < 4; i++) {
+      const cx = ((i * 290 + t * 10 - par * 0.4) % 1180) - 90;
+      const cy = 44 + (i % 2) * 32;
+      c.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.11)' : 'rgba(99, 102, 241, 0.1)';
+      c.beginPath();
+      c.ellipse(cx, cy, 130, 46, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else {
+    for (let i = 0; i < 8; i++) {
+      const cx = ((i * 175 + t * 10 - par * 0.4) % 1180) - 90;
+      const cy = 42 + (i % 3) * 28;
+      const grad = c.createRadialGradient(cx, cy, 12, cx, cy, 115);
+      grad.addColorStop(0, i % 2 === 0 ? 'rgba(56, 189, 248, 0.16)' : 'rgba(99, 102, 241, 0.14)');
+      grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      c.fillStyle = grad;
+      c.beginPath();
+      c.ellipse(cx, cy, 130, 48, 0, 0, Math.PI * 2);
+      c.fill();
+    }
   }
 
   // 远景天际分叉闪电
@@ -198,11 +279,7 @@ function paintThunderPalace(c: CanvasRenderingContext2D, camera: number, t: numb
   drawRoof(490, 118, 590, 52);
   drawRoof(490, 74, 380, 44);
   // 殿顶雷光宝珠
-  const orb = c.createRadialGradient(490, 68, 2, 490, 68, 24);
-  orb.addColorStop(0, '#e0f2fe');
-  orb.addColorStop(0.45, 'rgba(56, 189, 248, 0.75)');
-  orb.addColorStop(1, 'rgba(56, 189, 248, 0)');
-  c.fillStyle = orb;
+  c.fillStyle = grads.thunderOrb;
   c.beginPath();
   c.arc(490, 68, 24, 0, Math.PI * 2);
   c.fill();
@@ -217,11 +294,7 @@ function paintThunderPalace(c: CanvasRenderingContext2D, camera: number, t: numb
   c.restore();
 
   // 3. 2.5D 雨湿青石玉台地面（含雷电反光）
-  const floor = c.createLinearGradient(0, 250, 0, 556);
-  floor.addColorStop(0, '#16213a');
-  floor.addColorStop(0.55, '#0f172a');
-  floor.addColorStop(1, '#070b17');
-  c.fillStyle = floor;
+  c.fillStyle = grads.thunderFloor;
   c.fillRect(-16, 250, 992, 306);
 
   // 透视石砖纹路
@@ -257,7 +330,8 @@ function paintThunderPalace(c: CanvasRenderingContext2D, camera: number, t: numb
   c.strokeStyle = 'rgba(186, 230, 253, 0.26)';
   c.lineWidth = 1.1;
   c.beginPath();
-  for (let i = 0; i < 38; i++) {
+  const rainCount = isMobileDevice ? 16 : 38;
+  for (let i = 0; i < rainCount; i++) {
     const rx = ((i * 89 + 960 - t * 240 - camera * 0.4) % 1040) - 40;
     const ry = ((i * 137 + t * 560) % 560) - 20;
     c.moveTo(rx, ry);
@@ -271,25 +345,27 @@ function paintThunderPalace(c: CanvasRenderingContext2D, camera: number, t: numb
 function paintKunCourt(c: CanvasRenderingContext2D, camera: number, t: number): void {
   c.save();
   const par = (camera - 220) * 0.16;
+  const grads = getStageGrads(c);
 
   // 1. 夜晚霓虹球馆背景
-  const wall = c.createLinearGradient(0, -16, 0, 252);
-  wall.addColorStop(0, '#090914');
-  wall.addColorStop(0.6, '#1a1432');
-  wall.addColorStop(1, '#2a1d44');
-  c.fillStyle = wall;
+  c.fillStyle = grads.kunWall;
   c.fillRect(-16, -16, 992, 270);
 
   // 顶部舞台灯架 + 扫射聚光灯光束
   c.save();
   c.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 4; i++) {
-    const lx = 130 + i * 240 - par * 0.5;
+  const beamCount = isMobileDevice ? 2 : 4;
+  for (let i = 0; i < beamCount; i++) {
+    const lx = (isMobileDevice ? 240 + i * 480 : 130 + i * 240) - par * 0.5;
     const sway = Math.sin(t * (1.1 + i * 0.25) + i * 1.6) * 95;
-    const beam = c.createLinearGradient(lx, 0, lx + sway, 320);
-    beam.addColorStop(0, i % 2 === 0 ? 'rgba(250, 204, 21, 0.24)' : 'rgba(56, 189, 248, 0.22)');
-    beam.addColorStop(1, 'rgba(250, 204, 21, 0)');
-    c.fillStyle = beam;
+    if (isMobileDevice) {
+      c.fillStyle = i % 2 === 0 ? 'rgba(250, 204, 21, 0.12)' : 'rgba(56, 189, 248, 0.11)';
+    } else {
+      const beam = c.createLinearGradient(lx, 0, lx + sway, 320);
+      beam.addColorStop(0, i % 2 === 0 ? 'rgba(250, 204, 21, 0.24)' : 'rgba(56, 189, 248, 0.22)');
+      beam.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      c.fillStyle = beam;
+    }
     c.beginPath();
     c.moveTo(lx - 12, -10);
     c.lineTo(lx + 12, -10);
@@ -302,11 +378,12 @@ function paintKunCourt(c: CanvasRenderingContext2D, camera: number, t: number): 
 
   // 背景霓虹节奏均衡器柱（120Hz 跳动）
   c.save();
-  for (let i = 0; i < 24; i++) {
+  const eqStep = isMobileDevice ? 2 : 1;
+  for (let i = 0; i < 24; i += eqStep) {
     const bx = 30 + i * 39 - par * 0.4;
     const bh = 22 + Math.abs(Math.sin(t * 4.2 + i * 0.65)) * 52;
     c.fillStyle = i % 3 === 0 ? 'rgba(250, 204, 21, 0.25)' : i % 3 === 1 ? 'rgba(249, 115, 22, 0.22)' : 'rgba(56, 189, 248, 0.22)';
-    c.fillRect(bx, 242 - bh, 22, bh);
+    c.fillRect(bx, 242 - bh, isMobileDevice ? 30 : 22, bh);
   }
   c.restore();
 
@@ -336,11 +413,7 @@ function paintKunCourt(c: CanvasRenderingContext2D, camera: number, t: number): 
   c.fillRect(-16, 248, 992, 3);
 
   // 2. 2.5D 枫木篮球场地板
-  const court = c.createLinearGradient(0, 250, 0, 556);
-  court.addColorStop(0, '#9a5a28');
-  court.addColorStop(0.5, '#b87338');
-  court.addColorStop(1, '#7c431b');
-  c.fillStyle = court;
+  c.fillStyle = grads.kunCourt;
   c.fillRect(-16, 250, 992, 306);
 
   // 地板木纹拼接线
@@ -384,7 +457,8 @@ function paintKunCourt(c: CanvasRenderingContext2D, camera: number, t: number): 
 
   // 飘浮音符光尘
   c.fillStyle = 'rgba(254, 240, 138, 0.55)';
-  for (let i = 0; i < 16; i++) {
+  const dustCount = isMobileDevice ? 8 : 16;
+  for (let i = 0; i < dustCount; i++) {
     const px = ((i * 173 + t * 28 - camera * 0.3) % 1000) - 20;
     const py = 70 + ((i * 97 + Math.sin(t * 2 + i) * 24) % 175);
     c.beginPath();
@@ -398,27 +472,20 @@ function paintKunCourt(c: CanvasRenderingContext2D, camera: number, t: number): 
 function paintSnowForest(c: CanvasRenderingContext2D, camera: number, t: number): void {
   c.save();
   const par = (camera - 220) * 0.14;
+  const grads = getStageGrads(c);
 
   // 1. 极光雪夜天空
-  const sky = c.createLinearGradient(0, -16, 0, 255);
-  sky.addColorStop(0, '#071426');
-  sky.addColorStop(0.55, '#0e2948');
-  sky.addColorStop(1, '#1d466d');
-  c.fillStyle = sky;
+  c.fillStyle = grads.snowSky;
   c.fillRect(-16, -16, 992, 272);
 
   // 柔和极光绸带（120Hz 波动）
   c.save();
   c.globalCompositeOperation = 'lighter';
-  const aur = c.createLinearGradient(100, 30, 860, 120);
-  aur.addColorStop(0, 'rgba(52, 211, 153, 0)');
-  aur.addColorStop(0.35, 'rgba(52, 211, 153, 0.2)');
-  aur.addColorStop(0.65, 'rgba(56, 189, 248, 0.22)');
-  aur.addColorStop(1, 'rgba(56, 189, 248, 0)');
-  c.fillStyle = aur;
+  c.fillStyle = grads.snowAurora;
   c.beginPath();
   c.moveTo(-20, 96);
-  for (let x = -20; x <= 980; x += 60) {
+  const aurStep = isMobileDevice ? 120 : 60;
+  for (let x = -20; x <= 980; x += aurStep) {
     c.lineTo(x, 66 + Math.sin(x * 0.012 + t * 0.9) * 18);
   }
   c.lineTo(980, 148);
@@ -488,11 +555,7 @@ function paintSnowForest(c: CanvasRenderingContext2D, camera: number, t: number)
   c.restore();
 
   // 2. 2.5D 覆雪青石地面
-  const snow = c.createLinearGradient(0, 250, 0, 556);
-  snow.addColorStop(0, '#cfe8f9');
-  snow.addColorStop(0.28, '#9ec5e2');
-  snow.addColorStop(1, '#5882a6');
-  c.fillStyle = snow;
+  c.fillStyle = grads.snowFloor;
   c.fillRect(-16, 250, 992, 306);
 
   // 雪地起伏高光波纹
@@ -504,7 +567,8 @@ function paintSnowForest(c: CanvasRenderingContext2D, camera: number, t: number)
   }
 
   // 3. 120Hz 多景深飘雪
-  for (let i = 0; i < 42; i++) {
+  const snowCount = isMobileDevice ? 18 : 42;
+  for (let i = 0; i < snowCount; i++) {
     const depth = 0.45 + (i % 4) * 0.22;
     const sx = ((i * 151 + 1000 + t * depth * 36 + Math.sin(t * 1.4 + i) * 24 - camera * depth) % 1040) - 40;
     const sy = ((i * 113 + t * depth * 52) % 560) - 10;

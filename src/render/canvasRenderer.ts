@@ -43,6 +43,20 @@ import { cutIn, finisher } from './finisher';
 import { renderHud } from './hudRenderer';
 import { VfxSystem } from './vfxSystem';
 
+const fighterShadowGradCache = new WeakMap<CanvasRenderingContext2D, CanvasGradient>();
+
+function getFighterShadowGrad(ctx: CanvasRenderingContext2D): CanvasGradient {
+  let grad = fighterShadowGradCache.get(ctx);
+  if (!grad) {
+    grad = ctx.createRadialGradient(0, 0, 3, 0, 0, 62);
+    grad.addColorStop(0, '#070919bb');
+    grad.addColorStop(0.56, '#080d21a0');
+    grad.addColorStop(1, '#12223800');
+    fighterShadowGradCache.set(ctx, grad);
+  }
+  return grad;
+}
+
 export const GROUND_BASE_Y = 250;
 
 export class CanvasRenderer {
@@ -78,7 +92,7 @@ export class CanvasRenderer {
     this.canvas = canvas;
     const updateScale=()=>{
       const width=canvas.clientWidth;
-      this.pixelScale=navigator.maxTouchPoints>0 && width<=960 ? 1 :
+      this.pixelScale=isMobileDevice ? 1 :
         Math.min(2,Math.max(1,Math.ceil(width*devicePixelRatio/960)));
     };
     updateScale();
@@ -146,7 +160,7 @@ export class CanvasRenderer {
     }
     this.camera.update(world, 960, world.events);
     this.vfx.update();
-    this.vfx.ingestEvents(world.events);
+    this.vfx.ingestEvents(world.events, world.fighters);
     advanceFeedback(world);
   }
 
@@ -229,11 +243,23 @@ export class CanvasRenderer {
     const items: RenderItem[] = [
       { kind: 'fighter', z: world.fighters[0].z, entity: world.fighters[0], cfg: configs[0] },
       { kind: 'fighter', z: world.fighters[1].z, entity: world.fighters[1], cfg: configs[1] },
-      ...world.decoys.map((d) => ({ kind: 'decoy' as const, z: d.z, entity: d })),
-      ...world.groundItems.map((g) => ({ kind: 'groundItem' as const, z: g.z, entity: g })),
-      ...world.minions.map(m=>({kind:'ally' as const,z:m.z,entity:m})),
-      ...world.projectiles.map((p) => ({ kind: 'projectile' as const, z: p.z, entity: p })),
     ];
+    for (let i = 0; i < world.decoys.length; i++) {
+      const d = world.decoys[i];
+      items.push({ kind: 'decoy', z: d.z, entity: d });
+    }
+    for (let i = 0; i < world.groundItems.length; i++) {
+      const g = world.groundItems[i];
+      items.push({ kind: 'groundItem', z: g.z, entity: g });
+    }
+    for (let i = 0; i < world.minions.length; i++) {
+      const m = world.minions[i];
+      items.push({ kind: 'ally', z: m.z, entity: m });
+    }
+    for (let i = 0; i < world.projectiles.length; i++) {
+      const p = world.projectiles[i];
+      items.push({ kind: 'projectile', z: p.z, entity: p });
+    }
     items.sort((a, b) => a.z - b.z);
 
     for (const item of items) {
@@ -326,12 +352,15 @@ export class CanvasRenderer {
     ctx.save();
     ctx.translate(sx,groundY);
     ctx.scale(shadowScale,shadowScale*.23);
-    const shadow=ctx.createRadialGradient(0,0,3,0,0,62);
-    shadow.addColorStop(0,'#070919bb');
-    shadow.addColorStop(.56,'#080d21a0');
-    shadow.addColorStop(1,'#12223800');
-    ctx.fillStyle=shadow;
-    ctx.fillRect(-62,-62,124,124);
+    if (isMobileDevice) {
+      ctx.fillStyle='#080d2196';
+      ctx.beginPath();
+      ctx.arc(0,0,50,0,Math.PI*2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle=getFighterShadowGrad(ctx);
+      ctx.fillRect(-62,-62,124,124);
+    }
     ctx.restore();
 
     ctx.save();
@@ -416,14 +445,21 @@ export class CanvasRenderer {
     if ((f.state === 'HITSTUN' || f.state === 'AIRBORNE') && f.stateFrame <= 2) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const hitGlow = ctx.createRadialGradient(0, -52, 4, 0, -52, 56);
-      hitGlow.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
-      hitGlow.addColorStop(0.55, 'rgba(251, 146, 60, 0.34)');
-      hitGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
-      ctx.fillStyle = hitGlow;
-      ctx.beginPath();
-      ctx.arc(0, -52, 56, 0, Math.PI * 2);
-      ctx.fill();
+      if (isMobileDevice) {
+        ctx.fillStyle = 'rgba(255, 224, 178, 0.34)';
+        ctx.beginPath();
+        ctx.arc(0, -52, 42, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const hitGlow = ctx.createRadialGradient(0, -52, 4, 0, -52, 56);
+        hitGlow.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+        hitGlow.addColorStop(0.55, 'rgba(251, 146, 60, 0.34)');
+        hitGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = hitGlow;
+        ctx.beginPath();
+        ctx.arc(0, -52, 56, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -431,19 +467,33 @@ export class CanvasRenderer {
       (f.empoweredBasicFrames > 0 && f.ultEmpoweredBasicFrames > 0) || f.stackedEmpoweredActive;
     if (armored || f.berserkFrames || f.protectionActive || f.empoweredBasicFrames || f.ultEmpoweredBasicFrames) {
       ctx.save();
+      const isThunderAwaken = f.ninjaId === 'sikong_thunder' && f.berserkFrames > 0;
       const color = hasStackedEmpowered
         ? '#c084fc'
-        : f.berserkFrames || f.protectionActive
-          ? '#ff4637'
-          : '#ffbf49';
+        : isThunderAwaken
+          ? '#38bdf8'
+          : f.berserkFrames || f.protectionActive
+            ? '#ff4637'
+            : '#ffbf49';
       const radius = (hasStackedEmpowered ? 84 : 74) + Math.sin(worldFrame * 0.24) * 6;
-      const aura=ctx.createRadialGradient(0,-48,8,0,-48,radius);
-      aura.addColorStop(0,color+'cc');
-      aura.addColorStop(.62,color+'52');
-      aura.addColorStop(1,color+'00');
-      ctx.globalCompositeOperation='lighter';
-      ctx.fillStyle=aura;
-      ctx.fillRect(-90,-140,180,190);
+      ctx.globalCompositeOperation = 'lighter';
+      if (isMobileDevice) {
+        ctx.fillStyle = color + '34';
+        ctx.beginPath();
+        ctx.arc(0, -48, radius * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = color + '48';
+        ctx.beginPath();
+        ctx.arc(0, -48, radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const aura = ctx.createRadialGradient(0, -48, 8, 0, -48, radius);
+        aura.addColorStop(0, color + 'cc');
+        aura.addColorStop(0.62, color + '52');
+        aura.addColorStop(1, color + '00');
+        ctx.fillStyle = aura;
+        ctx.fillRect(-90, -140, 180, 190);
+      }
       ctx.restore();
     }
 
@@ -588,7 +638,7 @@ export class CanvasRenderer {
           : f.grabbedByTailFrames > 0
             ? '被尾巴缠住!'
           : f.berserkFrames > 0
-            ? `${f.state}[红眼狂暴]`
+            ? `${f.state}[${f.ninjaId === 'sikong_thunder' ? '雷霆之力' : '红眼狂暴'}]`
             : f.speedBoostFrames > 0
               ? `${f.state}[⚡加速]`
               : f.slowFrames > 0

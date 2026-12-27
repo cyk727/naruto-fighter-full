@@ -63,6 +63,50 @@ export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:n
   ctx.drawImage(atlas,sx,sy,w,w,x,y,size,size);
 }
 
+const hudGradientCache = new WeakMap<
+  CanvasRenderingContext2D,
+  {
+    width: number;
+    shade: CanvasGradient;
+    hpLeftOk: CanvasGradient;
+    hpLeftLow: CanvasGradient;
+    hpRightOk: CanvasGradient;
+    hpRightLow: CanvasGradient;
+  }
+>();
+
+function getHudGradients(ctx: CanvasRenderingContext2D, canvasWidth: number) {
+  const cached = hudGradientCache.get(ctx);
+  if (cached && cached.width === canvasWidth) return cached;
+  const shade = ctx.createLinearGradient(0, 0, 0, 99);
+  shade.addColorStop(0, '#041325ee');
+  shade.addColorStop(1, '#04132500');
+  const barW = 312;
+  const leftX = 18 + 48 + 10;
+  const rightX = canvasWidth - 18 - 48 - 10 - barW;
+  const makeHpGrad = (x0: number, ok: boolean) => {
+    const g = ctx.createLinearGradient(x0, 26, x0 + barW, 26);
+    if (ok) {
+      g.addColorStop(0, '#0f9586');
+      g.addColorStop(1, '#5de6c1');
+    } else {
+      g.addColorStop(0, '#ef4444');
+      g.addColorStop(1, '#f97316');
+    }
+    return g;
+  };
+  const entry = {
+    width: canvasWidth,
+    shade,
+    hpLeftOk: makeHpGrad(leftX, true),
+    hpLeftLow: makeHpGrad(leftX, false),
+    hpRightOk: makeHpGrad(rightX, true),
+    hpRightLow: makeHpGrad(rightX, false),
+  };
+  hudGradientCache.set(ctx, entry);
+  return entry;
+}
+
 function drawPlayerBar(
   ctx: CanvasRenderingContext2D,
   fighter: FighterEntity,
@@ -99,27 +143,38 @@ function drawPlayerBar(
   drawPortrait(ctx,config.id,avatarX,avatarY,avatarSize);
   ctx.restore();
 
+  const isThunderAwaken = config.id === 'sikong_thunder' && fighter.berserkFrames > 0;
   ctx.strokeStyle =
-    fighter.berserkFrames > 0
-      ? '#ef4444'
-      : fighter.empoweredBasicFrames > 0
-        ? '#facc15'
-        : fighter.slot === 0
-          ? '#f97316'
-          : '#38bdf8';
+    isThunderAwaken
+      ? '#38bdf8'
+      : fighter.berserkFrames > 0
+        ? '#ef4444'
+        : fighter.empoweredBasicFrames > 0
+          ? '#facc15'
+          : fighter.slot === 0
+            ? '#f97316'
+            : '#38bdf8';
   ctx.lineWidth = fighter.berserkFrames > 0 ? 3 : 2.5;
   ctx.beginPath();
   ctx.roundRect(avatarX, avatarY, avatarSize, avatarSize, 10);
   ctx.stroke();
 
-  // 名称与状态提示（无刀 / 强化平A / 红眼狂暴 / 加速 / 减速）
+  // 名称与状态提示（无刀 / 强化平A / 雷霆之力 / 红眼狂暴 / 加速 / 减速）
   ctx.font = 'bold 13px "Segoe UI", "Microsoft YaHei", sans-serif';
-  ctx.fillStyle = fighter.berserkFrames > 0 ? '#fca5a5' : fighter.slowFrames > 0 ? '#7dd3fc' : '#f8fafc';
+  ctx.fillStyle = isThunderAwaken
+    ? '#7dd3fc'
+    : fighter.berserkFrames > 0
+      ? '#fca5a5'
+      : fighter.slowFrames > 0
+        ? '#7dd3fc'
+        : '#f8fafc';
   ctx.textAlign = side === 'left' ? 'left' : 'right';
   const tag = isLocal ? ' [你]' : '';
   const thrust=!!reachableDagger(fighter,world.groundItems);
   const statusTag = thrust ? ' · ★瞬刺就绪' : fighter.empoweredBasicFrames > 0 && fighter.ultEmpoweredBasicFrames > 0 ? ` · ★★双雷强化A叠加 ${Math.ceil(fighter.ultEmpoweredBasicFrames / FIXED_FPS)}s` : fighter.berserkFrames > 0
-    ? ` · ★红眼狂暴 ${Math.ceil(fighter.berserkFrames / FIXED_FPS)}s`
+    ? (isThunderAwaken
+        ? ` · ⚡雷霆之力 ${Math.ceil(fighter.berserkFrames / FIXED_FPS)}s`
+        : ` · ★红眼狂暴 ${Math.ceil(fighter.berserkFrames / FIXED_FPS)}s`)
     : fighter.speedBoostFrames > 0
       ? ` · ⚡外挂加速 ${Math.ceil(fighter.speedBoostFrames / FIXED_FPS)}s`
       : fighter.slowFrames > 0
@@ -139,16 +194,16 @@ function drawPlayerBar(
   ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
   ctx.fillRect(barX - 2, y - 2, barW + 4, barH + 4);
 
-  // 血条填充
-  const grad = ctx.createLinearGradient(barX, y, barX + barW, y);
-  if (hpRatio > 0.35) {
-    grad.addColorStop(0, '#0f9586');
-    grad.addColorStop(1, '#5de6c1');
-  } else {
-    grad.addColorStop(0, '#ef4444');
-    grad.addColorStop(1, '#f97316');
-  }
-  ctx.fillStyle = grad;
+  // 血条填充（复用预缓存渐变，零每帧对象分配）
+  const grads = getHudGradients(ctx, canvasWidth);
+  ctx.fillStyle =
+    side === 'left'
+      ? hpRatio > 0.35
+        ? grads.hpLeftOk
+        : grads.hpLeftLow
+      : hpRatio > 0.35
+        ? grads.hpRightOk
+        : grads.hpRightLow;
   const fillW = Math.round(barW * hpRatio);
   if (side === 'left') {
     ctx.fillRect(barX, y, fillW, barH);
@@ -240,9 +295,9 @@ export function renderHud(
   canvasHeight: number,
   liveFps = 60
 ): void {
-  const shade=ctx.createLinearGradient(0,0,0,99);
-  shade.addColorStop(0,'#041325ee');shade.addColorStop(1,'#04132500');
-  ctx.fillStyle=shade;ctx.fillRect(0,0,canvasWidth,99);
+  const { shade } = getHudGradients(ctx, canvasWidth);
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, canvasWidth, 99);
   drawPlayerBar(ctx, world.fighters[0], configs[0], 'left', canvasWidth, status.localSlot === 0, world);
   drawPlayerBar(
     ctx,

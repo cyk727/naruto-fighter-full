@@ -1,3 +1,4 @@
+import {isMobileDevice} from './actors'
 import {drawPortrait} from './hudRenderer'
 import type {NinjaConfig} from '../core/types'
 import {fromFp} from '../core/constants'
@@ -158,7 +159,8 @@ export function cutIn(c:C,cfg:NinjaConfig,t:number,slot:PlayerSlot){
   c.fillStyle=g
   polygon(c,[-10,18,729,0,641,97,-10,146])
   c.clip()
-  for(let i=0;i<35;i++){
+  const streakCount = isMobileDevice ? 16 : 35
+  for(let i=0;i<streakCount;i++){
     c.fillStyle=color+(i%2?'4a':'80')
     const x=(i*121+t*28)%930,y=i*31%147
     polygon(c,[x,y,x-186,y+12,x-33,y+4])
@@ -172,9 +174,16 @@ export function cutIn(c:C,cfg:NinjaConfig,t:number,slot:PlayerSlot){
   c.fillStyle=color;polygon(c,[0,140,660,94,0,153])
   c.translate(422,79);if(slot)c.scale(-1,1)
   c.textAlign='center';c.rotate(slot?.055:-.055)
-  c.shadowColor='#000';c.shadowBlur=8
-  c.font='italic 900 44px STKaiti,KaiTi,serif';c.fillStyle='#fff8de'
-  c.fillText(cfg.moves.ULTIMATE.name.split('·').pop()!,0,11,296)
+  const ultTitle = cfg.moves.ULTIMATE.name.split('·').pop()!
+  c.font='italic 900 44px STKaiti,KaiTi,serif'
+  if(isMobileDevice){
+    c.fillStyle='#000000cc'
+    c.fillText(ultTitle,2,13,296)
+  }else{
+    c.shadowColor='#000';c.shadowBlur=8
+  }
+  c.fillStyle='#fff8de'
+  c.fillText(ultTitle,0,11,296)
   c.font='bold 15px sans-serif';c.fillStyle=color;c.fillText(cfg.name+'   /   奥 义',0,-34)
   c.restore()
 }

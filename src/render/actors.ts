@@ -52,7 +52,11 @@ const urls:Record<string,string>={
 }
 export type Atlas = {image:HTMLImageElement|HTMLCanvasElement; ratio:number}
 const sheets=new Map<string,Atlas>()
-export const isMobileDevice=typeof navigator!=='undefined' && navigator.maxTouchPoints>0 && Math.min(screen.width,screen.height)<=960
+export const isMobileDevice =
+  typeof navigator !== 'undefined' &&
+  ((navigator.maxTouchPoints > 0 &&
+    (typeof screen === 'undefined' || Math.min(screen.width, screen.height) <= 1024)) ||
+    /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent));
 
 // 始终直接使用解码后的 HTMLImageElement（严禁在移动端转存离屏 canvas，
 // 否则手机内存抖动/卡顿后离屏 canvas 纹理会被浏览器静默清空导致角色隐身！）

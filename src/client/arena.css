@@ -132,10 +132,36 @@ body.landscape-turn #app{
   transform-origin:0 0;transform:rotate(90deg);
   padding:env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top)
 }
-body.touch-mode .action-btn.pressed{transition:none;box-shadow:0 0 16px #ffe8b299;filter:brightness(1.32)}
-body.touch-mode .stage-frame{width:min(100%,calc((100cqh - 40px)*16/9));height:auto;max-width:100%;aspect-ratio:16/9}
+body.touch-mode .action-btn{
+  box-shadow:0 3px 8px rgba(0,0,0,.38);
+  transition:transform .05s linear;
+  will-change:transform
+}
+body.touch-mode .action-btn.pressed{
+  transition:none;
+  border-color:#fff6c7;
+  box-shadow:0 0 10px #ffe8b288;
+  filter:none
+}
+body.touch-mode .action-btn.on-cd,
+body.touch-mode .action-btn.disabled{
+  filter:none;
+  opacity:.5
+}
+body.touch-mode .touch-buttons-zone{
+  transform:scale(var(--pad-scale,1));
+  transform-origin:bottom right;
+  contain:layout style;
+  will-change:transform
+}
+body.touch-mode .stick-knob{will-change:transform}
+body.touch-mode .practice-panel,
+body.touch-mode .emote-bar,
+body.touch-mode .modal-overlay{backdrop-filter:none}
+body.touch-mode .art,
+body.touch-mode .duel strong{filter:none}
+body.touch-mode .stage-frame{width:min(100%,calc((100cqh - 40px)*16/9));height:auto;max-width:100%;aspect-ratio:16/9;box-shadow:none}
 body.touch-mode .stick-base{left:clamp(64px,12cqw,116px);bottom:clamp(64px,22cqh,104px)}
-body.touch-mode .touch-buttons-zone{transform:scale(var(--pad-scale,1));transform-origin:bottom right}
 body.touch-mode .btn-s2{bottom:104px;right:100px}
 body.touch-mode .btn-sub{bottom:78px;right:175px}
 body.touch-mode .btn-ult{bottom:116px;right:19px}

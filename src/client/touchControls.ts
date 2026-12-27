@@ -9,6 +9,7 @@ interface ActionButtonBinding {
   el: HTMLButtonElement;
   bit: InputBit;
   cdEl: HTMLElement | null;
+  labelEl: HTMLElement | null;
 }
 
 /**
@@ -42,6 +43,8 @@ export class TouchControls {
   private readonly pending: {bit: InputBit; direction: number; pointer: number}[] = [];
   private readonly visited = new Map<number,Set<InputBit>>();
   private lastPulse = 0;
+  private lastKbdBits = -1;
+  private lastScrollBorder = '';
   private rotated = false;
   private tapDirection = 0;
 
@@ -60,7 +63,12 @@ export class TouchControls {
     this.btnSubstitute = this.bindButton('#touch-btn-sub', InputBit.SUBSTITUTE);
     const scrollEl = rootEl.querySelector('#touch-btn-scroll') as HTMLButtonElement | null;
     this.btnScroll = scrollEl
-      ? { el: scrollEl, bit: InputBit.SCROLL, cdEl: scrollEl.querySelector('.btn-cd') as HTMLElement | null }
+      ? {
+          el: scrollEl,
+          bit: InputBit.SCROLL,
+          cdEl: scrollEl.querySelector('.btn-cd') as HTMLElement | null,
+          labelEl: scrollEl.querySelector('.btn-label') as HTMLElement | null,
+        }
       : null;
 
     this.allButtons = [
@@ -105,7 +113,8 @@ export class TouchControls {
   private bindButton(selector: string, bit: InputBit): ActionButtonBinding {
     const el = this.rootEl.querySelector(selector) as HTMLButtonElement;
     const cdEl = el.querySelector('.btn-cd') as HTMLElement | null;
-    return { el, bit, cdEl };
+    const labelEl = el.querySelector('.btn-label') as HTMLElement | null;
+    return { el, bit, cdEl, labelEl };
   }
 
   public isEnabled(): boolean {
@@ -147,7 +156,7 @@ export class TouchControls {
       const knobX = dist > 0 ? Math.cos(angle) * clampedDist : 0;
       const knobY = dist > 0 ? Math.sin(angle) * clampedDist : 0;
 
-      this.stickKnob.style.transform = `translate(${knobX.toFixed(1)}px, ${knobY.toFixed(1)}px)`;
+      this.stickKnob.style.transform = `translate3d(${knobX.toFixed(1)}px, ${knobY.toFixed(1)}px, 0)`;
 
       // A smaller exit threshold keeps a near-horizontal thumb from flickering into a diagonal.
       let bits = InputBit.NONE;
@@ -215,7 +224,7 @@ export class TouchControls {
     this.stickBase.classList.remove('active');
     this.stickBase.style.left = '';
     this.stickBase.style.top = '';
-    this.stickKnob.style.transform = 'translate(0px, 0px)';
+    this.stickKnob.style.transform = 'translate3d(0px, 0px, 0)';
   }
 
   private press(pointer: number, binding: ActionButtonBinding): void {
@@ -308,9 +317,12 @@ export class TouchControls {
   }
 
   /**
-   * 电脑端键盘按下同步：按 J/K/L/I/U/O 时右下角同款弧形按钮同步按下高亮
+   * 电脑端键盘按下同步：按 J/K/L/I/U/O 时右下角同款弧形按钮同步按下高亮（仅状态变化时操作 DOM，手机端直接跳过）
    */
   public syncKeyboardVisual(kbdBits: number): void {
+    if (this.enabled) return;
+    if (kbdBits === this.lastKbdBits) return;
+    this.lastKbdBits = kbdBits;
     for (const b of this.allButtons) {
       b.el.classList.toggle('kbd-pressed', (kbdBits & b.bit) !== 0);
     }
@@ -327,7 +339,7 @@ export class TouchControls {
     this.btnSkill2.el.classList.toggle('empowered',second);
     const link=readyLink(world,fighter);
     const showRoute=(btn:ActionButtonBinding,slot:string,normal:string)=>{
-      const label=btn.el.querySelector('.btn-label');
+      const label=btn.labelEl;
       const active=link?.to===slot;
       const text=active ? link.label : normal;
       btn.el.classList.toggle('chain-ready',active);
@@ -344,18 +356,22 @@ export class TouchControls {
     if (this.btnScroll) {
       this.updateCooldownBadge(this.btnScroll, fighter.scrollCooldownFrames);
       const def = getScrollDef(fighter.scrollId);
-      const scrollLabel = this.btnScroll.el.querySelector('.btn-label');
+      const scrollLabel = this.btnScroll.labelEl;
       const windup = fighter.scrollWindupFrames > 0;
       const desiredText = windup ? '结印' : def.shortName;
       if (scrollLabel && scrollLabel.textContent !== desiredText) {
         scrollLabel.textContent = desiredText;
       }
       this.btnScroll.el.classList.toggle('chain-ready', windup);
-      this.btnScroll.el.style.borderColor = windup ? '#fde047' : fighter.scrollCooldownFrames === 0 ? def.color : '';
+      const nextBorder = windup ? '#fde047' : fighter.scrollCooldownFrames === 0 ? def.color : '';
+      if (nextBorder !== this.lastScrollBorder) {
+        this.lastScrollBorder = nextBorder;
+        this.btnScroll.el.style.borderColor = nextBorder;
+      }
     }
 
     // 普攻键同步：无刀禁平A / 双雷叠加强化A / 强化平A 就绪
-    const atkLabel = this.btnAttack.el.querySelector('.btn-label');
+    const atkLabel = this.btnAttack.labelEl;
     const thrust = !!reachableDagger(fighter, world.groundItems);
     const hasAnyEmpowered = fighter.empoweredBasicFrames > 0 || fighter.ultEmpoweredBasicFrames > 0;
     const hasStacked = fighter.empoweredBasicFrames > 0 && fighter.ultEmpoweredBasicFrames > 0;

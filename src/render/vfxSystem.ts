@@ -1,7 +1,10 @@
 import { fromFp } from '../core/constants';
 import { getScrollDef } from '../core/scrolls';
 import type { ScrollId } from '../core/scrolls';
-import type { GameEvent } from '../core/types';
+import type { FighterEntity, GameEvent } from '../core/types';
+import { isMobileDevice } from './actors';
+
+const MAX_PARTICLES = isMobileDevice ? 48 : 160;
 
 interface Particle {
   x: number;
@@ -43,7 +46,10 @@ export class VfxSystem {
   private texts: FloatingText[] = [];
   private scrollBursts: ScrollBurst[] = [];
 
-  public ingestEvents(events: GameEvent[]): void {
+  public ingestEvents(
+    events: GameEvent[],
+    fighters?: readonly [FighterEntity, FighterEntity]
+  ): void {
     for (const ev of events) {
       switch (ev.type) {
         case 'SKILL_LINK':
@@ -62,7 +68,9 @@ export class VfxSystem {
           const x = fromFp(ev.x);
           const z = fromFp(ev.z);
           const y = fromFp(ev.y);
-          const count = ev.isUltimate ? 22 : 10;
+          const count = isMobileDevice
+            ? (ev.isUltimate ? 10 : 5)
+            : (ev.isUltimate ? 22 : 10);
           const color = ev.blockedByArmor ? '#facc15' : ev.isUltimate ? '#38bdf8' : '#fb923c';
           for (let i = 0; i < count; i++) {
             const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
@@ -140,8 +148,9 @@ export class VfxSystem {
         case 'WEAPON_PICKUP': {
           const x = fromFp(ev.x);
           const z = fromFp(ev.z);
-          for (let i = 0; i < 14; i++) {
-            const angle = (Math.PI * 2 * i) / 14;
+          const pickupCount = isMobileDevice ? 7 : 14;
+          for (let i = 0; i < pickupCount; i++) {
+            const angle = (Math.PI * 2 * i) / pickupCount;
             this.particles.push({
               x,
               z,
@@ -184,8 +193,10 @@ export class VfxSystem {
         case 'BERSERK_START': {
           const x = fromFp(ev.x);
           const z = fromFp(ev.z);
-          for (let i = 0; i < 26; i++) {
-            const angle = (Math.PI * 2 * i) / 26;
+          const isThunder = fighters?.[ev.slot]?.ninjaId === 'sikong_thunder';
+          const burstCount = isMobileDevice ? 12 : 26;
+          for (let i = 0; i < burstCount; i++) {
+            const angle = (Math.PI * 2 * i) / burstCount;
             const speed = 3 + Math.random() * 6.5;
             this.particles.push({
               x,
@@ -194,7 +205,9 @@ export class VfxSystem {
               vx: Math.cos(angle) * speed,
               vy: Math.sin(angle) * speed + 1.5,
               size: 6 + Math.random() * 4,
-              color: i % 2 === 0 ? '#ef4444' : '#7f1d1d',
+              color: isThunder
+                ? (i % 2 === 0 ? '#38bdf8' : '#e0f2fe')
+                : (i % 2 === 0 ? '#ef4444' : '#7f1d1d'),
               life: 28,
               maxLife: 28,
             });
@@ -203,8 +216,8 @@ export class VfxSystem {
             x,
             z,
             y: 100,
-            text: '红眼狂暴!!',
-            color: '#f87171',
+            text: isThunder ? '雷霆之力!!' : '红眼狂暴!!',
+            color: isThunder ? '#38bdf8' : '#f87171',
             life: 48,
             maxLife: 48,
             scale: 1.4,
@@ -227,8 +240,9 @@ export class VfxSystem {
               : ev.effect === 'TELEPORT_BEHIND'
                 ? '#c084fc'
                 : '#38bdf8';
-          for (let i = 0; i < 18; i++) {
-            const angle = (Math.PI * 2 * i) / 18;
+          const cheatCount = isMobileDevice ? 9 : 18;
+          for (let i = 0; i < cheatCount; i++) {
+            const angle = (Math.PI * 2 * i) / cheatCount;
             this.particles.push({
               x,
               z,
@@ -266,8 +280,9 @@ export class VfxSystem {
             maxLife: 26,
             color: def.color,
           });
-          for (let i = 0; i < 18; i++) {
-            const angle = (Math.PI * 2 * i) / 18;
+          const scrollCount = isMobileDevice ? 9 : 18;
+          for (let i = 0; i < scrollCount; i++) {
+            const angle = (Math.PI * 2 * i) / scrollCount;
             const spd = 2.6 + (i % 4) * 1.1;
             this.particles.push({
               x: tx,
@@ -298,11 +313,15 @@ export class VfxSystem {
           break;
       }
     }
+    if (this.particles.length > MAX_PARTICLES) {
+      this.particles.splice(0, this.particles.length - MAX_PARTICLES);
+    }
   }
 
   private spawnSmoke(x: number, z: number, y: number): void {
-    for (let i = 0; i < 16; i++) {
-      const angle = (Math.PI * 2 * i) / 16;
+    const count = isMobileDevice ? 8 : 16;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count;
       const speed = 1.2 + Math.random() * 3.2;
       this.particles.push({
         x,
@@ -319,25 +338,34 @@ export class VfxSystem {
   }
 
   public update(): void {
-    for (const p of this.particles) {
+    let pw = 0;
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
       p.x += p.vx;
       p.y += p.vy;
       p.vx *= 0.92;
       p.vy *= 0.92;
       p.life -= 1;
+      if (p.life > 0) this.particles[pw++] = p;
     }
-    this.particles = this.particles.filter((p) => p.life > 0);
+    this.particles.length = pw;
 
-    for (const t of this.texts) {
+    let tw = 0;
+    for (let i = 0; i < this.texts.length; i++) {
+      const t = this.texts[i];
       t.y += 1.1;
       t.life -= 1;
+      if (t.life > 0) this.texts[tw++] = t;
     }
-    this.texts = this.texts.filter((t) => t.life > 0);
+    this.texts.length = tw;
 
-    for (const b of this.scrollBursts) {
+    let bw = 0;
+    for (let i = 0; i < this.scrollBursts.length; i++) {
+      const b = this.scrollBursts[i];
       b.life -= 1;
+      if (b.life > 0) this.scrollBursts[bw++] = b;
     }
-    this.scrollBursts = this.scrollBursts.filter((b) => b.life > 0);
+    this.scrollBursts.length = bw;
   }
 
   public render(
@@ -429,36 +457,47 @@ export class VfxSystem {
       }
       ctx.restore();
     }
-    for (const p of this.particles) {
-      const life = Math.min(p.maxLife, p.life + back);
-      const alpha = Math.max(0, life / p.maxLife);
-      const px = p.x - p.vx * back;
-      const py = p.y - p.vy * back;
+    if (this.particles.length > 0) {
       ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(px - cameraX, groundBaseY + p.z - py, p.size * alpha, 0, Math.PI * 2);
-      ctx.fill();
+      for (const p of this.particles) {
+        const life = Math.min(p.maxLife, p.life + back);
+        const alpha = Math.max(0, life / p.maxLife);
+        const r = p.size * alpha;
+        if (r <= 0.4) continue;
+        const px = p.x - p.vx * back;
+        const py = p.y - p.vy * back;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(px - cameraX, groundBaseY + p.z - py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
-    for (const t of this.texts) {
-      const life = Math.min(t.maxLife, t.life + back);
-      const age = Math.max(0, t.maxLife - life);
-      const pop = age < 5 ? 1 + 0.45 * (1 - age / 5) : 1;
-      const alpha = Math.min(1, (life / t.maxLife) * 1.45);
+    if (this.texts.length > 0) {
       ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.font = `900 ${Math.round(18 * t.scale * pop)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 4.5;
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.94)';
-      const sx = t.x - cameraX;
-      const sy = groundBaseY + t.z - (t.y - 1.1 * back);
-      ctx.strokeText(t.text, sx, sy);
-      ctx.fillStyle = t.color;
-      ctx.fillText(t.text, sx, sy);
+      for (const t of this.texts) {
+        const life = Math.min(t.maxLife, t.life + back);
+        const age = Math.max(0, t.maxLife - life);
+        const pop = age < 5 ? 1 + 0.45 * (1 - age / 5) : 1;
+        const alpha = Math.min(1, (life / t.maxLife) * 1.45);
+        ctx.globalAlpha = alpha;
+        ctx.font = `900 ${Math.round(18 * t.scale * pop)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
+        const sx = t.x - cameraX;
+        const sy = groundBaseY + t.z - (t.y - 1.1 * back);
+        if (isMobileDevice) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx.fillText(t.text, sx + 1.5, sy + 1.5);
+        } else {
+          ctx.strokeText(t.text, sx, sy);
+        }
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, sx, sy);
+      }
       ctx.restore();
     }
   }
