@@ -1,6 +1,7 @@
 import { skillTransition } from '../skillTransition';
 import { drawingFrame } from '../../content/attackTempo';
 import { thunderLinks, poseAt } from '../links';
+import { paintGait } from '../gait';
 import { stridePhase, joinStride, weightShift } from '../stride';
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
@@ -427,7 +428,7 @@ export function drawSikong(
     c.shadowOffsetY = 2;
     c.shadowBlur = 7;
   }
-  paintPose(pose, x, lift, tilt, height);
+  if(!paintGait(c,joined)) paintPose(pose, x, lift, tilt, height);
   c.restore();
 }
 

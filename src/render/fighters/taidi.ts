@@ -4,6 +4,7 @@ import { skillLinks, poseAt } from '../links';
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
+import { paintGait } from '../gait';
 import { stridePhase, joinStride, weightShift } from '../stride';
 
 type Rect = readonly [number, number, number, number];
@@ -328,7 +329,7 @@ export function drawTaidi(
     c.shadowOffsetY = 2;
     c.shadowBlur = 6;
   }
-  paintPose(pose, x, lift, tilt, height);
+  if(!paintGait(c,joined)) paintPose(pose, x, lift, tilt, height);
   c.restore();
 }
 

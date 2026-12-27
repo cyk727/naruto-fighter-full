@@ -1,3 +1,4 @@
+import { prepareGaits, paintGait } from './gait';
 import { skillTransition } from './skillTransition';
 import { poseAt } from './links';
 import { drawingFrame, drawingMove } from '../content/attackTempo';
@@ -67,6 +68,7 @@ function load(key:string){
 }
 
 export function prepareActors(kinds:string[]){
+  prepareGaits(kinds)
   const wanted=new Set<string>()
   for(const kind of kinds){
     if(!urls[kind])continue
@@ -283,8 +285,10 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
     const body=skillTransition(f,m,time,tFrac,{id,x,lift,tilt,height:stretch})
     const rects=body.id>=32?flow:body.id>=16?transitions:frames
     const h=rects[kind][body.id%16][3]
-    const span=boy?h*.495:body.id<4?Math.max(...frames[kind].slice(0,4).map(r=>r[3]))*.35:h*.35
+    const pupScale=kind==='GOUDIE_PUPPY'?.374:kind==='GOUYE_PUPPY'?.37:kind==='WANZI_PUPPY'?.343:kind==='HAHA_PUPPY'?.35:.335
+    const span=boy?h*.495:h*pupScale
     const joined=joinStride(f,time,interp,{...body,span},start)
+    if(paintGait(ctx,joined))return
     id=joined.id; x=joined.x; lift=joined.lift; tilt=joined.tilt; stretch=joined.height
   }
   const isFlow=id>=32

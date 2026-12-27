@@ -1,6 +1,6 @@
 import { drawingFrame, drawingMove } from '../content/attackTempo';
 import { reachableDagger } from '../core/dagger';
-import { advanceStride } from './stride';
+import { advanceStride, stridePhase } from './stride';
 import { getEmoteDef, type EmoteId } from '../content/emotes';
 import { getIntroBanter, getVictoryBanter } from '../content/fighterBanter';
 import {drawBoheMoveVisual} from './fighters/bohe';
@@ -121,7 +121,7 @@ export class CanvasRenderer {
     for (const slot of [0, 1] as const) {
       const f = world.fighters[slot];
       const prev = this.prevFighters[slot];
-      advanceStride(f,prev,world.frame);
+      advanceStride(f,prev,world.frame,this.frozenStep);
       if (prev && prev.ninjaId === f.ninjaId) {
         if (prev.facing !== f.facing && f.state !== 'KNOCKDOWN' && f.state !== 'KO') {
           this.turnPulse[slot] = 4;
@@ -271,7 +271,10 @@ export class CanvasRenderer {
     const sy = groundY - altitude;
 
     // 地面投影
-    const shadowScale = Math.max(0.45, 1 - altitude / 280);
+    const phase=stridePhase(f,interp);
+    const bounds=f.ninjaId.endsWith('_puppy')||f.ninjaId==='goujun_bear'||f.ninjaId==='bohe_cat';
+    const flight=(1-Math.cos(phase*Math.PI*(bounds?2:4)))*.5;
+    const shadowScale = Math.max(0.45, 1 - altitude / 280)*(1-flight*.065);
     ctx.save();
     ctx.translate(sx,groundY);
     ctx.scale(shadowScale,shadowScale*.23);
@@ -305,7 +308,7 @@ export class CanvasRenderer {
     if (tp > 0) {
       const tu = tp / 4;
       const turnScaleX = 1 - (f.state==='MOVE' || f.state==='ATTACK' ? .06 : .16) * tu * tu;
-      ctx.scale(turnScaleX, 1 + 0.04 * tu);
+      ctx.scale(turnScaleX, 1 + (f.state==='MOVE' ? .008 : .04) * tu);
     }
     const lp = Math.max(0, this.landPulse[f.slot] - interp);
     if (lp > 0 && altitude <= 2) {

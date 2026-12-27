@@ -1,5 +1,6 @@
 import { drawingFrame, drawingMove } from '../../content/attackTempo';
 import { buddiesLinks, poseAt, skillLinks } from '../links';
+import { paintGait } from '../gait';
 import { stridePhase, joinStride, weightShift } from '../stride';
 import {fromFp} from '../../core/constants'
 import type {FighterEntity, MoveDef} from '../../core/types'
@@ -233,7 +234,7 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
       -(w+6)*scale/2,-(h+3)*scale,(w+6)*scale,(h+6)*scale)
     c.restore()
   }
-  drawSprite(curTag,x,y,tilt,height,1)
+  if(!paintGait(c,joined,true)) drawSprite(curTag,x,y,tilt,height,1)
   if(style==='CAP_SUCTION'){
     c.save()
     c.translate(x+(pose===14?-3:-16),-1)

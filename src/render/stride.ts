@@ -1,11 +1,13 @@
 import type { FighterEntity } from '../core/types';
 
+import { gaitPose, strideLength, type Body as Pose } from './gait';
+
 type Snapshot = Pick<FighterEntity,'x'|'z'|'ninjaId'>;
-type Step = { from:number, to:number, frame:number, paused:number };
+type Step = { from:number, to:number, frame:number, paused:number, blocked:number };
 const steps=new WeakMap<FighterEntity,Step>();
 // Only measure resolved ground travel. Idling, hitstop and pushing into
 // the wall should not advance the foot cycle. Never write simulation data.
-export function advanceStride(f:FighterEntity, prev:Snapshot|null, frame:number){
+export function advanceStride(f:FighterEntity, prev:Snapshot|null, frame:number, frozen=false){
   if(!prev || prev.ninjaId!==f.ninjaId){
     steps.delete(f);
     handoffs.delete(f);
@@ -18,13 +20,15 @@ export function advanceStride(f:FighterEntity, prev:Snapshot|null, frame:number)
     // Keep the planted foot through a combo or a very short thumb reversal.
     const paused=(last?.paused??0)+1;
     if(last && (f.state==='ATTACK' || (f.state==='IDLE' && paused<=4)))
-      steps.set(f,{from,to:from,frame,paused});
+      steps.set(f,{from,to:from,frame,paused,blocked:0});
     else steps.delete(f);
     return;
   }
-  const travel=Math.hypot(f.x-prev.x,(f.z-prev.z)*1.35)/100;
-  const length=f.ninjaId==='naiwa_frog'?98:f.ninjaId.endsWith('_puppy')?146:138;
-  steps.set(f,{from,to:from+(travel<18?travel/length:0),frame,paused:0});
+  const travel=Math.hypot(f.x-prev.x,(f.z-prev.z)*1.5)/100;
+  const blocked=frozen?(last?.blocked??0):travel===0?(last?.blocked??0)+1:0;
+  // Limit cadence under speed buffs without throttling actual movement.
+  const delta=!frozen && travel<18?Math.min(.065,travel/strideLength(f.ninjaId)):0;
+  steps.set(f,{from,to:from+delta,frame,paused:0,blocked});
 }
 export function stridePhase(f:FighterEntity,alpha:number){
   const s=steps.get(f);
@@ -40,19 +44,24 @@ export function weightShift(phase:number,a:number,b:number,c:number,d:number){
   return start+(end-start)*u*u*(3-2*u);
 }
 
-type Pose={id:number; span?:number; link?:number; special?:number; x:number; lift:number; tilt:number; height:number};
 type Handoff={key:string; frame:number; start:number; last:Pose; from?:Pose};
 const handoffs=new WeakMap<FighterEntity,Handoff>();
 
 // Blend only local body motion. World position, facing and attack events
 // follow the current input immediately. Never cross-fade two silhouettes.
 export function joinStride(f:FighterEntity,frame:number,alpha:number,target:Pose,contact=4):Pose{
-  const moving=f.state==='MOVE';
-  if(!moving && f.state!=='IDLE' && f.state!=='ATTACK'){
+  const braced=f.state==='MOVE' && (steps.get(f)?.blocked??0)>=3;
+  const moving=f.state==='MOVE' && !braced;
+  if(moving)target=gaitPose(f,stridePhase(f,alpha),target);
+  if(braced){
+    const low=f.ninjaId==='goujun_bear'||f.ninjaId==='naiwa_frog';
+    target={id:low?0:f.weaponDropped?12:4,x:0,lift:0,tilt:0,height:1};
+  }
+  if(!moving && !braced && f.state!=='IDLE' && f.state!=='ATTACK'){
     handoffs.delete(f);
     return target;
   }
-  const key=f.currentMove??f.state;
+  const key=braced?'IDLE':f.currentMove??f.state;
   let h=handoffs.get(f);
   if(!h || h.key!==key || frame<h.frame || frame-h.frame>2){
     const linked=h && frame>=h.frame && frame-h.frame<=2 && h.key!==key &&
@@ -80,10 +89,10 @@ export function joinStride(f:FighterEntity,frame:number,alpha:number,target:Pose
     const top=mix(from.span*from.height+from.lift,target.span*target.height+target.lift);
     const delta=top-pose.span*height-lift;
     height+=Math.max(-.095,Math.min(.065,delta/pose.span));
-    lift=Math.max(0,Math.min(lift+12,top-pose.span*height));
+    lift=Math.max(0,Math.min(lift+18,top-pose.span*height));
   }
   return h.last={
-    id:pose.id,link:pose.link,special:pose.special,span:pose.span,
+    id:pose.id,art:pose.art,link:pose.link,special:pose.special,span:pose.span,
     x:mix(from.x,target.x),lift,tilt:mix(from.tilt,target.tilt),height
   };
 }

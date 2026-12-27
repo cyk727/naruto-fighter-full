@@ -1,6 +1,7 @@
 import { skillTransition } from '../skillTransition';
 import { drawingFrame } from '../../content/attackTempo';
 import { duoLinks, poseAt, skillLinks } from '../links';
+import { paintGait } from '../gait';
 import { stridePhase, joinStride, weightShift } from '../stride';
 import type { FighterEntity, MoveDef } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
@@ -172,6 +173,6 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     c.strokeStyle=mint?'#f472b699':'#38bdf899';c.lineWidth=2;
     c.beginPath();c.ellipse(0,-2,26,8,0,0,Math.PI*2);c.stroke();
   }
-  drawPose(pose,x,lift,tilt,height);
+  if(!paintGait(c,joined)) drawPose(pose,x,lift,tilt,height);
   c.restore();
 }

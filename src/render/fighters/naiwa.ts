@@ -1,5 +1,6 @@
 import { drawingFrame } from '../../content/attackTempo';
 import { buddiesLinks, poseAt, skillLinks } from '../links';
+import { paintGait } from '../gait';
 import { stridePhase, joinStride, weightShift } from '../stride';
 import type {FighterEntity, MoveDef} from '../../core/types'
 
@@ -210,7 +211,7 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       -(w+6)*s/2,-(h+3)*s,(w+6)*s,(h+6)*s)
     c.restore()
   }
-  drawSprite(id,x,y,tilt,height,1)
+  if(!paintGait(c,joined,true)) drawSprite(id,x,y,tilt,height,1)
   if(m?.visualStyle==='TONGUE_PULL'){
     // Attach the tongue to the mouth in each drawing, including the forward lean.
     const mx=(step===7?30:27)/Math.sqrt(height)
