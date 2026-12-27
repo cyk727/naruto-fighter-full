@@ -55,6 +55,7 @@ function createFighter(
     moveHitIds: [],
     moveGrantedChakra: false,
     moveGrantedGuardChakra: false,
+    linkedSkill: false,
     bufferedMove: null,
     bufferedFacing: 0,
     stopFacing: 0,
@@ -594,6 +595,7 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.chakra);
     mix(f.stateFrame);
     mix(f.moveGrantedGuardChakra ? 1 : 0);
+    mix(f.linkedSkill ? 1 : 0);
     mix(f.prevInputBits);
     mix(f.stopPresses);
     mix(f.autoRepeatDelay);

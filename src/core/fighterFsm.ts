@@ -19,6 +19,7 @@ import {
   WAKEUP_INVULN_FRAMES,
   toFp,
 } from './constants';
+import { beginLink, readyLink, stepLink } from './skillChains';
 import { reachableDagger } from './dagger';
 import { applyScrollHit } from './combat';
 import { getScrollDef } from './scrolls';
@@ -146,6 +147,7 @@ function startMove(
   const move = config.moves[slot];
   if (!move) return;
 
+  beginLink(world,fighter,opponent,slot);
   fighter.state = 'ATTACK';
   fighter.stateFrame = 0;
   fighter.currentMove = slot;
@@ -765,12 +767,15 @@ export function stepFighterFSM(
       if (move.projectiles) {
         for (const p of move.projectiles) {
           if (p.frame === fighter.stateFrame) {
-            const origin = fighter.x + fighter.facing * toFp(p.offsetX);
+            const linked = fighter.linkedSkill;
+            const closeRoll=linked && p.kind==='SNOWBALL';
+            const flank=linked && (p.kind==='PUPPY_WAIGUA'||p.kind==='PUPPY_WANZI');
+            const origin = fighter.x + fighter.facing * toFp(closeRoll?18:p.offsetX);
             // Runners enter from behind the caster, even with their back against a wall.
             const spawnX = p.kind === 'DOG_ARMY_PUPPY'
               ? clampInt(origin, ARENA_MIN_X, ARENA_MAX_X) : origin;
             const spawnZ = clampInt(
-              fighter.z + toFp(p.offsetZ ?? 0),
+              fighter.z + toFp(flank?(p.offsetZ??0)/2:p.offsetZ??0),
               ARENA_MIN_Z,
               ARENA_MAX_Z
             );
@@ -785,7 +790,7 @@ export function stepFighterFSM(
               x: spawnX,
               z: spawnZ,
               y: spawnY,
-              vx: fighter.facing * toFp(p.speedX),
+              vx: fighter.facing * toFp(closeRoll?7:linked && p.kind==='ICE_BREATH'?10.6:p.speedX),
               facing: fighter.facing,
               width: toFp(p.width),
               height: toFp(p.height),
@@ -826,13 +831,17 @@ export function stepFighterFSM(
         // Keep a buffered follow-up until the tip hit has closed to sword range.
         const closing = canClose && gap > toFp(69) &&
           fighter.stateFrame <= activeEnd+5;
+        // A chase pickup remains cancellable through the very last recovery tick.
+        const hasBlade = fighter.linkedSkill && fighter.ninjaId==='shiqi_young' &&
+          moveSlot==='SKILL2' && fighter.empoweredBasicFrames>0;
         const inWindow = !closing && fighter.stateFrame >= move.cancelWindow.startFrame &&
-          fighter.stateFrame <= move.cancelWindow.endFrame;
+          (fighter.stateFrame <= move.cancelWindow.endFrame || hasBlade);
         const queued = pickRequestedAttack(
           fighter,
           config,
           bits,
           move.cancelWindow.nextMoves,
+          (inWindow && hasBlade) ||
           inWindow && (!thrust || connected || fighter.stateFrame>activeEnd) && isNormalMoveSlot(moveSlot) &&
           fighter.stateFrame >= Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + (move.autoLinkDelay ?? AUTO_LINK_DELAY))
         );
@@ -840,9 +849,11 @@ export function stepFighterFSM(
           queueMove(fighter,queued,bits);
         }
 
+        const link = fighter.bufferedMove ? readyLink(world,fighter) : undefined;
+        const chainWindow = link && link.to===fighter.bufferedMove && fighter.stateFrame>=link.earliest;
         if (
           fighter.bufferedMove &&
-          inWindow &&
+          (inWindow || chainWindow) &&
           canUseMove(fighter, config, fighter.bufferedMove)
         ) {
           fighter.facing=getHorizontalAxis(bits)||fighter.bufferedFacing||fighter.facing;
@@ -851,9 +862,10 @@ export function stepFighterFSM(
         }
       }
 
-      // The blade stays reachable through the final recovery ticks of the dash.
+      // A live hold can extend a chase only after the knife is picked up.
+      // Explicit taps still work inside the usual manual pickup radius.
       if (!fighter.bufferedMove && moveSlot==='SKILL2' &&
-          tryDaggerThrust(world,fighter,opponent,config,bits))break;
+          tryDaggerThrust(world,fighter,opponent,config,fighter.linkedSkill ? bits & ~InputBit.HOLD_ATTACK : bits))break;
 
       // Buffer a new opener during the final five recovery frames.
       if (fighter.stateFrame > move.totalFrames - 5 && !fighter.bufferedMove) {
@@ -882,6 +894,7 @@ export function stepFighterFSM(
         walk(fighter,config,bits);
         fighter.stateFrame = 0;
         fighter.currentMove = null;
+        fighter.linkedSkill = false;
         fighter.bufferedMove = null;
         fighter.bufferedFacing = 0;
       }
@@ -938,5 +951,6 @@ export function stepFighterFSM(
   }
 
   attackFootwork(fighter,config,bits);
+  stepLink(world,fighter,opponent);
   fighter.prevInputBits = bits;
 }

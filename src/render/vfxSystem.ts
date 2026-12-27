@@ -46,6 +46,12 @@ export class VfxSystem {
   public ingestEvents(events: GameEvent[]): void {
     for (const ev of events) {
       switch (ev.type) {
+        case 'SKILL_LINK':
+          this.texts.push({
+            x:fromFp(ev.x),z:fromFp(ev.z),y:126,text:ev.label,
+            color:'#ffe59b',life:24,maxLife:24,scale:1,
+          });
+          break;
         case 'HEAL':
           this.texts.push({
             x:fromFp(ev.x),z:fromFp(ev.z),y:fromFp(ev.y)+66,

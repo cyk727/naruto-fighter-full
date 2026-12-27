@@ -28,6 +28,7 @@ import {
   getNinjaConfig,
   listNinjas,
 } from '../content/registry';
+import { chains } from '../core/skillChains';
 import {getFighterSkillCard,formatDifficultyStars} from '../content/fighterSkillCards';
 import {
   DEFAULT_AI_DIFFICULTY,
@@ -310,7 +311,7 @@ function showCard(id:string,button:HTMLButtonElement){
   const c=getFighterSkillCard(id);
   skillCard.innerHTML='<header><strong>'+getNinjaConfig(id).name+'</strong>　'+c.roleTag+'　'+formatDifficultyStars(c.difficulty)+
     '<button aria-label="关闭技能速查">关闭 ×</button></header>'+
-    [c.normal,c.skill1,c.skill2,c.skill3,c.tip].map((text,i)=>'<p><b>'+['普攻','一技','二技','奥义','技巧'][i]+'</b>'+text.replace(/^(?:[123]技·|[345]A：)/,'')+'</p>').join('');
+    [c.normal,c.skill1,c.skill2,c.skill3,chains[id]?.tip??c.tip].map((text,i)=>'<p><b>'+['普攻','一技','二技','奥义','联动'][i]+'</b>'+text.replace(/^(?:[123]技·|[345]A：)/,'')+'</p>').join('');
   skillCard.hidden=false;
   skillCard.scrollTop=0;
   for(const node of rosterModal.querySelectorAll<HTMLElement>('.select-top,article,.deck'))node.inert=true;
@@ -903,7 +904,7 @@ function loop(now: number): void {
 
   if (due > 0) {
     // 实时同步手机端按键 CD / 奥义豆 / 受击替身高亮状态
-    touchControls.syncFighterUi(world.fighters[status.localSlot], world.groundItems);
+    touchControls.syncFighterUi(world.fighters[status.localSlot], world);
   }
 
   if (world.winnerSlot !== null && !resultShown) {

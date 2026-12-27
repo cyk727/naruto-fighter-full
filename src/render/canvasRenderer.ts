@@ -1,4 +1,5 @@
 import { drawingFrame, drawingMove } from '../content/attackTempo';
+import { bladeDestination } from '../core/skillChains';
 import { reachableDagger } from '../core/dagger';
 import { advanceStride, stridePhase } from './stride';
 import { getEmoteDef, type EmoteId } from '../content/emotes';
@@ -191,6 +192,29 @@ export class CanvasRenderer {
       | { kind: 'groundItem'; z: number; entity: GroundItemEntity }
       | { kind: 'ally'; z:number; entity:MinionEntity }
       | { kind: 'projectile'; z: number; entity: ProjectileEntity };
+
+    // Mark the projected landing point only during the linked dash.
+    for(const f of world.fighters){
+      if(!f.linkedSkill || f.state!=='ATTACK' || f.currentMove!=='SKILL2')continue;
+      const blade=bladeDestination(world,f);
+      if(!blade)continue;
+      const x=fromFp(blade.x)-camX, y=GROUND_BASE_Y+fromFp(blade.z);
+      const prev=this.prevFighters[f.slot]??f;
+      const px=fromFp(prev.x+(f.x-prev.x)*interp)-camX;
+      const py=GROUND_BASE_Y+fromFp(prev.z+(f.z-prev.z)*interp);
+      ctx.save();
+      ctx.globalAlpha=Math.min(1,Math.hypot(px-x,py-y)/95);
+      ctx.strokeStyle='#ffe29ecc';
+      ctx.lineWidth=1.6;
+      ctx.setLineDash([9,7]);
+      ctx.lineDashOffset=-renderTime*2;
+      ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x,y);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();ctx.ellipse(x,y,22,7,0,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#fff2c7';
+      ctx.beginPath();ctx.moveTo(x-5,y-24);ctx.lineTo(x+5,y-24);ctx.lineTo(x,y-14);ctx.fill();
+      ctx.restore();
+    }
 
     const items: RenderItem[] = [
       { kind: 'fighter', z: world.fighters[0].z, entity: world.fighters[0], cfg: configs[0] },

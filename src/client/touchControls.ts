@@ -1,7 +1,8 @@
 import { FIXED_FPS, MAX_CHAKRA } from '../core/constants';
 import { getScrollDef } from '../core/scrolls';
 import { reachableDagger } from '../core/dagger';
-import type { FighterEntity, GroundItemEntity } from '../core/types';
+import { readyLink } from '../core/skillChains';
+import type { FighterEntity, WorldState } from '../core/types';
 import { InputBit } from '../core/types';
 
 interface ActionButtonBinding {
@@ -311,15 +312,23 @@ export class TouchControls {
   /**
    * 同步战斗状态到手机端按钮视觉（CD 倒计时、奥义满豆发光、受击替身提示、丢刀禁平A/拾刀强化A反馈）
    */
-  public syncFighterUi(fighter: FighterEntity, items: GroundItemEntity[]): void {
+  public syncFighterUi(fighter: FighterEntity, world: WorldState): void {
     if (!this.enabled) return;
 
     this.updateCooldownBadge(this.btnSkill1, fighter.skill1CooldownFrames);
     const second = fighter.skill2Stage2Frames > 0;
     this.updateCooldownBadge(this.btnSkill2, second ? 0 : fighter.skill2CooldownFrames);
     this.btnSkill2.el.classList.toggle('empowered',second);
-    const label = this.btnSkill2.el.querySelector('.btn-label');
-    if(label && label.textContent!==(second?'扫尾':'2技'))label.textContent=second?'扫尾':'2技';
+    const link=readyLink(world,fighter);
+    const showRoute=(btn:ActionButtonBinding,slot:string,normal:string)=>{
+      const label=btn.el.querySelector('.btn-label');
+      const active=link?.to===slot;
+      const text=active ? link.label : normal;
+      btn.el.classList.toggle('chain-ready',active);
+      if(label && label.textContent!==text)label.textContent=text;
+    };
+    showRoute(this.btnSkill1,'SKILL1','1技');
+    showRoute(this.btnSkill2,'SKILL2',second?'扫尾':'2技');
     this.updateCooldownBadge(this.btnSubstitute, fighter.subCooldownFrames);
     if (this.btnScroll) {
       this.updateCooldownBadge(this.btnScroll, fighter.scrollCooldownFrames);
@@ -333,7 +342,7 @@ export class TouchControls {
 
     // 普攻键同步：无刀禁平A / 强化平A 就绪
     const atkLabel = this.btnAttack.el.querySelector('.btn-label');
-    const thrust = !!reachableDagger(fighter, items);
+    const thrust = !!reachableDagger(fighter, world.groundItems);
     this.btnAttack.el.classList.toggle('disabled', fighter.weaponDropped && !thrust);
     this.btnAttack.el.classList.toggle('empowered', thrust || !fighter.weaponDropped && fighter.empoweredBasicFrames > 0);
     if (atkLabel) {

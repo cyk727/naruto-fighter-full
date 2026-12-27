@@ -311,6 +311,12 @@ body.touch-mode .desktop-footer {
   background: radial-gradient(circle at 30% 30%, rgba(192, 132, 252, 0.9), rgba(126, 34, 206, 0.88));
 }
 
+.action-btn.chain-ready {
+  border-color: #ffdc7b;
+  box-shadow: 0 0 0 2px #fff5ce80, 0 0 14px #ffb52db3, inset 0 0 8px #fff4a699;
+  color: #fff5cf;
+}
+
 /* 奥义键（普攻正上方弧位） */
 .btn-ult {
   right: 16px;

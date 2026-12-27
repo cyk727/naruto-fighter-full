@@ -346,6 +346,7 @@ export interface FighterEntity {
   moveHitIds: string[];
   moveGrantedChakra: boolean;
   moveGrantedGuardChakra: boolean;
+  linkedSkill: boolean;
   bufferedMove: MoveSlot | null;
   bufferedFacing: Facing | 0;
   stopFacing: Facing | 0;
@@ -481,6 +482,7 @@ export interface DecoyEntity {
 }
 
 export type GameEvent =
+  | {type:'SKILL_LINK';slot:PlayerSlot;x:number;z:number;label:string}
   | { type:'LAUGH_WAVE'; wave:number }
   | { type: 'HEAL'; slot: PlayerSlot; x: number; z: number; y: number; amount: number }
   | {
