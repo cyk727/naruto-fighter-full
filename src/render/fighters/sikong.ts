@@ -243,18 +243,20 @@ const origins = new WeakMap<
   FighterEntity,
   {
     frame: number;
+    prevX: number;
+    prevY: number;
+    prevTilt: number;
+    prevHeight: number;
     x: number;
     y: number;
     tilt: number;
     height: number;
     face: number;
-    pose: number;
-    ghost?: { pose: number; x: number; y: number; tilt: number; height: number; ttl: number };
   }
 >();
 
 /**
- * Codex `src/render/actors.ts` 丝滑渲染入口（全状态平滑过渡 + 2帧微溶图残影 + 挤压拉伸 + 雷霆觉醒电弧）
+ * 牢大丝滑渲染入口（每逻辑帧阻尼 + 120Hz 亚帧单调线性插值 + 挤压拉伸 + 雷霆觉醒电弧）
  */
 export function drawSikong(
   c: CanvasRenderingContext2D,
@@ -279,10 +281,7 @@ export function drawSikong(
 
   if (m && f.state === 'ATTACK') {
     ({ pose, x, lift, tilt, height } = sampleSikongMotion(m.id, tFrac));
-    afterimage =
-      (m.visualStyle === 'THUNDER_DASH' && tPose >= 4 && tPose <= 16) ||
-      (m.visualStyle === 'THUNDER_EMPOWERED' && tPose >= 4 && tPose <= 13) ||
-      (m.visualStyle === 'THUNDER_ASCEND' && tPose >= 35 && tPose <= 46);
+    afterimage = m.visualStyle === 'THUNDER_DASH' && tPose >= 4 && tPose <= 15;
   } else if (f.state === 'MOVE') {
     const period = 18;
     const phase = (tFrac % period) / period;
@@ -304,27 +303,39 @@ export function drawSikong(
     height = 1 + 0.016 * Math.sin(timeFrac * 0.095);
   }
 
-  // 仅在逻辑帧推进时更新平滑器，120Hz 亚帧绘制不覆写状态（消除微抖动与移动端冗余重绘）
+  // 严格每逻辑帧推进一次阻尼器，并在 120Hz 亚帧间做单调线性插值（彻底消除 60Hz 来回回弹与重影）
   const prev = origins.get(f);
-  const sameFrame = prev && prev.frame === time;
-  let ghost: NonNullable<ReturnType<typeof origins.get>>['ghost'];
-  if (prev && prev.face === f.facing && time >= prev.frame && time - prev.frame < 5 && f.state !== 'KO' && f.state !== 'KNOCKDOWN') {
-    const dt = Math.max(0, time - prev.frame);
-    if (!sameFrame) {
+  if (!prev || prev.frame !== time) {
+    let px = x;
+    let py = lift;
+    let pt = tilt;
+    let ph = height;
+    let cx = x;
+    let cy = lift;
+    let ct = tilt;
+    let ch = height;
+    if (prev && prev.face === f.facing && time > prev.frame && time - prev.frame < 5 && f.state !== 'KO' && f.state !== 'KNOCKDOWN') {
+      const dt = time - prev.frame;
       const weight = 1 - Math.pow(0.42, dt);
-      x = prev.x + (x - prev.x) * weight;
-      lift = prev.y + (lift - prev.y) * weight;
-      tilt = prev.tilt + (tilt - prev.tilt) * weight;
-      height = prev.height + (height - prev.height) * weight;
+      px = prev.x;
+      py = prev.y;
+      pt = prev.tilt;
+      ph = prev.height;
+      cx = px + (x - px) * weight;
+      cy = py + (lift - py) * weight;
+      ct = pt + (tilt - pt) * weight;
+      ch = ph + (height - ph) * weight;
     }
-    ghost = prev.ghost;
-    if (dt > 0 && ghost) ghost = ghost.ttl > dt ? { ...ghost, ttl: ghost.ttl - dt } : undefined;
-    if (!isMobileDevice && dt > 0 && dt <= 2 && prev.pose !== pose && (f.state === 'ATTACK' || f.state === 'MOVE')) {
-      ghost = { pose: prev.pose, x: prev.x, y: prev.y, tilt: prev.tilt, height: prev.height, ttl: 2 };
-    }
-  }
-  if (!sameFrame) {
-    origins.set(f, { frame: time, x, y: lift, tilt, height, face: f.facing, pose, ghost });
+    origins.set(f, { frame: time, prevX: px, prevY: py, prevTilt: pt, prevHeight: ph, x: cx, y: cy, tilt: ct, height: ch, face: f.facing });
+    x = px + (cx - px) * interp;
+    lift = py + (cy - py) * interp;
+    tilt = pt + (ct - pt) * interp;
+    height = ph + (ch - ph) * interp;
+  } else {
+    x = prev.prevX + (prev.x - prev.prevX) * interp;
+    lift = prev.prevY + (prev.y - prev.prevY) * interp;
+    tilt = prev.prevTilt + (prev.tilt - prev.prevTilt) * interp;
+    height = prev.prevHeight + (prev.height - prev.prevHeight) * interp;
   }
 
   const { image, ratio } = base;
@@ -389,19 +400,10 @@ export function drawSikong(
     c.restore();
   };
 
-  if (ghost) {
-    c.save();
-    c.globalAlpha *= ghost.ttl === 2 ? 0.24 : 0.11;
-    paintPose(ghost.pose, ghost.x, ghost.y, ghost.tilt, ghost.height);
-    c.restore();
-  }
-
   if (afterimage) {
     c.save();
-    c.globalAlpha *= 0.16;
-    paintPose(pose, x - 38, lift, tilt, height);
-    c.globalAlpha *= 1.85;
-    paintPose(pose, x - 18, lift, tilt, height);
+    c.globalAlpha *= 0.14;
+    paintPose(pose, x - 26, lift, tilt, height);
     c.restore();
   }
 

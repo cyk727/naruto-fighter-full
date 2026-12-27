@@ -54,8 +54,8 @@ export function sampleMotion(mint:boolean, move:MoveDef['id'], t:number) {
 }
 
 const smoothState = new WeakMap<FighterEntity,{
-  frame:number,x:number,lift:number,tilt:number,height:number,face:number,pose:number,
-  ghost?:{pose:number,x:number,lift:number,tilt:number,height:number,ttl:number}
+  frame:number,prevX:number,prevLift:number,prevTilt:number,prevHeight:number,
+  x:number,lift:number,tilt:number,height:number,face:number
 }>();
 
 export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, frames:readonly Rect[],
@@ -71,7 +71,7 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     ({pose,x,lift,tilt,height}=sampleMotion(mint,m.id,tFrac));
     const start=m.hitboxes[0]?.startFrame??m.projectiles?.[0]?.frame??5;
     const end=m.hitboxes.at(-1)?.endFrame??start+6;
-    afterimage=(m.id==='SKILL1'||m.id==='SKILL2'||m.id==='A4'||m.id==='ULTIMATE') && tPose>=start-1 && tPose<=end+1;
+    afterimage=(m.id==='SKILL1'||m.id==='ULTIMATE') && tPose>=start && tPose<=end;
   } else if (f.state==='MOVE') {
     const period=mint?16:20;
     const phase=(tFrac%period)/period;
@@ -85,27 +85,30 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     pose=13; x=-7*Math.exp(-tFrac/5); tilt=-13*Math.exp(-tFrac/6); height=1+.06*Math.exp(-tFrac/4);
   } else height=1+.018*Math.sin(timeFrac*.095);
 
-  // 仅在逻辑帧推进时更新平滑器，120Hz 亚帧绘制不覆写状态（消除抖动与双重重绘）
+  // 严格每逻辑帧推进一次阻尼器，并在 120Hz 亚帧间做单调线性插值（消除 60Hz 来回回弹与重影）
   const prev=smoothState.get(f);
-  const sameFrame=prev && prev.frame===time;
-  let ghost:NonNullable<ReturnType<typeof smoothState.get>>['ghost'];
-  if (prev && prev.face===f.facing && time>=prev.frame && time-prev.frame<5 && f.state!=='KO' && f.state!=='KNOCKDOWN') {
-    const dt=Math.max(0,time-prev.frame);
-    if (!sameFrame) {
+  if (!prev || prev.frame!==time) {
+    let px=x,pl=lift,pt=tilt,ph=height;
+    let cx=x,cl=lift,ct=tilt,ch=height;
+    if (prev && prev.face===f.facing && time>prev.frame && time-prev.frame<5 && f.state!=='KO' && f.state!=='KNOCKDOWN') {
+      const dt=time-prev.frame;
       const w=1-Math.pow(.42,dt);
-      x=prev.x+(x-prev.x)*w;
-      lift=prev.lift+(lift-prev.lift)*w;
-      tilt=prev.tilt+(tilt-prev.tilt)*w;
-      height=prev.height+(height-prev.height)*w;
+      px=prev.x;pl=prev.lift;pt=prev.tilt;ph=prev.height;
+      cx=px+(x-px)*w;
+      cl=pl+(lift-pl)*w;
+      ct=pt+(tilt-pt)*w;
+      ch=ph+(height-ph)*w;
     }
-    ghost=prev.ghost;
-    if (dt>0 && ghost) ghost=ghost.ttl>dt?{...ghost,ttl:ghost.ttl-dt}:undefined;
-    if (!isMobileDevice && dt>0 && dt<=2 && prev.pose!==pose && (f.state==='ATTACK'||f.state==='MOVE')) {
-      ghost={pose:prev.pose,x:prev.x,lift:prev.lift,tilt:prev.tilt,height:prev.height,ttl:2};
-    }
-  }
-  if (!sameFrame) {
-    smoothState.set(f,{frame:time,x,lift,tilt,height,face:f.facing,pose,ghost});
+    smoothState.set(f,{frame:time,prevX:px,prevLift:pl,prevTilt:pt,prevHeight:ph,x:cx,lift:cl,tilt:ct,height:ch,face:f.facing});
+    x=px+(cx-px)*interp;
+    lift=pl+(cl-pl)*interp;
+    tilt=pt+(ct-pt)*interp;
+    height=ph+(ch-ph)*interp;
+  } else {
+    x=prev.prevX+(prev.x-prev.prevX)*interp;
+    lift=prev.prevLift+(prev.lift-prev.prevLift)*interp;
+    tilt=prev.prevTilt+(prev.tilt-prev.prevTilt)*interp;
+    height=prev.prevHeight+(prev.height-prev.prevHeight)*interp;
   }
 
   const drawPose=(pVal:number,px:number,plift:number,ptilt:number,pheight:number)=>{
@@ -132,18 +135,10 @@ export function paintMotion(c:CanvasRenderingContext2D, base:Atlas, plus:Atlas, 
     c.strokeStyle=mint?'#f472b699':'#38bdf899';c.lineWidth=2;
     c.beginPath();c.ellipse(0,-2,26,8,0,0,Math.PI*2);c.stroke();
   }
-  if (ghost) {
-    c.save();
-    c.globalAlpha*=ghost.ttl===2?.24:.11;
-    drawPose(ghost.pose,ghost.x,ghost.lift,ghost.tilt,ghost.height);
-    c.restore();
-  }
   if (afterimage) {
     c.save();
-    c.globalAlpha*=.16;
-    drawPose(pose,x-32,lift,tilt,height);
-    c.globalAlpha*=1.85;
-    drawPose(pose,x-15,lift,tilt,height);
+    c.globalAlpha*=.14;
+    drawPose(pose,x-24,lift,tilt,height);
     c.restore();
   }
   drawPose(pose,x,lift,tilt,height);

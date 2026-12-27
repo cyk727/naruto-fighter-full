@@ -1,6 +1,5 @@
 import {fromFp} from '../../core/constants'
 import type {FighterEntity, MoveDef} from '../../core/types'
-import {isMobileDevice} from '../actors'
 
 type Brush = CanvasRenderingContext2D
 const tau=Math.PI*2
@@ -19,38 +18,48 @@ const extraRects=[
 ]
 const unit=(n:number)=>Math.min(1,Math.max(0,n))
 type Smooth={
-  key:string;frame:number;x:number;y:number;tilt:number;height:number;
-  bx:number;by:number;bt:number;bh:number;blend:number;
-  poseTag:number;ghost?:{tag:number;x:number;y:number;tilt:number;height:number;ttl:number}
+  key:string;frame:number;
+  px:number;py:number;pt:number;ph:number;
+  x:number;y:number;tilt:number;height:number;
+  bx:number;by:number;bt:number;bh:number;blend:number
 }
 const smoothers=new WeakMap<FighterEntity,Smooth>()
 const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
-function smoothPose(f:FighterEntity,poseTag:number,x:number,y:number,tilt:number,height:number,bypass:boolean){
+function smoothPose(f:FighterEntity,x:number,y:number,tilt:number,height:number,bypass:boolean,interp:number){
   const key=f.state==='ATTACK'?`A:${f.currentMove??''}`:f.state
   if(bypass){
-    smoothers.set(f,{key,frame:f.stateFrame,x,y,tilt,height,bx:0,by:0,bt:0,bh:0,blend:0,poseTag})
-    return {x,y,tilt,height,ghost:undefined}
+    smoothers.set(f,{key,frame:f.stateFrame,px:x,py:y,pt:tilt,ph:height,x,y,tilt,height,bx:0,by:0,bt:0,bh:0,blend:0})
+    return {x,y,tilt,height}
   }
   const prev=smoothers.get(f)
-  let bx=0,by=0,bt=0,bh=0,blend=0
-  let ghost=prev?.ghost
   const advanced=!prev||f.stateFrame!==prev.frame||prev.key!==key
+  if(!advanced&&prev){
+    return {
+      x:prev.px+(prev.x-prev.px)*interp,
+      y:prev.py+(prev.y-prev.py)*interp,
+      tilt:prev.pt+(prev.tilt-prev.pt)*interp,
+      height:prev.ph+(prev.height-prev.ph)*interp
+    }
+  }
+  let bx=0,by=0,bt=0,bh=0,blend=0
   if(prev&&prev.key!==key){
     bx=clamp(prev.x-x,-24,24);by=clamp(prev.y-y,-16,16)
     bt=clamp(prev.tilt-tilt,-.24,.24);bh=clamp(prev.height-height,-.18,.18)
     blend=4
   }else if(prev&&prev.blend>0){
-    blend=Math.max(0,prev.blend-(advanced?1:0))
+    blend=Math.max(0,prev.blend-1)
     bx=prev.bx;by=prev.by;bt=prev.bt;bh=prev.bh
-  }
-  if(advanced&&ghost)ghost=ghost.ttl>1?{...ghost,ttl:ghost.ttl-1}:undefined
-  if(prev&&advanced&&prev.poseTag!==poseTag&&(f.state==='ATTACK'||f.state==='MOVE')){
-    ghost={tag:prev.poseTag,x:prev.x,y:prev.y,tilt:prev.tilt,height:prev.height,ttl:2}
   }
   const w=blend>0?(blend/4)*(blend/4):0
   const ox=x+bx*w,oy=y+by*w,ot=tilt+bt*w,oh=height+bh*w
-  smoothers.set(f,{key,frame:f.stateFrame,x:ox,y:oy,tilt:ot,height:oh,bx,by,bt,bh,blend,poseTag,ghost})
-  return {x:ox,y:oy,tilt:ot,height:oh,ghost}
+  const px=prev?prev.x:ox,py=prev?prev.y:oy,pt=prev?prev.tilt:ot,ph=prev?prev.height:oh
+  smoothers.set(f,{key,frame:f.stateFrame,px,py,pt,ph,x:ox,y:oy,tilt:ot,height:oh,bx,by,bt,bh,blend})
+  return {
+    x:px+(ox-px)*interp,
+    y:py+(oy-py)*interp,
+    tilt:pt+(ot-pt)*interp,
+    height:ph+(oh-ph)*interp
+  }
 }
 function ring(c:Brush,x:number,y:number,w:number,h:number,color:string,width=2){
   c.strokeStyle=color
@@ -183,14 +192,13 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     y=id===6?-9*Math.sin(q*Math.PI):0
     tilt=tf<start?-.09*Math.sin(p*Math.PI):(.13+(id===6?.05:0))*Math.sin(Math.PI*q)
     height=tf<start?1-.07*Math.sin(p*Math.PI):1+.08*Math.sin(Math.PI*q)
-    trail=id===6&&q<.65
   }else{
     y=-1.8*(1-Math.cos(tf*.095))
     height=1+.018*Math.sin(tf*.095)
   }
   const useExtra=pose>=0 && extra.image.width>0
   const curTag=useExtra?100+pose:id
-  const sp=smoothPose(f,curTag,x,y,tilt,height,burrow)
+  const sp=smoothPose(f,x,y,tilt,height,burrow,interp)
   x=sp.x;y=sp.y;tilt=sp.tilt;height=sp.height
   const scale=.36
   const drawSprite=(tag:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
@@ -207,8 +215,7 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
       -(w+6)*scale/2,-(h+3)*scale,(w+6)*scale,(h+6)*scale)
     c.restore()
   }
-  if(sp.ghost&&!burrow&&!isMobileDevice)drawSprite(sp.ghost.tag,sp.ghost.x,sp.ghost.y,sp.ghost.tilt,sp.ghost.height,sp.ghost.ttl===2?.24:.11)
-  if(trail)drawSprite(curTag,x-12,y+(style==='BURROW_ERUPT'?14:0),tilt,height,.26)
+  if(trail)drawSprite(curTag,x-12,y+14,tilt,height,.16)
   drawSprite(curTag,x,y,tilt,height,1)
   if(style==='CAP_SUCTION'){
     c.save()

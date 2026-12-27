@@ -296,14 +296,14 @@ export class CanvasRenderer {
 
     ctx.scale(f.facing, 1);
 
-    // 转身弹性压缩（4 帧自然转身惯性，告别生硬 1 帧镜像瞬翻）+ 落地减震挤压（6 帧屈膝回弹）
-    const tp = this.turnPulse[f.slot];
+    // 转身弹性压缩（120Hz 连续过渡，告别生硬 1 帧镜像瞬翻）+ 落地减震挤压
+    const tp = Math.max(0, this.turnPulse[f.slot] - interp);
     if (tp > 0) {
       const tu = tp / 4;
-      const turnScaleX = 1 - 0.44 * tu * tu;
-      ctx.scale(turnScaleX, 1 + 0.05 * tu);
+      const turnScaleX = 1 - 0.36 * tu * tu;
+      ctx.scale(turnScaleX, 1 + 0.04 * tu);
     }
-    const lp = this.landPulse[f.slot];
+    const lp = Math.max(0, this.landPulse[f.slot] - interp);
     if (lp > 0 && altitude <= 2) {
       const lu = lp / 6;
       const landScaleY = 1 - 0.14 * Math.sin(lu * Math.PI) + 0.03 * Math.sin((1 - lu) * Math.PI);

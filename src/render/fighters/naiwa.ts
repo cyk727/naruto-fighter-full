@@ -1,5 +1,4 @@
 import type {FighterEntity, MoveDef} from '../../core/types'
-import {isMobileDevice} from '../actors'
 
 type Brush=CanvasRenderingContext2D
 type Atlas={image:HTMLImageElement|HTMLCanvasElement;ratio:number}
@@ -16,34 +15,44 @@ const frames=[
 const unit=(x:number)=>Math.min(1,Math.max(0,x))
 const tau=Math.PI*2
 type Smooth={
-  key:string;frame:number;x:number;y:number;tilt:number;height:number;
-  bx:number;by:number;bt:number;bh:number;blend:number;
-  poseId:number;ghost?:{id:number;x:number;y:number;tilt:number;height:number;ttl:number}
+  key:string;frame:number;
+  px:number;py:number;pt:number;ph:number;
+  x:number;y:number;tilt:number;height:number;
+  bx:number;by:number;bt:number;bh:number;blend:number
 }
 const smoothers=new WeakMap<FighterEntity,Smooth>()
 const clamp=(n:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,n))
-function smoothPose(f:FighterEntity,id:number,x:number,y:number,tilt:number,height:number){
+function smoothPose(f:FighterEntity,x:number,y:number,tilt:number,height:number,interp:number){
   const key=f.state==='ATTACK'?`A:${f.currentMove??''}`:f.state
   const prev=smoothers.get(f)
-  let bx=0,by=0,bt=0,bh=0,blend=0
-  let ghost=prev?.ghost
   const advanced=!prev||f.stateFrame!==prev.frame||prev.key!==key
+  if(!advanced&&prev){
+    return {
+      x:prev.px+(prev.x-prev.px)*interp,
+      y:prev.py+(prev.y-prev.py)*interp,
+      tilt:prev.pt+(prev.tilt-prev.pt)*interp,
+      height:prev.ph+(prev.height-prev.ph)*interp
+    }
+  }
+  let bx=0,by=0,bt=0,bh=0,blend=0
   if(prev&&prev.key!==key){
     bx=clamp(prev.x-x,-24,24);by=clamp(prev.y-y,-18,18)
     bt=clamp(prev.tilt-tilt,-.24,.24);bh=clamp(prev.height-height,-.18,.18)
     blend=4
   }else if(prev&&prev.blend>0){
-    blend=Math.max(0,prev.blend-(advanced?1:0))
+    blend=Math.max(0,prev.blend-1)
     bx=prev.bx;by=prev.by;bt=prev.bt;bh=prev.bh
-  }
-  if(advanced&&ghost)ghost=ghost.ttl>1?{...ghost,ttl:ghost.ttl-1}:undefined
-  if(prev&&advanced&&prev.poseId!==id&&(f.state==='ATTACK'||f.state==='MOVE')){
-    ghost={id:prev.poseId,x:prev.x,y:prev.y,tilt:prev.tilt,height:prev.height,ttl:2}
   }
   const w=blend>0?(blend/4)*(blend/4):0
   const ox=x+bx*w,oy=y+by*w,ot=tilt+bt*w,oh=height+bh*w
-  smoothers.set(f,{key,frame:f.stateFrame,x:ox,y:oy,tilt:ot,height:oh,bx,by,bt,bh,blend,poseId:id,ghost})
-  return {x:ox,y:oy,tilt:ot,height:oh,ghost}
+  const px=prev?prev.x:ox,py=prev?prev.y:oy,pt=prev?prev.tilt:ot,ph=prev?prev.height:oh
+  smoothers.set(f,{key,frame:f.stateFrame,px,py,pt,ph,x:ox,y:oy,tilt:ot,height:oh,bx,by,bt,bh,blend})
+  return {
+    x:px+(ox-px)*interp,
+    y:py+(oy-py)*interp,
+    tilt:pt+(ot-pt)*interp,
+    height:ph+(oh-ph)*interp
+  }
 }
 function pulse(c:Brush,u:number,x:number,y:number,r:number,aspect:number){
   if(u<0||u>=1)return
@@ -96,14 +105,16 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
   const t=f.stateFrame
   const tf=t>0?Math.max(0,t-1+interp):0
   const tp=Math.floor(tf+.5)
-  let id=0,x=0,y=0,tilt=0,height=1,trail=false
+  let id=0,x=0,y=0,tilt=0,height=1
   c.save()
   if(f.state==='MOVE'){
-    id=[2,2,1,3,3,1][Math.floor(tp/3)%6]
-    const bounce=Math.abs(Math.sin((tf+1)*Math.PI/9))
-    y=-6.5*bounce
-    tilt=.055+.025*bounce
-    height=.97+.06*bounce
+    // 只在两帧真正前倾奔跑步态（2/3）之间舒展切换，去掉原地正面马步(1)避免跑步中突然停顿闪切
+    id=Math.floor(tp/6)%2===0?2:3
+    const phase=(tf%12)/12
+    const bounce=Math.abs(Math.sin(phase*tau))
+    y=-5.5*bounce
+    tilt=.05+.03*bounce
+    height=.98+.05*bounce
   }else if(f.state==='AIRBORNE'||f.state==='HITSTUN'){
     id=13
     const jolt=tf<4?1-tf/4:0
@@ -126,14 +137,12 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       x=12*Math.sin(Math.PI*unit(tf/15))
       tilt=t<5?-.1:t<13?.14:.02
       height=t<5?.91:t<13?1.08:1
-      trail=t>=5&&t<=13
       pulse(c,(tf-6)/10,44,-51,39,1);break
     case 'FROG_STOMP':
       id=t<3?8:t<8?9:t<13?10:t<17?11:1
       y=tf>=3&&tf<11?-10*Math.sin(Math.PI*unit((tf-3)/8)):0
       tilt=t<9?-.06:t<15?.12:0
       height=t<4?.92:t<11?1.09:t<15?.88:1
-      trail=t>=8&&t<=15
       pulse(c,(tf-11)/12,23,-3,88,.24);break
     case 'TONGUE_PULL':
       id=t<3?4:t<5?17:t<21?12:t<24?17:1
@@ -167,7 +176,7 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       height=1+.018*Math.sin(tf*.1)
   }
   if(id>=16&&!plus.image.width)id=0
-  const pose=smoothPose(f,id,x,y,tilt,height)
+  const pose=smoothPose(f,x,y,tilt,height,interp)
   x=pose.x;y=pose.y;tilt=pose.tilt;height=pose.height
   const s=.405
   const drawSprite=(pid:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
@@ -182,8 +191,6 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       -(w+6)*s/2,-(h+3)*s,(w+6)*s,(h+6)*s)
     c.restore()
   }
-  if(pose.ghost&&!isMobileDevice)drawSprite(pose.ghost.id,pose.ghost.x,pose.ghost.y,pose.ghost.tilt,pose.ghost.height,pose.ghost.ttl===2?.24:.11)
-  if(trail)drawSprite(id,x-13,y,tilt,height,.26)
   drawSprite(id,x,y,tilt,height,1)
   if(m?.visualStyle==='TONGUE_PULL')tongue(c,t,m.id==='SKILL2')
   if(m?.visualStyle==='FROG_LAUGH')laugh(c,t)
