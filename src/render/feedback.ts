@@ -24,11 +24,13 @@ export function advanceFeedback(world:WorldState){
     const mint=owner.ninjaId==='bohe_cat'
     const kun=owner.ninjaId==='xiaoheizi_kun'
     const thunder=owner.ninjaId==='sikong_thunder'
+    const panda=owner.ninjaId==='taidi_panda' && !ev.blockedByArmor
     const accent=(mint||kun||thunder||finisher)&&!ev.blockedByArmor
     const heavy=ev.heavyContact
-    const power=heavy?2.35:ev.blockedByArmor?.82:charge?2.18:ev.isUltimate?2.05:finisher?1.6:1.18
+    const power=panda ? (heavy ? (ev.isUltimate ? 2.4 : 1.85) : ev.isUltimate ? 1.45 : 1.2)
+      : heavy?2.35:ev.blockedByArmor?.82:charge?2.18:ev.isUltimate?2.05:finisher?1.6:1.18
     impacts.push({x:fromFp(ev.x),y:250+fromFp(ev.z)-fromFp(ev.y),dir:ev.chargeFacing??owner.facing,age:0,power,charge,accent,
-      color:ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
+      color:panda?(heavy?'#ffcf65':'#55eab2'):ev.blockedByArmor?'#a6cfff':mint?'#52f5c3':kun?'#ff883c':thunder?'#48d6ff':ev.isUltimate?'#77eeff':'#ffae46'})
   }
 }
 export function zoomImpact(ctx:Brush,cam:number,alpha=1){

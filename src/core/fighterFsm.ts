@@ -790,7 +790,7 @@ export function stepFighterFSM(
           bits,
           move.cancelWindow.nextMoves,
           inWindow && isNormalMoveSlot(moveSlot) &&
-          fighter.stateFrame >= Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + AUTO_LINK_DELAY)
+          fighter.stateFrame >= Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + (move.autoLinkDelay ?? AUTO_LINK_DELAY))
         );
         if (queued) {
           queueMove(fighter,queued,bits);

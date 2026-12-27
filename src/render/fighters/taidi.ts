@@ -35,79 +35,57 @@ type Key = [frame: number, pose: number, forward: number, lift: number, tilt: nu
 type Tracks = Partial<Record<MoveDef['id'], Key[]>>;
 
 const rest: Key = [0, 4, 0, 0, 0, 1];
+const extraFrames: readonly Rect[] = [
+  [62,53,196,236],[357,39,234,250],[661,59,231,231],[975,91,244,199],
+  [66,337,211,253],[351,389,238,215],[619,357,280,246],[964,368,269,235],
+  [16,681,257,229],[325,683,344,224],[676,662,227,246],[984,652,242,258],
+  [15,988,276,232],[330,1024,320,203],[669,955,203,256],[962,1016,238,209],
+];
+// Weapon lengths differ. Keep the body over its feet when switching drawings.
+const pivotX = [0, 1, 0, 0, 0, 0, -10, 10, -7, 25, 0, 8, -12, 18, -4, 0];
+const fallback = [4,5,7,8,8,9,10,5,15,12,15,12,15,12,12,12];
+// In-betweens 32..39 (palms, shoulder, jump) and 40..47 (blade).
+const flowFrames: readonly Rect[] = [
+  [51,43,206,254], [352,36,244,261], [658,67,225,230], [981,39,237,259],
+  [29,375,247,237], [355,364,254,248], [667,321,246,260], [980,365,249,246],
+  [41,664,240,256], [339,659,243,261], [674,658,214,262], [949,650,274,268],
+  [27,1002,271,226], [339,977,274,252], [644,957,256,259], [962,1002,245,226],
+];
+const flowPivot = [0,5,0,3,4,1,0,8,6,3,0,-8,9,10,-6,0];
+const flowFallback = [16,5,21,17,18,16,20,8,26,26,27,24,29,25,30,31];
+const settle = (frame: number): Key => [frame,4,0,0,0,1];
 const taidiTracks: Tracks = {
-  A1: [
-    rest,
-    [2, 4, -4, 0, -5, 0.94],
-    [4, 5, 11, 2, 7, 1.03],
-    [8, 5, 10, 1, 5, 0.99],
-    [12, 4, 3, 0, 1, 0.98],
-    [16, 4, 0, 0, 0, 1],
-  ],
-  A2: [
-    rest,
-    [2, 5, -4, 0, -6, 0.93],
-    [5, 6, 12, 5, -5, 1.05],
-    [10, 6, 10, 3, -3, 1.01],
-    [14, 4, 3, 0, 0, 0.97],
-    [19, 4, 0, 0, 0, 1],
-  ],
-  A3: [
-    rest,
-    [2, 4, -6, 0, -8, 0.9],
-    [5, 7, 15, 3, 12, 0.96],
-    [11, 7, 16, 2, 10, 0.97],
-    [16, 5, 6, 0, 3, 0.96],
-    [22, 4, 0, 0, 0, 1],
-  ],
-  A4: [
-    rest,
-    [2, 6, -3, 6, -6, 1.03],
-    [5, 8, 4, 22, -4, 1.04],
-    [8, 8, 12, 6, 10, 0.92],
-    [12, 8, 11, 0, 8, 0.88],
-    [18, 15, 4, 0, 2, 0.95],
-    [24, 4, 0, 0, 0, 1],
-  ],
-  A5: [
-    rest,
-    [2, 15, -5, 0, -7, 0.89],
-    [6, 9, 9, 10, -8, 1.07],
-    [11, 9, 12, 16, -6, 1.05],
-    [17, 6, 6, 6, -2, 1.0],
-    [22, 4, 2, 0, 0, 0.96],
-    [27, 4, 0, 0, 0, 1],
-  ],
-  SKILL1: [
-    rest,
-    [2, 10, -6, 0, -8, 0.93],
-    [6, 10, -4, 1, -5, 0.95],
-    [8, 10, 14, 3, 9, 1.04],
-    [14, 10, 11, 1, 5, 0.99],
-    [20, 4, 3, 0, 1, 0.98],
-    [26, 4, 0, 0, 0, 1],
-  ],
-  SKILL2: [
-    rest,
-    [2, 15, -2, 0, -4, 0.88],
-    [5, 11, 0, 3, 0, 1.08],
-    [12, 11, 2, 5, 0, 1.1],
-    [18, 11, 1, 2, 0, 1.03],
-    [22, 4, 0, 0, 0, 0.98],
-    [26, 4, 0, 0, 0, 1],
-  ],
-  ULTIMATE: [
-    rest,
-    [3, 15, -4, 0, -6, 0.89],
-    [7, 11, 0, 4, 0, 1.06],
-    [12, 12, 18, 10, 12, 1.04],
-    [21, 12, -10, 14, -10, 1.03],
-    [31, 12, 22, 12, 14, 1.05],
-    [41, 12, -6, 18, -11, 1.04],
-    [51, 12, 24, 14, 15, 1.07],
-    [58, 15, 10, 0, 2, 0.92],
-    [66, 4, 0, 0, 0, 1],
-  ],
+  // Each held link starts in the preceding recovery pose.
+  A1: [rest, [1,32,-1,0,-1,1], [2,33,1,0,0,1], [4,5,7,1,3,1.01],
+    [7,5,7,0,2,1], [9,33,4,0,1,1], [12,32,0,0,0,1], settle(18)],
+  A2: [[0,32,0,0,0,1], [2,34,-3,0,-3,.99], [4,35,1,0,-2,1],
+    [6,6,7,2,-3,1.02], [10,6,6,1,-2,1], [12,35,3,0,-1,1],
+    [14,32,0,0,0,1], [18,16,0,0,0,1], settle(21)],
+  A3: [[0,32,0,0,0,1], [3,18,-3,0,-2,.99], [5,36,1,0,1,1],
+    [7,7,8,1,4,1], [11,7,7,0,3,.99], [13,36,4,0,2,1],
+    [16,34,1,0,1,1], [20,32,0,0,0,1], settle(24)],
+  A4: [[0,34,1,0,1,1], [2,37,0,0,-1,.99], [4,38,1,1,-3,1],
+    [6,20,3,2,-3,1], [9,8,7,2,4,1], [12,8,6,0,5,.99],
+    [14,39,4,0,3,1], [17,19,2,0,1,.98], [20,34,1,0,0,1],
+    [23,32,0,0,0,1], settle(27)],
+  A5: [[0,19,2,0,1,.98], [2,21,-1,0,0,1], [4,34,-3,0,-3,1],
+    [6,17,-1,0,-2,1], [8,35,4,1,-3,1], [9,9,7,3,-5,1.02],
+    [14,9,7,2,-4,1], [17,6,5,1,-2,1], [20,35,3,0,0,1],
+    [23,34,1,0,1,.99], [27,32,0,0,0,1], settle(31)],
+  SKILL1: [rest, [2,10,-2,0,-2,1], [4,22,-5,0,-4,.99], [6,22,-4,0,-3,1],
+    [8,23,7,1,4,1], [14,23,6,0,2,1], [18,16,1,0,0,1], settle(24)],
+  SKILL2: [rest, [2,16,0,0,0,.99], [4,21,0,0,0,.98], [6,11,0,2,0,1.03],
+    [12,11,0,3,0,1.04], [17,11,0,0,0,1], [20,16,0,0,0,.99], settle(24)],
+  ULTIMATE: [rest, [3,15,-2,0,-2,1], [7,24,-4,0,-3,.99],
+    [10,26,-3,0,-2,1], [12,40,2,0,1,1], [14,25,9,0,3,1],
+    [18,40,6,0,1,1], [21,41,1,0,-1,1], [24,45,2,1,-2,1],
+    [27,27,6,3,-4,1.02], [31,42,3,1,-2,1], [34,28,-1,1,1,1],
+    [37,24,0,0,2,.99], [40,29,8,0,2,.99], [44,44,5,0,1,1],
+    [47,41,1,0,-1,1], [50,43,-3,0,-4,1], [52,45,2,1,0,1],
+    [54,12,8,1,4,1], [58,41,4,0,1,1], [61,42,0,0,-1,.99],
+    [64,43,-3,0,-5,.99], [66,46,-1,2,-6,1], [68,30,2,3,-3,1],
+    [71,31,9,0,3,.98], [75,47,7,0,1,1], [78,44,5,0,0,1],
+    [81,26,2,0,0,1], [85,15,1,0,0,1], settle(88)],
 };
 
 export function sampleTaidiMotion(move: MoveDef['id'], t: number) {
@@ -116,9 +94,20 @@ export function sampleTaidiMotion(move: MoveDef['id'], t: number) {
   while (i + 1 < keys.length && keys[i + 1][0] <= t) i++;
   const a = keys[i];
   const b = keys[i + 1] ?? a;
-  const u = (t - a[0]) / Math.max(1, b[0] - a[0]);
+  // Monotone Hermite interpolation carries velocity through intermediate
+  // drawings, braking only at reversals. Never blend two silhouettes.
+  const span = b[0] - a[0] || 1;
+  const u = Math.min(1, Math.max(0, (t - a[0]) / span));
   const q = u * u * (3 - 2 * u);
-  const mix = (n: number) => a[n] + (b[n] - a[n]) * q;
+  const tangent = (j: number, n: number) => {
+    const l = keys[j-1], c = keys[j], r = keys[j+1];
+    if (!l || !r) return 0;
+    const left = (c[n] - l[n]) / (c[0] - l[0]);
+    const right = (r[n] - c[n]) / (r[0] - c[0]);
+    return left * right > 0 ? 2 * left * right / (left + right) : 0;
+  };
+  const mix = (n: number) => a[n] + (b[n] - a[n]) * q +
+    span * u * (1-u) * ((1-u) * tangent(i,n) - u * tangent(i+1,n));
   return {
     pose: a[1],
     x: mix(2),
@@ -153,7 +142,9 @@ export function drawTaidi(
   f: FighterEntity,
   m: MoveDef | undefined,
   time: number,
-  interp = 1
+  interp = 1,
+  plus?: Atlas,
+  flow?: Atlas
 ): void {
   if (!base.image.width) return;
 
@@ -167,18 +158,15 @@ export function drawTaidi(
   let lift = 0;
   let tilt = 0;
   let height = 1;
-  let afterimage = false;
+
 
   if (m && f.state === 'ATTACK') {
     ({ pose, x, lift, tilt, height } = sampleTaidiMotion(m.id, tFrac));
-    afterimage =
-      (m.visualStyle === 'PANDA_RAM' && tPose >= 5 && tPose <= 12) ||
-      (m.visualStyle === 'BAMBOO_FOREST_SLASH' && tPose >= 10 && tPose <= 54);
   } else if (f.state === 'MOVE') {
     const phase = stridePhase(f, interp);
     pose = Math.floor(phase * 4);
-    lift = 1.6 * (1 - Math.cos(phase * 4 * Math.PI));
-    tilt = 3.2 * Math.sin(phase * 2 * Math.PI);
+    x = [0,-3,-7,-2][pose];
+    lift = [0,.6,2,2][pose] + 1 - Math.cos(phase * 4 * Math.PI);
   } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
     pose = 14;
   } else if (f.state === 'WAKEUP') {
@@ -246,8 +234,14 @@ export function drawTaidi(
     height = prev.prevHeight + (prev.height - prev.prevHeight) * interp;
   }
 
-  const { image, ratio } = base;
-  const scale = 0.56;
+  const transition = pose >= 32 && flow?.image.width ? flow : undefined;
+  if (pose >= 32 && !transition) pose = flowFallback[pose - 32];
+  const extended = !transition && pose >= 16 && plus?.image.width ? plus : undefined;
+  if (pose >= 16 && !transition && !extended) pose = fallback[pose - 16];
+  if (transition) x += flowPivot[pose - 32];
+  else if (extended) x += pivotX[pose - 16];
+  const { image, ratio } = transition ?? extended ?? base;
+  const scale = transition ? 0.435 : extended ? 0.465 : 0.56;
 
   c.save();
 
@@ -289,7 +283,7 @@ export function drawTaidi(
   c.imageSmoothingQuality = isMobileDevice ? 'low' : 'high';
 
   const paintPose = (pId: number, px: number, plift: number, ptilt: number, pheight: number) => {
-    const [sx, sy, w, h] = TAIDI_FRAMES[pId];
+    const [sx, sy, w, h] = transition ? flowFrames[pId - 32] : extended ? extraFrames[pId - 16] : TAIDI_FRAMES[pId];
     const pad = Math.min(3, sx, sy, image.width / ratio - sx - w, image.height / ratio - sy - h);
     const dw = (w + pad * 2) * scale;
     const dh = (h + pad * 2) * scale;
@@ -312,14 +306,7 @@ export function drawTaidi(
     c.restore();
   };
 
-  if (afterimage) {
-    c.save();
-    c.globalAlpha *= 0.14;
-    paintPose(pose, x - 24, lift, tilt, height);
-    c.restore();
-  }
-
-  if (!isMobileDevice) {
+  if (!isMobileDevice && f.state === 'IDLE') {
     c.shadowColor = f.scrollArmorFrames > 0 ? 'rgba(52, 211, 153, 0.8)' : 'rgba(6, 12, 30, 0.72)';
     c.shadowOffsetY = 2;
     c.shadowBlur = 6;
@@ -385,6 +372,39 @@ function drawBambooStalk(
   ctx.restore();
 }
 
+export function drawBambooGrove(ctx: CanvasRenderingContext2D, frame: number) {
+  const grow = Math.min(1, frame / 13);
+  ctx.save();
+  ctx.globalAlpha *= .7 * Math.min(1, Math.max(0, (89 - frame) / 16));
+    // 1. 大片破土翠绿竹林（10 根错落高低竹竿 + 摇曳竹叶）
+    const stalks: ReadonlyArray<[number, number, number, number]> = [
+      [-65, 225, -0.06, 9],
+      [-32, 260, 0.04, 11],
+      [6, 240, -0.03, 9],
+      [42, 275, 0.05, 11],
+      [78, 250, -0.04, 10],
+      [112, 285, 0.03, 12],
+      [148, 258, -0.05, 10],
+      [182, 270, 0.04, 11],
+      [216, 238, -0.04, 9],
+      [246, 220, 0.06, 8],
+    ];
+    for (let i = 0; i < stalks.length; i++) {
+      const [bx, bh, lean, th] = stalks[i];
+      const h = bh * grow;
+      const sway = Math.sin(frame * 0.16 + i * 0.9) * 5;
+      const topX = bx + lean * h + sway;
+      const topY = -h;
+      drawBambooStalk(ctx, bx, 6, topX, topY, th);
+      if (grow > 0.6) {
+        drawBambooLeaf(ctx, bx + (topX - bx) * 0.62, topY * 0.62, -0.45 + sway * 0.02, 17);
+        drawBambooLeaf(ctx, bx + (topX - bx) * 0.82, topY * 0.82, 0.38 - sway * 0.02, 16);
+      }
+    }
+
+  ctx.restore();
+}
+
 /**
  * 泰迪全套招式视觉特效：翠掌风弧 / 熊猫猛撞 / 跃空砸地 / 掷竹叶旋 / 主动炸气霸体波 / 大片竹林连斩！
  */
@@ -394,9 +414,12 @@ export function drawTaidiMoveVisual(
   frame: number
 ): boolean {
   if (style === 'PANDA_PALM' || style === 'PANDA_UPPER_PALM' || style === 'PANDA_UPPERCUT') {
-    if (frame >= 4 && frame <= 14) {
-      const fade = Math.max(0, Math.min(1, (15 - frame) / 5));
+    const hit = style === 'PANDA_PALM' ? 4 : style === 'PANDA_UPPER_PALM' ? 6 : 9;
+    const age = frame - hit;
+    if (age >= -1 && age <= 8) {
+      const fade = Math.min(1, age + 1, (8 - age) / 6);
       ctx.save();
+      ctx.translate(3 * Math.min(3, age), style === 'PANDA_PALM' ? 0 : -3 * age);
       ctx.globalAlpha *= fade;
       ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = 'rgba(110, 231, 183, 0.85)';
@@ -420,8 +443,8 @@ export function drawTaidiMoveVisual(
   }
 
   if (style === 'PANDA_RAM') {
-    if (frame >= 5 && frame <= 14) {
-      const u = (frame - 5) / 9;
+    if (frame >= 6 && frame <= 15) {
+      const u = (frame - 6) / 9;
       ctx.save();
       ctx.globalAlpha *= 1 - u * 0.85;
       ctx.globalCompositeOperation = 'lighter';
@@ -442,8 +465,8 @@ export function drawTaidiMoveVisual(
   }
 
   if (style === 'PANDA_SLAM') {
-    if (frame >= 8 && frame <= 18) {
-      const u = (frame - 8) / 10;
+    if (frame >= 9 && frame <= 19) {
+      const u = (frame - 9) / 10;
       ctx.save();
       ctx.globalAlpha *= 1 - u * 0.85;
       ctx.strokeStyle = '#6ee7b7';
@@ -523,35 +546,8 @@ export function drawTaidiMoveVisual(
   // 3 技能（奥义）·在大片竹子中斩击敌人：破土涌现大片竹林 + 高速翠竹剑光连斩 + 漫天竹叶！
   if (style === 'BAMBOO_FOREST_SLASH') {
     ctx.save();
-    const grow = Math.min(1, frame / 10);
-    const exit = frame > 54 ? Math.max(0, (66 - frame) / 12) : 1;
+    const exit = frame > 73 ? Math.max(0, (89 - frame) / 16) : 1;
     ctx.globalAlpha *= exit;
-
-    // 1. 大片破土翠绿竹林（12 根错落高低竹竿 + 摇曳竹叶）
-    const stalks: ReadonlyArray<[number, number, number, number]> = [
-      [-65, 225, -0.06, 9],
-      [-32, 260, 0.04, 11],
-      [6, 240, -0.03, 9],
-      [42, 275, 0.05, 11],
-      [78, 250, -0.04, 10],
-      [112, 285, 0.03, 12],
-      [148, 258, -0.05, 10],
-      [182, 270, 0.04, 11],
-      [216, 238, -0.04, 9],
-      [246, 220, 0.06, 8],
-    ];
-    for (let i = 0; i < stalks.length; i++) {
-      const [bx, bh, lean, th] = stalks[i];
-      const h = bh * grow;
-      const sway = Math.sin(frame * 0.16 + i * 0.9) * 5;
-      const topX = bx + lean * h + sway;
-      const topY = -h;
-      drawBambooStalk(ctx, bx, 6, topX, topY, th);
-      if (grow > 0.6) {
-        drawBambooLeaf(ctx, bx + (topX - bx) * 0.62, topY * 0.62, -0.45 + sway * 0.02, 17);
-        drawBambooLeaf(ctx, bx + (topX - bx) * 0.82, topY * 0.82, 0.38 - sway * 0.02, 16);
-      }
-    }
 
     // 2. 竹林间高速交错斩击剑光（对应 4 段穿梭斩 + 终结巨型十字斩）
     const drawSlash = (
@@ -584,23 +580,19 @@ export function drawTaidiMoveVisual(
     };
 
     const slashes: ReadonlyArray<[number, number, number, number, number]> = [
-      [11, -30, -25, 220, -145],
-      [21, 225, -30, -20, -135],
-      [31, -20, -95, 235, -45],
-      [41, 220, -160, 0, -20],
+      [14, 48, -58, 218, -67],
+      [27, 34, -32, 163, -173],
+      [40, 38, -17, 213, -39],
+      [54, 20, -148, 195, -18],
+      [71, 15, -185, 213, 4],
+      [71, 16, 3, 214, -164],
     ];
-    for (const [sf, x1, y1, x2, y2] of slashes) {
-      if (frame >= sf && frame <= sf + 9) {
-        const a = 1 - (frame - sf) / 9;
-        drawSlash(x1, y1, x2, y2, a, 9);
-      }
-    }
-
-    // 终结巨型翠竹十字斩（frame 51..61）
-    if (frame >= 51 && frame <= 62) {
-      const a = 1 - (frame - 51) / 11;
-      drawSlash(-25, -185, 240, 5, a, 15);
-      drawSlash(-25, 5, 240, -185, a, 15);
+    for (const [hit, x1, y1, x2, y2] of slashes) {
+      const age = frame - hit;
+      if (age < -2 || age >= 10) continue;
+      const reach = Math.min(1, (age + 2) / 3);
+      const fade = 1 - Math.max(0, age - 1) / 9;
+      drawSlash(x1, y1, x1 + (x2-x1)*reach, y1 + (y2-y1)*reach, fade, hit === 71 ? 13 : 6);
     }
 
     // 3. 漫天飘落飞舞竹叶

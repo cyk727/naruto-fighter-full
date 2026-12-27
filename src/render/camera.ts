@@ -34,11 +34,13 @@ export class Camera25D {
     if(world.frame<=1){this.ultimateFlashFrames=0;this.kickX=0;this.prevX=this.x;this.prevShakeX=0;this.prevShakeY=0;}
     for (const ev of events) {
       if (ev.type === 'HIT') {
-        const heavy = Boolean(ev.heavyContact || ev.isUltimate);
+        // Let the camera settle between bamboo cuts. Save the full kick for the last one.
+        const bambooCut = ev.isUltimate && world.fighters[ev.attackerSlot].ninjaId === 'taidi_panda' && !ev.heavyContact;
+        const heavy = !bambooCut && Boolean(ev.heavyContact || ev.isUltimate);
         const dir = ev.chargeFacing ?? world.fighters[ev.attackerSlot]?.facing ?? 1;
         this.triggerShake(
-          ev.isUltimate ? 18 : ev.heavyContact ? 11 : ev.isAir ? 8 : 6,
-          ev.isUltimate ? 13 : ev.heavyContact ? 9.5 : ev.isAir ? 6.5 : 4.8
+          bambooCut ? 8 : ev.isUltimate ? 18 : ev.heavyContact ? 11 : ev.isAir ? 8 : 6,
+          bambooCut ? 6 : ev.isUltimate ? 13 : ev.heavyContact ? 9.5 : ev.isAir ? 6.5 : 4.8
         );
         this.kickX = Math.max(-14, Math.min(14, this.kickX + dir * (heavy ? 8.5 : 4.2)));
       } else if (ev.type === 'GUARD_SUCCESS') {
