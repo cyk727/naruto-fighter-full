@@ -940,7 +940,9 @@ describe('小黑子（练习两年半）专属战斗机制', () => {
     }
 
     expect(world.fighters[0].chakra).toBe(1);
-    expect(world.fighters[1].hp).toBe(SHIQI_YOUNG_CONFIG.maxHp - 2350);
+    expect(world.fighters[1].hp).toBe(
+      SHIQI_YOUNG_CONFIG.maxHp - XIAOHEIZI_KUN_CONFIG.moves.SKILL1.hitboxes[0].damage
+    );
     expect(world.fighters[1].x).toBeGreaterThan(toFp(620));
   });
 
