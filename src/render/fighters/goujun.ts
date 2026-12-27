@@ -1,3 +1,4 @@
+import { stridePhase } from '../stride';
 import {fromFp} from '../../core/constants'
 import type {FighterEntity, MoveDef} from '../../core/types'
 
@@ -110,18 +111,15 @@ function vortex(c:Brush,t:number){
 export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{image:HTMLImageElement|HTMLCanvasElement;ratio:number},f:FighterEntity,m?:MoveDef,interp=1){
   const t=f.stateFrame
   const tf=t>0?Math.max(0,t-1+interp):0
-  const tp=Math.floor(tf+.5)
-  let id=0,x=0,y=0,pose=-1,tilt=0,height=1,trail=false
+  let id=0,x=0,y=0,pose=-1,tilt=0,height=1
   const style=m?.visualStyle
   const burrow=style==='BURROW_HIDE'||style==='BURROW_ERUPT'
   c.save()
   if(f.state==='MOVE'){
-    const stride=tp%18
-    const arc=Math.sin((tf%18)*Math.PI/18)
-    id=stride<4?1:stride<10?2:stride<15?3:1
-    y=-6.5*arc
-    tilt=.06+.03*arc
-    height=.97+.05*arc
+    const phase=stridePhase(f,interp);
+    id=[1,2,3,2][Math.floor(phase*4)]
+    x=id===3?6:0
+    y=-(id===1?4:0)-1.5*(1-Math.cos(2*Math.PI*phase))
   }else if(f.state==='KO'||f.state==='KNOCKDOWN'){
     id=10;height=.93
   }else if(f.state==='AIRBORNE'||f.state==='HITSTUN'){
@@ -136,8 +134,8 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     c.beginPath();c.rect(-90,-140,180,144);c.clip()
     // Let the paws enter first and keep the last hind leg above the rim until frame 9.
     if(t<10){
-      pose=t<2?0:t<4?1:t<6?2:3
-      y=[-4,0,4,10,21,32,64,77,90,101][t]
+      pose=t<3?0:t<6?1:t<8?2:3
+      y=[-4,0,6,15,27,41,56,72,88,101][t]
       x=[9,6,3,0,-5,-8,0,0,0,0][t]
     }else if(t>=115){
       pose=4;y=62*unit((120-t)/5)
@@ -161,7 +159,6 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     else if(t<24)pose=7
     else pose=0
     x=7*Math.sin(Math.PI*unit(t/24))
-    trail=t>=4&&t<=14
   }else if(style==='CAP_SUCTION'||style==='CAP_GUARD'){
     const suction=style==='CAP_SUCTION'
     const remaining=m!.totalFrames-t
@@ -170,8 +167,8 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     else if(t<4||remaining<=3)pose=8
     else if(t<5||remaining<=5)pose=9
     else if(suction){
-      pose=t<7?12:t<11?13:t<15?14:t<19?13:t<24?14:t<28?15:t<32?13:12
-      x=t<24?2*Math.sin(t*.55):-6*Math.sin(Math.PI*unit((t-23)/9))
+      pose=t<10?12:t<16?13:t<23?14:t<29?15:t<34?13:12
+      x=t<24?1.3*Math.sin(tf*.36):-6*Math.sin(Math.PI*unit((t-23)/9))
       tilt=t<24?-.05:.11
       height=t<24?1.04:.95
     }else{
@@ -183,12 +180,12 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
     id=t<6?1:t<14?11:t<37?13:t<46?11:0
     y=-6*Math.sin(Math.PI*unit(t/14))
     tilt=t<14?-.08:.07
-    height=t<14?1.08:1+.03*Math.sin(t*.4)
+    height=t<14?1.05:1+.02*Math.sin(tf*.25)
   }else if(m){
     const start=m.hitboxes[0]?.startFrame??4
     const p=unit(tf/start),q=unit((tf-start)/(m.totalFrames-start))
     id=t<start-2?1:q>.78?1:m.id==='A1'?4:m.id==='A2'?5:6
-    x=14*p*(1-q)-4.5*Math.sin(p*Math.PI)
+    x=11*p*(1-q)-3*Math.sin(p*Math.PI)
     y=id===6?-9*Math.sin(q*Math.PI):0
     tilt=tf<start?-.09*Math.sin(p*Math.PI):(.13+(id===6?.05:0))*Math.sin(Math.PI*q)
     height=tf<start?1-.07*Math.sin(p*Math.PI):1+.08*Math.sin(Math.PI*q)
@@ -198,7 +195,7 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
   }
   const useExtra=pose>=0 && extra.image.width>0
   const curTag=useExtra?100+pose:id
-  const sp=smoothPose(f,x,y,tilt,height,burrow,interp)
+  const sp=smoothPose(f,x,y,tilt,height,burrow||f.state==='MOVE',interp)
   x=sp.x;y=sp.y;tilt=sp.tilt;height=sp.height
   const scale=.36
   const drawSprite=(tag:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{
@@ -215,7 +212,6 @@ export function drawGoujun(c:Brush,sheet:CanvasImageSource,ratio:number,extra:{i
       -(w+6)*scale/2,-(h+3)*scale,(w+6)*scale,(h+6)*scale)
     c.restore()
   }
-  if(trail)drawSprite(curTag,x-12,y+14,tilt,height,.16)
   drawSprite(curTag,x,y,tilt,height,1)
   if(style==='CAP_SUCTION'){
     c.save()

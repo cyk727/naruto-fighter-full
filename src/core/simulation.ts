@@ -81,6 +81,7 @@ function createFighter(
     airHitsTaken: 0,
     prevInputBits: 0,
     stopPresses: 0,
+    autoRepeatDelay: 0,
   };
 }
 
@@ -595,6 +596,7 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.moveGrantedGuardChakra ? 1 : 0);
     mix(f.prevInputBits);
     mix(f.stopPresses);
+    mix(f.autoRepeatDelay);
     mix(f.stopFacing);
     mix(f.bufferedFacing);
     mix(f.comboCount);

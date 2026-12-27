@@ -378,6 +378,7 @@ export interface FighterEntity {
   airHitsTaken: number;
   prevInputBits: number;
   stopPresses: number;
+  autoRepeatDelay: number;
 }
 
 export interface ProjectileEntity {

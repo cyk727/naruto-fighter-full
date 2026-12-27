@@ -1,6 +1,7 @@
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
+import { stridePhase } from '../stride';
 
 type Rect = readonly [number, number, number, number];
 
@@ -174,12 +175,10 @@ export function drawTaidi(
       (m.visualStyle === 'PANDA_RAM' && tPose >= 5 && tPose <= 12) ||
       (m.visualStyle === 'BAMBOO_FOREST_SLASH' && tPose >= 10 && tPose <= 54);
   } else if (f.state === 'MOVE') {
-    const period = 18;
-    const phase = (tFrac % period) / period;
-    pose = Math.floor(((tPose % period) / period) * 4);
-    lift = 3.2 * (1 - Math.cos(phase * 4 * Math.PI));
-    tilt = 4.2 * Math.sin(phase * 2 * Math.PI);
-    height = 1 + 0.036 * Math.sin(phase * 4 * Math.PI);
+    const phase = stridePhase(f, interp);
+    pose = Math.floor(phase * 4);
+    lift = 1.6 * (1 - Math.cos(phase * 4 * Math.PI));
+    tilt = 3.2 * Math.sin(phase * 2 * Math.PI);
   } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
     pose = 14;
   } else if (f.state === 'WAKEUP') {
@@ -195,7 +194,8 @@ export function drawTaidi(
   }
 
   const prev = origins.get(f);
-  if (!prev || prev.frame !== time) {
+  if (f.state === 'MOVE' || m) origins.delete(f);
+  else if (!prev || prev.frame !== time) {
     let px = x;
     let py = lift;
     let pt = tilt;

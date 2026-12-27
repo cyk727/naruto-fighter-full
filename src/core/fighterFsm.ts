@@ -31,6 +31,10 @@ import type {
 } from './types';
 import { InputBit } from './types';
 
+// Only slow automatic repeats. Tap edges and skill cancels retain their original timing.
+const AUTO_LINK_DELAY = 3;
+const AUTO_RESTART_DELAY = 4;
+
 function isNormalMoveSlot(slot: MoveSlot): boolean {
   return (
     slot === 'A1' ||
@@ -575,6 +579,8 @@ export function stepFighterFSM(
   // 检查通用秘卷释放（自由态或攻击态均可瞬发，不打断动作连贯性）
   tryTriggerScroll(world, fighter, opponent, opponentConfig, bits);
 
+  if (!(bits & InputBit.HOLD_ATTACK)) fighter.autoRepeatDelay = 0;
+  else if (fighter.autoRepeatDelay > 0) fighter.autoRepeatDelay--;
   fighter.stateFrame += 1;
 
   switch (fighter.state) {
@@ -583,7 +589,7 @@ export function stepFighterFSM(
       resetComboTracking(fighter);
 
       // 允许在自由态发起普攻/技能/奥义
-      const requested = pickRequestedAttack(fighter, config, bits, undefined, true);
+      const requested = pickRequestedAttack(fighter, config, bits, undefined, fighter.autoRepeatDelay === 0);
       if (requested) {
         fighter.facing=getHorizontalAxis(bits)||fighter.stopFacing||fighter.facing;
         startMove(world, fighter, opponent, config, requested);
@@ -783,7 +789,8 @@ export function stepFighterFSM(
           config,
           bits,
           move.cancelWindow.nextMoves,
-          inWindow && isNormalMoveSlot(moveSlot)
+          inWindow && isNormalMoveSlot(moveSlot) &&
+          fighter.stateFrame >= Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + AUTO_LINK_DELAY)
         );
         if (queued) {
           queueMove(fighter,queued,bits);
@@ -815,13 +822,15 @@ export function stepFighterFSM(
         ) {
           fighter.skill2Stage2Frames = move.unlockStage2OnMissFrames;
         }
+        const repeating = isNormalMoveSlot(moveSlot) && (bits & InputBit.HOLD_ATTACK) !== 0;
         const next = fighter.bufferedMove ??
-          pickRequestedAttack(fighter,config,bits,undefined,true);
+          pickRequestedAttack(fighter,config,bits,undefined,!repeating);
         if(next && canUseMove(fighter,config,next)){
           fighter.facing=getHorizontalAxis(bits)||fighter.bufferedFacing||fighter.facing;
           startMove(world,fighter,opponent,config,next);
           break;
         }
+        if (repeating) fighter.autoRepeatDelay = AUTO_RESTART_DELAY;
         walk(fighter,config,bits);
         fighter.stateFrame = 0;
         fighter.currentMove = null;

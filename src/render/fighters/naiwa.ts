@@ -1,3 +1,4 @@
+import { stridePhase } from '../stride';
 import type {FighterEntity, MoveDef} from '../../core/types'
 
 type Brush=CanvasRenderingContext2D
@@ -104,17 +105,13 @@ function laugh(c:Brush,t:number){
 export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveDef,interp=1){
   const t=f.stateFrame
   const tf=t>0?Math.max(0,t-1+interp):0
-  const tp=Math.floor(tf+.5)
   let id=0,x=0,y=0,tilt=0,height=1
   c.save()
   if(f.state==='MOVE'){
-    // 只在两帧真正前倾奔跑步态（2/3）之间舒展切换，去掉原地正面马步(1)避免跑步中突然停顿闪切
-    id=Math.floor(tp/6)%2===0?2:3
-    const phase=(tf%12)/12
-    const bounce=Math.abs(Math.sin(phase*tau))
-    y=-5.5*bounce
-    tilt=.05+.03*bounce
-    height=.98+.05*bounce
+    const phase=stridePhase(f,interp)
+    id=phase<.5?2:3
+    y=-(id===2?2.8:0)-1.25*(1-Math.cos(phase*tau*2))
+    x=id===3?-3:0
   }else if(f.state==='AIRBORNE'||f.state==='HITSTUN'){
     id=13
     const jolt=tf<4?1-tf/4:0
@@ -127,7 +124,7 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
     height=t<4?.94:1.05
   }else switch(m?.visualStyle){
     case 'FROG_PALM':
-      id=t<3?4:t<5?31:t<11?5:1
+      id=t<5?4:t<12?5:1
       x=14*Math.sin(Math.PI*unit(tf/13))
       tilt=t<4?-.08:t<11?.11:.02
       height=t<4?.95:t<11?1.05:1
@@ -145,12 +142,12 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       height=t<4?.92:t<11?1.09:t<15?.88:1
       pulse(c,(tf-11)/12,23,-3,88,.24);break
     case 'TONGUE_PULL':
-      id=t<3?4:t<5?17:t<21?12:t<24?17:1
+      id=t<5?17:t<21?12:t<25?17:1
       tilt=t<4?-.07:t<18?.08:0
       height=t<4?.94:t<12?1.06:1;break
     case 'BELLY_BOUNCE':
       id=t<4?16:t<9?17:t<16?18:t<24?19:t<27?18:t<30?16:1
-      height=tf<16?.95+.07*Math.sin(tf*.45):t<24?1.12:1
+      height=tf<16?.96+.05*Math.sin(tf*.36):t<24?1.12:1
       tilt=t<16?-.05:.08
       if(t>=2&&t<16){
         c.strokeStyle=f.moveGrantedGuardChakra?'#fffdeb':'#99ffc7'
@@ -161,12 +158,12 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
     case 'FROG_LAUGH':
       if(t<10){id=t<4?16:t<7?20:21;height=.94+.04*unit(tf/10)}
       else if(t<44){
-        id=[22,24,21,23][Math.floor((t-10)%12/3)]
+        id=[22,24,21,23][Math.floor((t-10)%20/5)]
         y=-5*Math.abs(Math.sin((tf-10)*Math.PI/6))
-        x=Math.sin(tf*1.4)*2
+        x=Math.sin(tf*.52)*1.2
         height=1+.06*Math.sin((tf-10)*.7)
       }else{
-        id=[25,26,27,27,26,25,28,29,30,31][Math.floor((t-44)/2)]??31
+        id=[25,26,27,28,29,30,31][Math.floor((t-44)/3)]??31
         y=-12*Math.sin(Math.PI*unit((tf-58)/6))
         height=1.06
       }
@@ -176,7 +173,7 @@ export function drawNaiwa(c:Brush,base:Atlas,plus:Atlas,f:FighterEntity,m?:MoveD
       height=1+.018*Math.sin(tf*.1)
   }
   if(id>=16&&!plus.image.width)id=0
-  const pose=smoothPose(f,x,y,tilt,height,interp)
+  const pose=f.state==='MOVE'?{x,y,tilt,height}:smoothPose(f,x,y,tilt,height,interp)
   x=pose.x;y=pose.y;tilt=pose.tilt;height=pose.height
   const s=.405
   const drawSprite=(pid:number,ox:number,oy:number,ot:number,oh:number,alpha:number)=>{

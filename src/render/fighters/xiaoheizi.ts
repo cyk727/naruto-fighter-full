@@ -121,7 +121,7 @@ export function drawXiaoheiziMoveVisual(
     ctx.fill();
 
     // 地面舞台聚光圆环
-    const pulse = 1 + Math.sin(frame * 0.45) * 0.12;
+    const pulse = 1 + Math.sin(frame * 0.31) * 0.12;
     ctx.strokeStyle = 'rgba(254, 240, 138, 0.9)';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -134,8 +134,8 @@ export function drawXiaoheiziMoveVisual(
     ctx.font = 'bold 20px "Segoe UI Emoji", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     for (let i = 0; i < 6; i++) {
-      const angle = frame * 0.16 + i * ((Math.PI * 2) / 6);
-      const radius = 58 + ((frame * 3 + i * 24) % 96);
+      const angle = frame * 0.11 + i * ((Math.PI * 2) / 6);
+      const radius = 58 + ((frame * 2 + i * 24) % 96);
       const nx = Math.cos(angle) * radius;
       const ny = -54 + Math.sin(angle) * 34 - ((frame * 1.2 + i * 11) % 36);
       ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#fb923c';

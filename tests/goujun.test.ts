@@ -20,7 +20,7 @@ describe('Goujun',()=>{
     const seq=[]
     for(let i=0;i<130 && seq.length<6;i++){
       run(1,B.HOLD_ATTACK)
-      if(!a.stateFrame)seq.push(a.currentMove)
+      if(a.currentMove && !a.stateFrame)seq.push(a.currentMove)
     }
     expect(seq).toEqual(['A1','A2','A3','A4','A5','A1'])
   })

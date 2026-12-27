@@ -1,3 +1,4 @@
+import { stridePhase } from '../stride';
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
@@ -39,7 +40,7 @@ const rest: Key = [0, 4, 0, 0, 0, 1];
 const sikongTracks: Tracks = {
   A1: [
     rest,
-    [1, 10, -3, 0, -4, 0.95],
+    [2, 10, -3, 0, -4, 0.95],
     [3, 10, -5, 0, -6, 0.92],
     [4, 5, 11, 2, 8, 1.03],
     [7, 5, 12, 1, 6, 0.99],
@@ -50,7 +51,7 @@ const sikongTracks: Tracks = {
   A2: [
     rest,
     [2, 10, -4, 0, -5, 0.94],
-    [4, 3, -2, 1, -2, 0.95],
+    [4, 10, -2, 1, -2, 0.95],
     [6, 6, 15, 3, 11, 1.04],
     [9, 6, 14, 2, 9, 0.98],
     [12, 3, 8, 0, 4, 0.96],
@@ -93,8 +94,8 @@ const sikongTracks: Tracks = {
     rest,
     [2, 3, -6, 0, -8, 0.89],
     [4, 3, 4, 2, 4, 0.96],
-    [5, 9, 20, 5, 12, 1.03],
-    [10, 9, 19, 3, 10, 0.98],
+    [5, 9, 16, 4, 8, 1.02],
+    [10, 9, 16, 3, 7, 0.99],
     [14, 9, 14, 1, 7, 0.96],
     [18, 3, 7, 0, 3, 0.95],
     [22, 10, 2, 0, -1, 0.98],
@@ -104,7 +105,7 @@ const sikongTracks: Tracks = {
     rest,
     [2, 10, -5, 0, -6, 0.94],
     [5, 10, -8, 2, -10, 0.92],
-    [7, 10, -3, 3, -3, 0.97],
+    [7, 10, 3, 2, 0, 1],
     [8, 11, 13, 3, 8, 1.04],
     [14, 11, 9, 0, 4, 0.97],
     [19, 5, 4, 0, 1, 0.98],
@@ -114,7 +115,7 @@ const sikongTracks: Tracks = {
     rest,
     [3, 15, -4, 0, -7, 0.88],
     [6, 10, -2, 12, -6, 1.02],
-    [10, 12, 0, 28, -5, 1.06],
+    [10, 12, 0, 23, -4, 1.04],
     [17, 12, 3, 38, 4, 1.04],
     [26, 12, -3, 42, -4, 1.05],
     [34, 12, 5, 32, 7, 1.03],
@@ -166,7 +167,7 @@ function drawJaggedBolt(
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
     const taper = Math.sin(t * Math.PI);
-    const jitter = (Math.sin(seed * 2.1 + i * 3.1) * 0.65 + Math.cos(seed * 1.3 - i * 4.3) * 0.35) * amp * taper;
+    const jitter = (Math.sin(seed * 1.1 + i * 3.1) * 0.65 + Math.cos(seed * .75 - i * 4.3) * 0.35) * amp * taper;
     pts.push([x1 + dx * t + nx * jitter, y1 + dy * t + ny * jitter]);
   }
   pts.push([x2, y2]);
@@ -203,7 +204,7 @@ function drawJaggedBolt(
   // 细腻分叉微电丝（消除生硬折线感）
   if (fork && len > 28) {
     const mid = pts[Math.floor(steps * 0.45)];
-    const side = seed % 2 === 0 ? 1 : -1;
+    const side = Math.floor(seed / 4) % 2 === 0 ? 1 : -1;
     const fx = mid[0] + dx * 0.24 + nx * side * amp * 1.15;
     const fy = mid[1] + dy * 0.24 + ny * side * amp * 1.15;
     ctx.beginPath();
@@ -277,18 +278,14 @@ export function drawSikong(
   let lift = 0;
   let tilt = 0;
   let height = 1;
-  let afterimage = false;
 
   if (m && f.state === 'ATTACK') {
     ({ pose, x, lift, tilt, height } = sampleSikongMotion(m.id, tFrac));
-    afterimage = m.visualStyle === 'THUNDER_DASH' && tPose >= 4 && tPose <= 15;
   } else if (f.state === 'MOVE') {
-    const period = 18;
-    const phase = (tFrac % period) / period;
-    pose = Math.floor(((tPose % period) / period) * 4);
-    lift = 3.0 * (1 - Math.cos(phase * 4 * Math.PI));
-    tilt = 4.2 * Math.sin(phase * 2 * Math.PI);
-    height = 1 + 0.032 * Math.sin(phase * 4 * Math.PI);
+    const phase=stridePhase(f,interp);
+    pose=Math.floor(phase*4);
+    lift=[2,4,0,15][pose]+1.3*(1-Math.cos(phase*4*Math.PI));
+    x=[0,0,0,-5][pose];
   } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
     pose = 14;
   } else if (f.state === 'WAKEUP') {
@@ -305,7 +302,8 @@ export function drawSikong(
 
   // 严格每逻辑帧推进一次阻尼器，并在 120Hz 亚帧间做单调线性插值（彻底消除 60Hz 来回回弹与重影）
   const prev = origins.get(f);
-  if (!prev || prev.frame !== time) {
+  if(f.state==='MOVE'||m)origins.delete(f);
+  else if (!prev || prev.frame !== time) {
     let px = x;
     let py = lift;
     let pt = tilt;
@@ -400,14 +398,7 @@ export function drawSikong(
     c.restore();
   };
 
-  if (afterimage) {
-    c.save();
-    c.globalAlpha *= 0.14;
-    paintPose(pose, x - 26, lift, tilt, height);
-    c.restore();
-  }
-
-  if (!isMobileDevice) {
+  if (!isMobileDevice && f.state!=='MOVE' && !m) {
     c.shadowColor = f.berserkFrames > 0 ? 'rgba(56, 189, 248, 0.9)' : 'rgba(6, 12, 30, 0.75)';
     c.shadowOffsetY = 2;
     c.shadowBlur = 7;
