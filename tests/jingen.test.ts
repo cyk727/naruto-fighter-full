@@ -178,8 +178,94 @@ it('镜影留场时开大不产生虚假的同步挥镰',()=>{
 });
 it('普攻结束后镜影回到待机，不残留攻击标记',()=>{
   const {a,play}=duel(500);
-  play(B.SKILL2,32);play(B.ATTACK,40);
+  play(B.SKILL2,32);play(B.ATTACK,j.moves.A1.totalFrames+10);
   expect(a.state).toBe('IDLE');
   expect(a.jingen!.life).toBeGreaterThan(0);
   expect(a.jingen!.echo).toBe(false);
+});
+
+it.each([60,100,145])('勾月挑月接三段斩，距离 %i 全套回两豆',gap=>{
+  const {a,tick}=duel(gap);
+  a.chakra=0;
+  for(let t=0;t<97;t++)tick(B.ATTACK|B.HOLD_ATTACK);
+  expect(a.chakra).toBe(1);
+  expect(a.jingen!.gainSource).toBe('勾月');
+  for(let t=0;t<70;t++)tick(B.SKILL1);
+  expect(a.chakra).toBe(2);
+});
+
+it('第一刀落空后可用第二刀补豆，第三刀不重复给豆',()=>{
+  const {a,b,tick,play}=duel(600);
+  a.chakra=0;
+  play(B.SKILL1,12);
+  expect(a.chakra).toBe(0);
+  b.x=a.x+toFp(80);
+  for(let t=0;t<30 && a.chakra===0;t++)tick(B.SKILL1);
+  expect(a.currentMove).toBe('SKILL1_B');
+  expect(a.chakra).toBe(1);
+  play(B.SKILL1,70);
+  expect(a.chakra).toBe(1);
+});
+
+it('镜影同招夹击每影只回一豆，普通三刀和分身共回两豆',()=>{
+  const {a,play}=duel();
+  a.chakra=0;
+  play(B.SKILL2,30);
+  expect(a.chakra).toBe(0);
+  expect(play(B.SKILL1)).toBe(6);
+  expect(a.chakra).toBe(2);
+  expect(a.jingen!.mirrorPaid).toBe(true);
+});
+
+it('换影后普攻从勾月起手，接挑月只回一豆',()=>{
+  const {a,play,tick}=duel();
+  a.chakra=0;
+  play(B.SKILL2,26);play(B.SKILL2,12);
+  expect(a.chakra).toBe(0);
+  tick(B.ATTACK);
+  expect(a.currentMove).toBe('A3');
+  expect(a.jingen!.swapFrames).toBe(0);
+  for(let t=0;t<40;t++)tick(B.HOLD_ATTACK);
+  expect(a.currentMove).toBe('A4');
+  expect(a.chakra).toBe(1);
+});
+
+it('换影超时恢复一段普攻，远距离空挥不回豆',()=>{
+  const {a,play,tick}=duel(600);
+  a.chakra=0;
+  play(B.SKILL2,26);play(B.SKILL2,91);
+  tick(B.ATTACK);
+  expect(a.currentMove).toBe('A1');
+  for(let t=0;t<130;t++)tick(B.HOLD_ATTACK);
+  play(0,45);play(B.SKILL1);
+  expect(a.chakra).toBe(0);
+});
+
+it('格挡不计入三段斩回豆，满豆时也不会存下奖励',()=>{
+  const bear=getNinjaConfig('goujun_bear');
+  const w=createInitialWorld(j,bear);
+  const [a,b]=w.fighters;
+  a.chakra=0;b.x=a.x+toFp(80);
+  for(let i=0;i<14;i++)stepWorld(w,{p1:i?0:B.SKILL1,p2:i?0:B.SKILL2},[j,bear]);
+  expect(a.moveHitIds).toContain('jg_slash0');
+  expect(a.jingen!.slashPaid).toBe(false);
+  expect(a.chakra).toBe(0);
+  const full=duel();
+  full.play(B.SKILL1,12);
+  expect(full.a.chakra).toBe(4);
+  full.a.chakra=3;
+  full.play(B.SKILL1,70);
+  expect(full.a.chakra).toBe(3);
+});
+
+it('换影和回豆状态参与回滚校验',()=>{
+  const {w}=duel();
+  for(const key of ['bodyHit','hooked','mirrorPaid','slashPaid'] as const){
+    const other=cloneWorldState(w);
+    other.fighters[0].jingen![key]=true;
+    expect(computeWorldHash(other)).not.toBe(computeWorldHash(w));
+  }
+  const other=cloneWorldState(w);
+  other.fighters[0].jingen!.swapFrames=1;
+  expect(computeWorldHash(other)).not.toBe(computeWorldHash(w));
 });

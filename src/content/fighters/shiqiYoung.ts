@@ -4,7 +4,7 @@ import { FIXED_FPS } from '../../core/constants';
 import type { NinjaConfig } from '../../core/types';
 
 /**
- * 第一位正式角色：拾柒（小时候）
+ * 第一位正式角色：拾柒（少年）
  * 严格还原手绘技能设计图：
  * - 平A（3段）：① 向前平刺 → ② 斜上挑飞 → ③ 弧形下劈扫地
  * - 1技能·掷刃：向前掷出短刀；命中则弹回手中，未命中则插在地上（远离短刀时禁用平A）；
@@ -15,7 +15,7 @@ import type { NinjaConfig } from '../../core/types';
 export const SHIQI_YOUNG_CONFIG: NinjaConfig = {
   id: 'shiqi_young',
   name: '拾柒',
-  title: '小时候',
+  title: '少年',
   appearance: 'SHIQI_YOUNG',
   portraitUrl: '/assets/fighters/shiqi_young.jpg',
   disableNormalWithoutWeapon: true,

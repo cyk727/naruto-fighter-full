@@ -23,7 +23,7 @@ export const chains: Record<string,Route> = {
   xiaoheizi_kun: {to:'SKILL1',label:'跟球',earliest:16,tip:'2技出球后接1技，撞球打出火焰重击。再按2技可召回普通球。'},
   bohe_cat: {to:'SKILL2',label:'回旋',earliest:14,tip:'1技冲锋命中 → 2技回旋，转向对手起旋，之后仍可用摇杆控制。'},
   sikong_thunder: {to:'SKILL2',label:'回雷',earliest:11,tip:'1技突进命中 → 2技回雷，穿过对手后转身发射雷球。'},
-  jingen: {to:'SKILL1', label:'双镰', earliest:9, tip:'先留影再分段斩击。前两刀后可换影，第三刀消耗分身。'},
+  jingen: {to:'SKILL1', label:'双镰', earliest:9, tip:'近身留影 → 三段斩夹击，最多回2豆。也可换影 → 勾月 → 挑月。'},
   taidi_panda: {to:'SKILL2',label:'踏竹',earliest:14,tip:'1技竹牢困住对手 → 2技踏竹，向竹牢迈进再炸气。距离太远时仍需先走近。'},
 };
 

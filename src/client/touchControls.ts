@@ -395,9 +395,11 @@ export class TouchControls {
     const hasAnyEmpowered = fighter.empoweredBasicFrames > 0 || fighter.ultEmpoweredBasicFrames > 0;
     const hasStacked = fighter.empoweredBasicFrames > 0 && fighter.ultEmpoweredBasicFrames > 0;
     this.btnAttack.el.classList.toggle('disabled', fighter.weaponDropped && !thrust);
-    this.btnAttack.el.classList.toggle('empowered', thrust || (!fighter.weaponDropped && hasAnyEmpowered));
+    const hookReady=!!j?.swapFrames;
+    const launchReady=!!j?.bodyHit && fighter.currentMove==='A3' && fighter.state==='ATTACK';
+    this.btnAttack.el.classList.toggle('empowered', hookReady || launchReady || thrust || (!fighter.weaponDropped && hasAnyEmpowered));
     if (atkLabel) {
-      const text = thrust ? '瞬刺' : fighter.weaponDropped
+      const text = hookReady ? '勾月' : launchReady ? '挑月' : thrust ? '瞬刺' : fighter.weaponDropped
         ? '无刀'
         : hasStacked
           ? '双雷A'

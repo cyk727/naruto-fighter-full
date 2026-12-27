@@ -359,6 +359,8 @@ export interface FighterEntity {
   jingen?: {
     x:number; z:number; facing:Facing; life:number; echo:boolean;
     stage:number; window:number; executionAt:number;
+    bodyHit:boolean; hooked:boolean; slashPaid:boolean; mirrorPaid:boolean;
+    swapFrames:number; gainAt:number; gainSource:'勾月'|'三斩'|'双镰'|'';
   };
   bufferedMove: MoveSlot | null;
   bufferedFacing: Facing | 0;

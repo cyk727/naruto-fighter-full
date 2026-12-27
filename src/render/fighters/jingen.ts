@@ -1,4 +1,4 @@
-import { scythePose, mirrorPose } from './duoTiming';
+import { curve, scythePose, mirrorPose } from './duoTiming';
 import { stridePhase } from '../stride';
 import { WAKEUP_FRAMES } from '../../core/constants';
 import { EXECUTION_TIME } from '../../core/jingen';
@@ -34,7 +34,16 @@ const frames=[
   [42,646,220,271,164,.45],[324,655,260,265,481,.45],
   [641,660,263,260,788,.452],[983,610,257,310,1115,.453],
   [38,938,258,291,145,.45],[335,971,302,258,449,.457],
-  [661,964,273,267,768,.454],[1001,943,212,286,1082,.441]
+  [661,964,273,267,768,.454],[1001,943,212,286,1082,.441],
+  // 32–47 dedicated normals: thrust, pivot, hook, ascending cut.
+  [34,13,188,293,153,.434],[297,31,225,267,432,.45],
+  [597,52,372,248,730,.456],[967,27,230,276,1056,.449],
+  [14,328,239,288,161,.438],[293,329,270,285,457,.44],
+  [626,347,333,268,726,.454],[967,335,260,282,1049,.44],
+  [13,647,216,249,130,.454],[295,687,335,207,418,.46],
+  [642,668,277,229,741,.457],[960,631,262,267,1065,.447],
+  [30,1050,231,202,137,.455],[313,935,279,313,423,.451],
+  [605,909,253,304,753,.45],[931,1053,298,196,1035,.456]
 ];
 function sprite(c:Ctx,sheet:Sheet,id:number,x:number,lift:number,tilt:number,height=1){
   if(!sheet.width)return;
@@ -69,6 +78,45 @@ export function swingDrawing(stage:number,age:number){
   let i=0;
   while(i+1<keys.length && age>=keys[i+1][0])i++;
   return keys[i][1];
+}
+
+// Hit-relative keys. Negative times are anticipation; the echo samples
+// the same path six ticks later. Keep the held pose stable through hitstop.
+const basics=[
+  // time, drawing, reach, lift, tilt, height
+  [[-5,32,0,0,0,1],[-3,33,-2,0,-.028,.97],[-1,25,1,0,.013,.99],
+   [0,34,6,0,.035,1],[3,34,9,1,.045,1],[7,29,6,0,.02,.99],
+   [11,35,2,0,0,.975],[16,31,0,0,-.014,1],[22,32,0,0,0,1],[28,1,0,0,0,1]],
+  [[-5,36,0,0,0,1],[-3,37,-3,0,-.045,.98],[0,38,5,0,.04,1],
+   [4,38,8,1,.06,.98],[8,39,4,0,.024,.97],[12,30,2,0,.01,.96],
+   [17,31,0,0,-.01,1],[24,32,0,0,0,1],[29,1,0,0,0,1]],
+  [[-5,35,0,0,0,1],[-3,40,-2,0,-.03,.98],[0,41,7,0,.018,1],
+   [3,41,9,0,.026,1],[7,42,3,0,0,.99],[11,43,-3,0,-.045,.98],
+   [15,35,-2,0,-.02,.99],[20,31,0,0,0,1],[27,1,0,0,0,1]],
+  [[-5,40,0,0,0,.96],[-3,44,-3,0,-.05,.96],[-1,42,1,0,0,1],
+   [0,45,5,3,-.02,1],[4,46,9,15,-.08,1],[7,46,11,22,-.05,1],
+   [11,13,10,15,.03,1],[15,47,7,0,.03,.95],[19,47,5,0,.01,1],
+   [23,40,3,0,-.016,.98],[28,33,1,0,0,1],[33,32,0,0,0,1],[40,1,0,0,0,1]]
+];
+export function basicPose(index:number,t:number){
+  const keys=basics[index];
+  let i=0;
+  while(i+1<keys.length && t>=keys[i+1][0])i++;
+  return {id:keys[i][1],x:curve(keys,t,2),lift:curve(keys,t,3),
+    tilt:curve(keys,t,4),height:curve(keys,t,5)};
+}
+
+function normalFx(c:Ctx,index:number,t:number,echo:boolean){
+  if(t<=-1.5 || t>=5)return;
+  c.save();
+  c.translate(24,[-69,-55,-14,-48][index]);
+  c.globalAlpha*=(echo ? .28 : .74)*Math.min(1,(t+1.5)/1.5)*(1-Math.max(0,t)/5)**2;
+  c.globalCompositeOperation='lighter';
+  c.rotate([0,.05,-.06,-.83][index]+t*[0,.055,-.024,-.085][index]);
+  const path=['M12 -3 L92 0 L12 3 L47 0Z','M-14 -27 Q118 -20 63 21 Q94 -12 -14 -27Z',
+    'M-14 7 Q87 18 74 -17 Q89 12 -14 7Z','M-12 0 Q57 46 110 -11 Q67 32 -12 0Z'][index];
+  paint(c,path,index===3?'#ffe1a1':'#85d8ff','#edffff',1);
+  c.restore();
 }
 
 export function walkPose(phase:number){
@@ -108,10 +156,15 @@ export function bridge(f:FighterEntity,clock:number,target:Pose,contact=5){
 }
 
 const fallback=[4,5,5,7,7,6,6,4,1,2,2,8,8,10,11,1];
-function actor(c:Ctx,sheet:Sheet,flow:Sheet,f:FighterEntity,m:MoveDef|undefined,t:number,clock:number,echo:boolean,interp=1){
+function actor(c:Ctx,sheet:Sheet,flow:Sheet,basic:Sheet,f:FighterEntity,m:MoveDef|undefined,t:number,clock:number,echo:boolean,interp=1){
   const contact=m?.hitboxes[0]?.startFrame??5;
   const draw=(target:Pose)=>{
     const p=echo?target:bridge(f,clock,target,contact);
+    if(p.id>=32){
+      if(basic.width)sprite(c,basic,p.id,p.x,p.lift,p.tilt,p.height);
+      else sprite(c,sheet,1,p.x,p.lift,p.tilt,p.height);
+      return;
+    }
     const extra=p.id>=16;
     const ready=extra && flow.width>0;
     sprite(c,ready?flow:sheet,extra&&!ready?fallback[p.id-16]:p.id,p.x,p.lift,p.tilt,p.height);
@@ -137,6 +190,12 @@ function actor(c:Ctx,sheet:Sheet,flow:Sheet,f:FighterEntity,m:MoveDef|undefined,
       let i=0;
       while(i+1<hits.length && t>=(hits[i].startFrame+hits[i+1].startFrame)/2)i++;
       const age=t-hits[i].startFrame;
+      if(/^A[1-4]$/.test(m.id) && basic.width){
+        const index=Number(m.id[1])-1;
+        draw(basicPose(index,age));
+        normalFx(c,index,age,echo);
+        return;
+      }
       const ult=m.id==='ULTIMATE';
       const stage=m.id==='SKILL1_C'||m.id==='A4'||(ult && i===hits.length-1)?2:
         m.id==='SKILL1_B'||m.id==='A2'||i%2?1:0;
@@ -163,7 +222,7 @@ function actor(c:Ctx,sheet:Sheet,flow:Sheet,f:FighterEntity,m:MoveDef|undefined,
   draw({id:ready?1:0,x:0,lift:0,tilt:0,height:1+.012*Math.sin(clock*.079)});
 }
 
-export function drawJingen(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number,interp:number,sheet:Sheet,flow:Sheet){
+export function drawJingen(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number,interp:number,sheet:Sheet,flow:Sheet,basic:Sheet){
   const t=Math.max(0,f.stateFrame-1+interp);
   c.save();
   // Match the standing height of the other human fighters.
@@ -186,11 +245,11 @@ export function drawJingen(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number
     }
     c.restore();
   }
-  actor(c,sheet,flow,f,m,t,time+interp,false,interp);
+  actor(c,sheet,flow,basic,f,m,t,time+interp,false,interp);
   c.restore();
 }
 
-export function drawMirror(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number,interp:number,sheet:Sheet,flow:Sheet){
+export function drawMirror(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number,interp:number,sheet:Sheet,flow:Sheet,basic:Sheet){
   const j=f.jingen;
   if(!j||f.state==='KO'||(!j.life && !(m && j.echo)))return;
   const strike=m && j.echo;
@@ -204,7 +263,7 @@ export function drawMirror(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number
   c.strokeStyle='#72dfff'; c.lineWidth=2;
   c.beginPath();c.ellipse(0,0,32,7,0,0,Math.PI*2);c.stroke();
   const body={...f,state:'IDLE' as const,currentMove:null};
-  actor(c,sheet,flow,body,strike?m:undefined,t,time-4+interp,true);
+  actor(c,sheet,flow,basic,body,strike?m:undefined,t,time-4+interp,true);
   c.restore();
 }
 

@@ -158,6 +158,12 @@ function startMove(
   bits = 0
 ): void {
   const j=fighter.jingen;
+  // Resolve the shortcut at execution, including a press buffered during swap.
+  if(j && slot==='A1' && j.swapFrames>0){
+    slot='A3';
+    j.swapFrames=0;
+  }
+  if(j)j.hooked=slot==='A4' && fighter.currentMove==='A3' && j.bodyHit;
   if(j && slot==='SKILL1' && j.window>0)slot=j.stage===1?'SKILL1_B':'SKILL1_C';
   const move = config.moves[slot];
   if (!move) return;

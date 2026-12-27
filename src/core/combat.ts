@@ -1,3 +1,4 @@
+import { confirmJingenHit } from './jingen';
 import { impactPush } from './spacing';
 import {
   ARENA_MAX_X,
@@ -141,6 +142,7 @@ interface HitPayload {
   thrust?: boolean;
   skill?: boolean;
   moveHitId?: string;
+  echoOnly?: boolean;
   chargeFacing?: ProjectileEntity['facing'];
 }
 
@@ -302,6 +304,7 @@ function applyHitToDefender(
         : Math.min(6, payload.hitstopFrames);
   world.hitstopFrames = Math.max(world.hitstopFrames, stop);
 
+  if(attacker.jingen && payload.moveHitId)confirmJingenHit(attacker,!!payload.echoOnly,world.frame);
   if (grantChakra && payload.chakraGain > 0) {
     attacker.chakra = Math.min(MAX_CHAKRA, attacker.chakra + payload.chakraGain);
   }
@@ -518,6 +521,7 @@ export function resolveCombatCollisions(
             defCfg,
             {
               moveHitId: hb.id,
+              echoOnly: hb.echoOnly,
               executeBelowPct: hb.executeBelowPct,
               damage: hb.damage,
               hitstunFrames: hb.hitstunFrames,

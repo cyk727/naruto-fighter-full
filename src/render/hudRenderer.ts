@@ -12,7 +12,7 @@ const portraits:Record<string,number[]> = {
 };
 const newcomers:Record<string,HTMLImageElement>={}
 if(typeof Image!=='undefined'){
-  for(const [id,url] of Object.entries({jingen:'/assets/fighters/jingen-select.png',taidi_panda:'/assets/fighters/taidi_panda.png',sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
+  for(const [id,url] of Object.entries({jingen:'/assets/fighters/jingen-scythe.png',taidi_panda:'/assets/fighters/taidi_panda.png',sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
     const img=new Image()
     img.src=url
     newcomers[id]=img
@@ -31,8 +31,8 @@ export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:n
       return
     }
     if(id==='jingen'){
-      const s=portrait.naturalWidth*.49;
-      ctx.drawImage(portrait,portrait.naturalWidth*.333,0,s,s,x,y,size,size);
+      const s=portrait.naturalWidth*.47;
+      ctx.drawImage(portrait,portrait.naturalWidth*.207,0,s,s,x,y,size,size);
       return
     }
     if(id==='taidi_panda'){
@@ -269,6 +269,19 @@ function drawPlayerBar(
   }
   if(fighter.jingen){
     const j=fighter.jingen;
+    const gainAge=world.frame-j.gainAt;
+    const prompt=j.swapFrames?'勾月 '+(j.swapFrames/FIXED_FPS).toFixed(1):
+      fighter.currentMove==='A3' && j.bodyHit?'接挑月':'';
+    if(prompt || (gainAge>=0 && gainAge<34)){
+      ctx.save();
+      const x=side==='left'?barX+43:barX+barW-43;
+      ctx.textAlign='center';ctx.font='bold 12px sans-serif';
+      ctx.lineWidth=3;ctx.strokeStyle='#07152a';
+      ctx.fillStyle=prompt?'#8beaff':'#ffe58c';
+      const msg=prompt || j.gainSource+' +1豆';
+      ctx.strokeText(msg,x,beanY+25);ctx.fillText(msg,x,beanY+25);
+      ctx.restore();
+    }
     if(j.window)badges[0].label=(j.stage+1)+'段 '+(j.window/60).toFixed(1);
     if(j.life)badges[1]={label:'换影 '+(j.life/60).toFixed(1),cd:0,color:'#8deaff'};
   }

@@ -13,9 +13,9 @@ function cut(id:string, frame:number, damage:number, extra:Partial<HitboxDef>={}
 function basic(id:MoveSlot, name:string, next:MoveSlot|null, damage:number):MoveDef {
   return pacedAttack({
     id,name,visualStyle:'MOON_SCYTHE',totalFrames:next?19:24,cooldownFrames:0,chakraCost:0,
-    motions:[{frame:3,vx:3.6}],
+    motions:[{frame:3,vx:id==='A2'?4.3:id==='A3'?2.8:3.6}],
     cancelWindow:{startFrame:11,endFrame:17,nextMoves:[...(next?[next]:[]),'SKILL1','SKILL2','ULTIMATE']},
-    hitboxes:[cut(id,5,damage,next?(id==='A3'?{pullToOffsetX:52,knockbackX:0}:{}):{launchY:8,knockbackX:7,hitstopFrames:6}),
+    hitboxes:[cut(id,5,damage,next?(id==='A3'?{pullToOffsetX:46,knockbackX:0,width:132,zHalfWidth:36}:{}):{launchY:9,knockbackX:5.4,hitstopFrames:6,height:116}),
       // pacedAttack maps frame 8 to 11, six ticks after contact.
       cut(id+'_mirror',8,damage/5,{echoOnly:true,knockbackX:0,hitstunFrames:7,hitstopFrames:2})]
   });
@@ -32,8 +32,8 @@ function slash(i:0|1|2):MoveDef {
     motions:[{frame:2,vx:[11,9,8][i]}],
     cancelWindow:last?{startFrame:13,endFrame:19,nextMoves:['ULTIMATE']}:{startFrame:12,endFrame:19,nextMoves:['SKILL1','SKILL2','A1','ULTIMATE']},
     hitboxes:[
-      cut('slash'+i,6,damage,{chakraGain:i===0?1:0,knockbackX:last?4:2,launchY:last?10:0,
-        width:last?152:120,hitstopFrames:last?6:i===1?5:4}),
+      cut('slash'+i,6,damage,{knockbackX:last?4:2,launchY:last?10:0,
+        width:last?152:120,...(i===1?{pullToOffsetX:52,knockbackX:0}:{}),hitstopFrames:last?6:i===1?5:4}),
       cut('echo'+i,10,damage/2,{echoOnly:true,width:last?152:120,knockbackX:last?6:1,
         launchY:last?10:0,hitstopFrames:2})
     ]
@@ -41,8 +41,8 @@ function slash(i:0|1|2):MoveDef {
 }
 
 export const JINGEN_CONFIG:NinjaConfig={
-  id:'jingen', name:'金根', title:'小时候', appearance:'JINGEN',
-  portraitUrl:'/assets/fighters/jingen-select.png', portraitCrop:{x:.333,y:0,size:.49},
+  id:'jingen', name:'金根', title:'少年', appearance:'JINGEN',
+  portraitUrl:'/assets/fighters/jingen-scythe.png', portraitCrop:{x:.207,y:0,size:.47},
   primaryColor:'#284981',accentColor:'#80eaff',headbandColor:'#e4f4ff',
   maxHp:19400, moveSpeedX:6.3,moveSpeedZ:4.3,hurtbox:{width:48,height:82,zHalfWidth:24},
   moves:{

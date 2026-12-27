@@ -59,7 +59,8 @@ function createFighter(
     moveGrantedGuardChakra: false,
     linkedSkill: false,
     ...(config.id==='xiaoheizi_kun' ? {kun:{caught:-1000,idle:0,fire:-1000,good:-1000,feathers:-1000,low:-1000,victory:-1000,dunk:-1000,rimX:0,rimZ:0}} : {}),
-    ...(config.id==='jingen' ? {jingen:{x:0,z:0,facing,life:0,echo:false,stage:0,window:0,executionAt:-1}} : {}),
+    ...(config.id==='jingen' ? {jingen:{x:0,z:0,facing,life:0,echo:false,stage:0,window:0,executionAt:-1,
+      bodyHit:false,hooked:false,slashPaid:false,mirrorPaid:false,swapFrames:0,gainAt:-1000,gainSource:''}} : {}),
     bufferedMove: null,
     bufferedFacing: 0,
     stopFacing: 0,
@@ -608,6 +609,7 @@ export function computeWorldHash(world: WorldState): number {
       const j=f.jingen;
       mix(j.x);mix(j.z);mix(j.life);mix(j.facing);mix(j.echo?1:0);
       mix(j.stage);mix(j.window);mix(j.executionAt);
+      mix(+j.bodyHit);mix(+j.hooked);mix(+j.slashPaid);mix(+j.mirrorPaid);mix(j.swapFrames);
       for(const id of f.moveHitIds)for(const ch of id)mix(ch.charCodeAt(0));
     }
     mix(f.prevInputBits);

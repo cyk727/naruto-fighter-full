@@ -388,9 +388,10 @@ body:not(.touch-mode) .action-btn{cursor:pointer}
  #roster-modal .party-pill{font-size:11px;padding:.25em .55em}
 }
 
-.art.jingen,.face.jingen{background-image:url('/assets/fighters/jingen-select.png')}
-.art.jingen{background-position:center top;background-size:contain}
-.face.jingen{background-size:206% auto;background-position:65% top}
+.art.jingen,.face.jingen{background-image:url('/assets/fighters/jingen-scythe.png')}
+.art.jingen{background-size:0 0;mask-image:none;pointer-events:none}
+.art.jingen::before{content:'';position:absolute;inset:0 -27%;background:inherit;background-size:100% auto;mask-image:linear-gradient(black 62%,transparent 99%)}
+.face.jingen{background-size:213% auto;background-position:39% top}
 #one .art.jingen{transform:none}
 #two .art.jingen{transform:scaleX(-1)}
 #touch-btn-skill1.slash-window::after{

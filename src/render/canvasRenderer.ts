@@ -13,7 +13,7 @@ import type {MinionEntity, PlayerSlot} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
 import {drawGouyeMoveVisual,drawGroundCrackHazard} from './fighters/gouyeRenderer';
 import {advanceFeedback, paintImpact, zoomImpact, paintSkill} from './feedback';
-import {drawActor, isMobileDevice, jingenSheet, jingenFlow} from './actors';
+import {drawActor, isMobileDevice, jingenSheet, jingenFlow, jingenBasic} from './actors';
 import { paintStage, type StageId } from './stages';
 import {
   GROUND_WEAPON_LIFETIME_FRAMES,
@@ -273,7 +273,7 @@ export class CanvasRenderer {
           ctx.save();
           ctx.translate(fromFp(mirror.x)-camX,GROUND_BASE_Y+fromFp(mirror.z));
           const move=owner.state==='ATTACK' && owner.currentMove ? item.cfg.moves[owner.currentMove] : undefined;
-          drawMirror(ctx,owner,move,world.frame,interp,jingenSheet(),jingenFlow());
+          drawMirror(ctx,owner,move,world.frame,interp,jingenSheet(),jingenFlow(),jingenBasic());
           ctx.restore();
         }
         this.drawFighter(ctx, item.entity, item.cfg, camX, world.frame, interp,

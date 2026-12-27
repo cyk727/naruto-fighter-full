@@ -101,7 +101,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
     A5: {
       id: 'A5',
       name: '平A五段·破土而出',
-      totalFrames: 28,
+      totalFrames: 34,
       cooldownFrames: 0,
       chakraCost: 0,
       visualStyle: 'BURROW_ERUPT',

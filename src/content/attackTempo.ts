@@ -84,7 +84,13 @@ export function pacedAttack(source: MoveDef): MoveDef {
   // Preserve the cadence of dagger volleys and dog summons (including ally AI).
   const lastSpawn = source.spawnMinions?.at(-1)?.frame ?? source.projectiles?.at(-1)?.frame;
   const anchor = lastSpawn ?? (ult ? 0 : contact);
-  const at = (t: number) => t + Math.round(Math.max(0,t-anchor) * (scale-1));
+  // Stretch the exit only. Never move a contact, delayed echo or jump impulse.
+  const lastAction = Math.max(anchor, ...source.hitboxes.map(h=>h.endFrame),
+    ...source.motions.map(m=>m.frame),source.steerable?.endFrame??0);
+  const tail = source.totalFrames - lastAction;
+  const extra = normalChain && tail>0 ? (source.cancelWindow?.nextMoves.some(id=>/^A[1-5]$/.test(id))?4:6) : 0;
+  const at = (t:number) => t + Math.round(Math.max(0,t-anchor)*(scale-1))
+    + (t>lastAction && extra ? Math.round(extra*(t-lastAction)/tail) : 0);
   const timed = <T extends {frame:number}>(v: T) => ({...v, frame:at(v.frame)});
   const window = <T extends {startFrame:number;endFrame:number}>(v:T) =>
     ({...v,startFrame:at(v.startFrame),endFrame:at(v.endFrame)});
@@ -101,7 +107,9 @@ export function pacedAttack(source: MoveDef): MoveDef {
     })),
   };
   if (!ult && source.cancelWindow) {
-    move.autoLinkDelay = normalChain ? 14 : 5;
+    // Launchers have a fixed catch window before the opponent lands.
+    const launch=source.hitboxes.some(h=>h.launchY>0);
+    move.autoLinkDelay = normalChain ? (launch?14:17) : 5;
     if (normalChain) move.normalLinkDelay = 8;
     move.cancelWindow = {...source.cancelWindow,endFrame:at(source.cancelWindow.endFrame)};
   }
@@ -117,7 +125,7 @@ export function pacedAttack(source: MoveDef): MoveDef {
   if (source.spawnMinions) move.spawnMinions = source.spawnMinions.map(timed);
   if (source.spawnHazard) move.spawnHazard = timed(source.spawnHazard);
   // Only anchor contact boundaries. Interpolating every rounded tick causes alternating speeds.
-  const poses = [...new Set([0, anchor, ...source.hitboxes.map(h=>h.startFrame),
+  const poses = [...new Set([0, anchor, ...(extra?[lastAction]:[]), ...source.hitboxes.map(h=>h.startFrame),
     ...source.motions.map(m=>m.frame), source.spawnHazard?.frame ?? 0,
     source.totalFrames-1, source.totalFrames])].sort((a,b)=>a-b);
   tracks.set(move,{source,ticks:poses.map(at),poses});
