@@ -30,6 +30,7 @@ describe('Team rounds',()=>{
     const team=[blue[2],blue[0],blue[1]]
     const s=new LocalSession('local2p',[team,red])
     const w=s.getWorld()
+    for(let i=0;i<180;i++)s.tick(0,0)
     w.fighters[0].chakra=4
     s.tick(InputBit.ULTIMATE,0)
     for(let i=0;i<36;i++)s.tick(0,0)

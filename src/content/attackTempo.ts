@@ -9,7 +9,9 @@ export function drawingMove(move: MoveDef) {
 
 export function drawingFrame(move: MoveDef | undefined, frame: number) {
   const track = move && tracks.get(move);
-  if (!track) return frame;
+  if (!track) return move ? Math.min(frame, move.totalFrames) : frame;
+  // Extended recovery holds the final pose without extrapolating past the clip.
+  frame = Math.min(frame, track.ticks[track.ticks.length - 1]);
   const ticks = track.ticks;
   let lo = 0, hi = ticks.length - 1;
   while (hi - lo > 1) {

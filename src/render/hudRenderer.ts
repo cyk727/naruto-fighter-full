@@ -426,6 +426,7 @@ export function renderHud(
   ctx.fillText(fpsTag, canvasWidth - 16, fpsY);
   ctx.restore();
 
+  if (world.openingFrames) drawOpening(ctx, world, canvasWidth, canvasHeight);
   if(status.mode!=='online')return;
   ctx.save();
   ctx.fillStyle='#071728bf';ctx.fillRect(0,canvasHeight-23,canvasWidth,23);
@@ -462,5 +463,42 @@ function drawComboBanner(
     ctx.fillStyle = '#fca5a5';
     ctx.fillText('红保触发', x, y + 18);
   }
+  ctx.restore();
+}
+
+function drawOpening(ctx: CanvasRenderingContext2D, world: WorldState, w: number, h: number) {
+  const left = world.openingFrames - world.frame;
+  const live = left <= 0;
+  if (left <= -24) return;
+  const age = live ? -left : world.frame % FIXED_FPS;
+  const scale = 1 + .2 * Math.max(0, 1 - age / 10) ** 2;
+  ctx.save();
+  ctx.translate(w / 2, h * .41);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = live ? Math.min(1, (24 - age) / 12) : 1;
+  if (!live) {
+    ctx.fillStyle = 'rgba(7,15,32,.78)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffce76';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 56, -Math.PI / 2, Math.PI * (1.5 - 2 * age / FIXED_FPS));
+    ctx.stroke();
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = live ? 'italic 900 56px sans-serif' : '900 80px sans-serif';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#151528';
+  const label = live ? 'FIGHT!' : String(Math.ceil(left / FIXED_FPS));
+  const gold = ctx.createLinearGradient(0, -30, 0, 32);
+  gold.addColorStop(0, '#fff9df');
+  gold.addColorStop(1, '#ffad40');
+  ctx.fillStyle = gold;
+  ctx.strokeText(label, 0, 3);
+  ctx.fillText(label, 0, 3);
   ctx.restore();
 }

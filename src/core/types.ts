@@ -612,6 +612,7 @@ export type MatchRule = 'STANDARD' | 'URF';
 export interface WorldState {
   frame: number;
   roundNumber: number;
+  openingFrames: number; // Fixed duration; elapsed ticks come from the shared frame clock.
   roundTimerFrames: number;
   /** 对局规则：STANDARD 标准决斗场 / URF 无限火力（CD减半+自动回豆） */
   matchRule: MatchRule;

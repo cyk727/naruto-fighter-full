@@ -1,3 +1,4 @@
+import { impactPush } from './spacing';
 import {
   ARENA_MAX_X,
   ARENA_MIN_X,
@@ -490,7 +491,7 @@ export function resolveCombatCollisions(
               damage: hb.damage,
               hitstunFrames: hb.hitstunFrames,
               hitstopFrames: hb.hitstopFrames,
-              knockbackX: hb.knockbackX,
+              knockbackX: impactPush(move, hb),
               launchY: hb.launchY,
               hitsGrounded: hb.hitsGrounded,
               forceKnockdown: Boolean(hb.forceKnockdown),

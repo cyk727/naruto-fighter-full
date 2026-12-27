@@ -69,7 +69,7 @@ export class LocalSession implements ISession {
     this.aiDifficulty = aiDifficulty;
     this.practiceOpts = { ...DEFAULT_PRACTICE_OPTIONS, ...practiceOpts };
     for (const c of [...t0, ...t1]) this.roster.set(c.id, c);
-    this.world = createInitialWorld(t0, t1, this.scrolls, this.matchRule);
+    this.world = createInitialWorld(t0, t1, this.scrolls, this.matchRule, this.mode !== 'practice');
     if (mode === 'practice') {
       this.world.fighters[1].x = toFp(680);
     }
@@ -111,7 +111,7 @@ export class LocalSession implements ISession {
   public resetPositions(): void {
     const preservedMaxHits = this.comboStats.maxHits;
     const preservedMaxDmg = this.comboStats.maxComboDamage;
-    this.world = createInitialWorld(this.teams[0], this.teams[1], this.scrolls, this.matchRule);
+    this.world = createInitialWorld(this.teams[0], this.teams[1], this.scrolls, this.matchRule, this.mode !== 'practice');
     if (this.mode === 'practice') {
       this.world.fighters[1].x = toFp(680);
     }
@@ -191,7 +191,7 @@ export class LocalSession implements ISession {
   }
 
   public tick(localP1Bits: number, localP2Bits: number): SessionTickResult {
-    const p2Bits =
+    const p2Bits = this.world.frame < this.world.openingFrames ? InputBit.NONE :
       this.mode === 'training'
         ? computeAiInput(this.world, 1, this.configs, this.aiDifficulty)
         : this.mode === 'practice'
@@ -266,7 +266,7 @@ export class LocalSession implements ISession {
   }
 
   public requestRematch(): void {
-    this.world = createInitialWorld(this.teams[0], this.teams[1], this.scrolls, this.matchRule);
+    this.world = createInitialWorld(this.teams[0], this.teams[1], this.scrolls, this.matchRule, this.mode !== 'practice');
     if (this.mode === 'practice') {
       this.world.fighters[1].x = toFp(680);
     }

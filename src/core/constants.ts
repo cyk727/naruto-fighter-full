@@ -4,6 +4,7 @@
  */
 
 export const FIXED_FPS = 60;
+export const OPENING_FRAMES = 3 * FIXED_FPS;
 export const FIXED_DT_MS = 1000 / FIXED_FPS;
 
 /** 定点数倍率：1 逻辑像素 = 100 定点单位 */

@@ -33,7 +33,8 @@ export class LockstepDriver {
     configs: [NinjaConfig | NinjaConfig[], NinjaConfig | NinjaConfig[]],
     inputDelay = 2,
     scrolls?: [ScrollId, ScrollId],
-    matchRule: MatchRule = 'STANDARD'
+    matchRule: MatchRule = 'STANDARD',
+    countdown = false
   ) {
     const t0 = Array.isArray(configs[0]) ? configs[0] : [configs[0]];
     const t1 = Array.isArray(configs[1]) ? configs[1] : [configs[1]];
@@ -43,7 +44,7 @@ export class LockstepDriver {
     }
 
     this.inputDelay = Math.max(0, inputDelay);
-    this.world = createInitialWorld(t0, t1, scrolls, matchRule);
+    this.world = createInitialWorld(t0, t1, scrolls, matchRule, countdown);
     this.snapshots.set(0, cloneWorldState(this.world));
     this.lastHash = computeWorldHash(this.world);
 

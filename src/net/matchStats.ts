@@ -136,7 +136,7 @@ export class MatchStatsTracker {
 
     return {
       winnerSlot: winner,
-      durationSec: Math.max(1, Math.round(world.frame / 60)),
+      durationSec: Math.max(1, Math.round((world.frame - world.openingFrames) / 60)),
       totalRounds: world.roundNumber,
       isTeam3v3,
       isUrf: world.matchRule === 'URF',

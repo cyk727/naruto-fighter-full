@@ -165,7 +165,7 @@ export class OnlineRoomSession implements ISession {
         this.localSlot = msg.slot;
         const p1Team = (msg.teams?.[0] ?? [msg.ninjas[0]]).map(getNinjaConfig);
         const p2Team = (msg.teams?.[1] ?? [msg.ninjas[1]]).map(getNinjaConfig);
-        this.driver = new LockstepDriver([p1Team, p2Team], msg.inputDelay, msg.scrolls, msg.matchRule ?? 'STANDARD');
+        this.driver = new LockstepDriver([p1Team, p2Team], msg.inputDelay, msg.scrolls, msg.matchRule ?? 'STANDARD', true);
         this.desyncCount = 0;
         this.callbacks.onStatusText(
           `匹配成功！房间 [${msg.roomCode}] · 你是 ${msg.slot === 0 ? '1P' : '2P'}`
@@ -231,7 +231,8 @@ export class OnlineRoomSession implements ISession {
     this.send({
       type: 'INPUT_FRAME',
       frame: targetFrame,
-      bits: localP1Bits,
+      // A future bundle may land after GO even while the player still sees 1.
+      bits: this.driver.world.frame < this.driver.world.openingFrames ? 0 : localP1Bits,
     });
 
     return this.consumeFrame();

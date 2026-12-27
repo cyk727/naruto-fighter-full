@@ -1,3 +1,4 @@
+import { extraRecovery } from './spacing';
 import { hasSuperArmor, isFighterGuarding, isFighterInvulnerable } from './combat';
 import {
   ARENA_MAX_X,
@@ -300,7 +301,7 @@ function isOpponentInRecovery(opp: FighterEntity, oppCfg: NinjaConfig): boolean 
   const lastHitEnd = m.hitboxes.reduce((acc, h) => Math.max(acc, h.endFrame), 0);
   const lastProjFrame = (m.projectiles ?? []).reduce((acc, p) => Math.max(acc, p.frame), 0);
   const lastActive = Math.max(lastHitEnd, lastProjFrame);
-  return lastActive > 0 && opp.stateFrame > lastActive && opp.stateFrame < m.totalFrames - 2;
+  return lastActive > 0 && opp.stateFrame > lastActive && opp.stateFrame < m.totalFrames + extraRecovery(m, opp) - 2;
 }
 
 /** 判断对手是否即将打出近身威胁判定（用于高端 AI 预判格挡防反或霸体顶招） */

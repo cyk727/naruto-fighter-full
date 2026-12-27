@@ -718,7 +718,7 @@ describe('movement and attack handoff', () => {
     expect(f.vx).toBeGreaterThan(0);
     for(let i=3;i<SHIQI_YOUNG_CONFIG.moves.SKILL2.totalFrames;i++)tick(InputBit.LEFT);
     expect(f.state).toBe('MOVE');
-    expect(f.vx).toBe(-toFp(SHIQI_YOUNG_CONFIG.moveSpeedX));
+    expect(f.vx).toBe(-Math.trunc(toFp(SHIQI_YOUNG_CONFIG.moveSpeedX)*115/100));
     tick(0);
     expect(f.vx).toBe(0);
   });

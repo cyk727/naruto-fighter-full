@@ -1,3 +1,4 @@
+import { extraRecovery, WALK_PERCENT } from './spacing';
 import {
   ARENA_MAX_X,
   ARENA_MAX_Z,
@@ -91,8 +92,9 @@ function walk(f:FighterEntity,cfg:NinjaConfig,bits:number){
   const v=walkSpeed(f,cfg,bits);
   f.state=v.x||v.z?'MOVE':'IDLE';
   if(v.x)f.facing=v.x<0?-1:1;
-  f.vx=v.x;
-  f.vz=v.z;
+  // Increase free movement only, never the attacker’s authored lunge or pursuit.
+  f.vx=Math.trunc(v.x*WALK_PERCENT/100);
+  f.vz=Math.trunc(v.z*WALK_PERCENT/100);
 }
 
 // Only add footwork where it cannot replace a move's authored impulse.
@@ -110,7 +112,14 @@ function attackFootwork(f:FighterEntity,cfg:NinjaConfig,bits:number){
     m.projectiles?.[0]?.frame??Infinity);
   const last=Math.max(m.hitboxes.at(-1)?.endFrame??0,m.motions.at(-1)?.frame??0,
     m.projectiles?.at(-1)?.frame??0);
-  const exit = m.footworkEndFrame ?? m.totalFrames;
+  const extra = extraRecovery(m,f);
+  const baseExit = m.footworkEndFrame ?? m.totalFrames;
+  const exit = baseExit + extra;
+  if(extra && t>last && t>=baseExit-6 && t<exit-6){
+    f.vx=0;
+    f.vz=0;
+    return;
+  }
   if(t>last && t>=exit-6){
     // Return control on the first recovery tick. Releasing the stick stops sliding.
     const pct=100-Math.max(0,exit-t)*10;
@@ -846,7 +855,12 @@ export function stepFighterFSM(
       }
 
       // 3. 输入缓冲与取消派生（如 1A->2A->3A->4A 或普攻取消接螺旋丸/千鸟）
+      const extra = extraRecovery(move,fighter);
+      const recoveryEnd = move.totalFrames + extra;
       if (move.cancelWindow) {
+        // Shift just the normal-chain window on a miss. Explicit skill cancels
+        // keep their authored window, including buffered and hitstop inputs.
+        const normalFrame = fighter.stateFrame - extra;
         // Never enqueue a future auto attack. Read the live hold only on a legal cancel frame.
         // Keep a buffered follow-up until the tip hit has closed to sword range.
         const closing = canClose && gap > toFp(69) &&
@@ -856,14 +870,16 @@ export function stepFighterFSM(
           moveSlot==='SKILL2' && fighter.empoweredBasicFrames>0;
         const inWindow = !closing && fighter.stateFrame >= move.cancelWindow.startFrame &&
           (fighter.stateFrame <= move.cancelWindow.endFrame || hasBlade);
+        const normalWindow = !closing && normalFrame >= move.cancelWindow.startFrame &&
+          normalFrame <= move.cancelWindow.endFrame;
         const queued = pickRequestedAttack(
           fighter,
           config,
           bits,
           move.cancelWindow.nextMoves,
           (inWindow && hasBlade) ||
-          inWindow && (!thrust || connected || fighter.stateFrame>activeEnd) && isNormalMoveSlot(moveSlot) &&
-          fighter.stateFrame >= Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + (move.autoLinkDelay ?? AUTO_LINK_DELAY))
+          normalWindow && (!thrust || connected || fighter.stateFrame>activeEnd) && isNormalMoveSlot(moveSlot) &&
+          normalFrame >= Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + (move.autoLinkDelay ?? AUTO_LINK_DELAY))
         );
         if (queued) {
           queueMove(fighter,queued,bits);
@@ -878,11 +894,11 @@ export function stepFighterFSM(
           fighter.bufferedMove !== 'A_EMPOWERED';
         const normalReady =
           !normalToNormal ||
-          fighter.stateFrame >=
+          normalFrame >=
             Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + (move.normalLinkDelay ?? 0));
         if (
           fighter.bufferedMove &&
-          ((inWindow && normalReady) || chainWindow) &&
+          (((normalToNormal ? normalWindow : inWindow) && normalReady) || chainWindow) &&
           canUseMove(fighter, config, fighter.bufferedMove)
         ) {
           fighter.facing=getHorizontalAxis(bits)||fighter.bufferedFacing||fighter.facing;
@@ -897,13 +913,13 @@ export function stepFighterFSM(
           tryDaggerThrust(world,fighter,opponent,config,fighter.linkedSkill ? bits & ~InputBit.HOLD_ATTACK : bits))break;
 
       // Buffer a new opener during the final five recovery frames.
-      if (fighter.stateFrame > move.totalFrames - 5 && !fighter.bufferedMove) {
+      if (fighter.stateFrame > recoveryEnd - 5 && !fighter.bufferedMove) {
         const next = pickRequestedAttack(fighter, config, bits);
         if (next) queueMove(fighter,next,bits);
       }
 
       // 4. 招式结束回到待机（若配置了未命中解锁二段，且本次招式未命中任何敌人，则解锁 SKILL2_B）
-      if (fighter.stateFrame >= move.totalFrames) {
+      if (fighter.stateFrame >= recoveryEnd) {
         if (
           moveSlot === 'SKILL2' &&
           move.unlockStage2OnMissFrames &&

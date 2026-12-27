@@ -8,6 +8,7 @@ import {
   GROUND_WEAPON_LIFETIME_FRAMES,
   GROUND_WEAPON_PICKUP_X_FP,
   GROUND_WEAPON_PICKUP_Z_FP,
+  OPENING_FRAMES,
   ROUND_TIME_FRAMES,
   ROUND_WIN_HEAL_PCT,
   toFp,
@@ -93,7 +94,8 @@ export function createInitialWorld(
   p1Input: NinjaConfig | NinjaConfig[],
   p2Input: NinjaConfig | NinjaConfig[],
   scrolls: [ScrollId, ScrollId] = [DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL],
-  matchRule: MatchRule = 'STANDARD'
+  matchRule: MatchRule = 'STANDARD',
+  countdown = false
 ): WorldState {
   const p1Team = Array.isArray(p1Input) ? p1Input : [p1Input];
   const p2Team = Array.isArray(p2Input) ? p2Input : [p2Input];
@@ -103,6 +105,7 @@ export function createInitialWorld(
 
   return {
     frame: 0,
+    openingFrames: countdown ? OPENING_FRAMES : 0,
     roundNumber: 1,
     roundTimerFrames: ROUND_TIME_FRAMES,
     matchRule,
@@ -199,6 +202,8 @@ export function stepWorld(
 ): void {
   world.events = [];
   world.frame += 1;
+  // Advance lockstep and rollback snapshots, but no combat, timers or input buffers.
+  if (world.frame <= world.openingFrames) return;
 
   if (world.winnerSlot !== null) {
     // 决出胜负后仍允许慢速落地物理结算，但不响应新输入
@@ -525,6 +530,7 @@ export function stepWorld(
 export function cloneWorldState(world: WorldState): WorldState {
   return {
     frame: world.frame,
+    openingFrames: world.openingFrames,
     roundNumber: world.roundNumber,
     roundTimerFrames: world.roundTimerFrames,
     matchRule: world.matchRule,
@@ -568,6 +574,7 @@ export function computeWorldHash(world: WorldState): number {
   };
 
   mix(world.frame);
+  mix(world.openingFrames);
   mix(world.roundNumber);
   mix(world.roundTimerFrames);
   mix(world.matchRule === 'URF' ? 1 : 0);
