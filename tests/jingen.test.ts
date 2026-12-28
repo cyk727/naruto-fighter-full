@@ -1,6 +1,7 @@
 import {LockstepDriver} from '../src/net/lockstepDriver';
 import {expect,it} from 'vitest';
 import {getNinjaConfig} from '../src/content/registry';
+import {getIntroBanter,getVictoryBanter} from '../src/content/fighterBanter';
 import {createInitialWorld,stepWorld,InputBit as B,toFp,computeWorldHash,cloneWorldState} from '../src/core';
 
 const j=getNinjaConfig('jingen'), target=getNinjaConfig('goudie_puppy');
@@ -111,14 +112,14 @@ it('leaves the mirror in place and swaps once without resetting cooldown',()=>{
   const {x,z}=a;
   tick(B.SKILL2|B.UP);
   expect(a.z).toBeLessThan(z);
-  expect(a.invulnFrames).toBe(7);
+  expect(a.invulnFrames).toBe(10);
   for(let i=0;i<26;i++)tick(B.LEFT);
   expect(a.jingen!.x).toBe(x);
   tick(B.SKILL2);
   expect([a.x,a.z]).toEqual([x,z]);
   expect(a.jingen!.life).toBe(0);
-  expect(a.invulnFrames).toBe(4);
-  expect(a.skill2CooldownFrames).toBe(693);
+  expect(a.invulnFrames).toBe(8);
+  expect(a.skill2CooldownFrames).toBe(453);
 });
 it('cannot swap out of hitstun',()=>{
   const {a,tick}=duel();
@@ -268,4 +269,20 @@ it('换影和回豆状态参与回滚校验',()=>{
   const other=cloneWorldState(w);
   other.fighters[0].jingen!.swapFrames=1;
   expect(computeWorldHash(other)).not.toBe(computeWorldHash(w));
+});
+
+it('镜影分身追加斩不计入连击衰减与红保计数',()=>{
+  const {b,play}=duel();
+  play(B.SKILL2,30);
+  expect(play(B.SKILL1)).toBe(6);
+  // 本体 3 刀 + 分身 3 刀共 6 次命中，但连击数仅计入本体 3 刀，不反噬连击补正与 12-Hit 红保
+  expect(b.comboCount).toBe(3);
+  expect(b.protectionActive).toBe(false);
+});
+
+it('金根专属宿敌彩蛋台词生效',()=>{
+  const [l1,l2]=getIntroBanter('jingen','shiqi_young');
+  expect(l1).toContain('镜影');
+  expect(l2).toContain('影子');
+  expect(getVictoryBanter('jingen','maodie')).toContain('饭碗');
 });

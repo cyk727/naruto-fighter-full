@@ -78,7 +78,7 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
         endFrame: 18,
         nextMoves: ['A3', 'SKILL1', 'SKILL2', 'ULTIMATE'],
       },
-      motions: [{ frame: 3, vx: 6.2 }],
+      motions: [{ frame: 3, vx: 4.6 }],
       hitboxes: [
         {
           id: 'bohe_a2',
@@ -165,8 +165,8 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           damage: 580,
           hitstunFrames: 28,
           hitstopFrames: 5,
-          knockbackX: 7.4,
-          launchY: 11.0,
+          knockbackX: 6.2,
+          launchY: 13.4,
           hitsGrounded: true,
           chakraGain: 0,
         },

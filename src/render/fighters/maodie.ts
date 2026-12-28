@@ -101,3 +101,226 @@ export function drawMaodie(ctx:CanvasRenderingContext2D,f:FighterEntity,m:MoveDe
  if(!atlas[p.frame>>4].naturalWidth)p.frame=4;
  paintPose(ctx,atlas,p);
 }
+
+function drawSonicHiss(ctx:CanvasRenderingContext2D,prog:number,scale:number){
+ const alpha=Math.max(0,1-prog);
+ ctx.save();
+ ctx.globalCompositeOperation='lighter';
+ // 3 层金色哈气扩散音浪弧
+ for(let r=0;r<3;r++){
+   const rp=Math.max(0,Math.min(1,prog*1.35-r*0.18));
+   if(rp<=0||rp>=1)continue;
+   const rad=(34+rp*105)*scale;
+   ctx.globalAlpha=(1-rp)*0.88;
+   ctx.strokeStyle=r===0?'#fffbeb':r===1?'#fde047':'#f59e0b';
+   ctx.lineWidth=(6.5-r*1.5)*(1-rp*0.45);
+   ctx.beginPath();
+   ctx.arc(24+rp*42*scale,-48,rad,-0.68,0.68);
+   ctx.stroke();
+ }
+ // 尖锐哈气气浪纹
+ ctx.globalAlpha=alpha*0.8;
+ ctx.strokeStyle='#fbbf24';
+ ctx.lineWidth=2.5;
+ for(let i=-2;i<=2;i++){
+   const ang=i*0.24;
+   const r0=(38+prog*46)*scale;
+   const r1=(68+prog*92)*scale;
+   ctx.beginPath();
+   ctx.moveTo(22+Math.cos(ang)*r0,-48+Math.sin(ang)*r0);
+   ctx.lineTo(22+Math.cos(ang)*r1,-48+Math.sin(ang)*r1);
+   ctx.stroke();
+ }
+ ctx.restore();
+}
+
+function drawGiantPawPrint(ctx:CanvasRenderingContext2D,x:number,y:number,scale:number,alpha:number){
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.scale(scale,scale);
+ ctx.globalAlpha=alpha;
+ // 地面冲击波环
+ ctx.save();
+ ctx.globalCompositeOperation='lighter';
+ ctx.strokeStyle='#fde047';
+ ctx.lineWidth=4.5;
+ ctx.beginPath();
+ ctx.ellipse(0,44,86*(1.25-alpha*0.35),24*(1.25-alpha*0.35),0,0,Math.PI*2);
+ ctx.stroke();
+ ctx.restore();
+ // 巨型橘金猫掌主肉垫 + 4 趾肉垫
+ ctx.fillStyle='rgba(251, 191, 36, 0.84)';
+ ctx.strokeStyle='#fffbeb';
+ ctx.lineWidth=3.5;
+ ctx.beginPath();
+ ctx.ellipse(0,12,30,23,0,0,Math.PI*2);
+ ctx.fill();
+ ctx.stroke();
+ const toes:[number,number,number,number,number][]=[
+   [-32,-16,12,15,-0.32],
+   [-11,-28,13,17,-0.1],
+   [11,-28,13,17,0.1],
+   [32,-16,12,15,0.32],
+ ];
+ for(const [tx,ty,rx,ry,rot] of toes){
+   ctx.beginPath();
+   ctx.ellipse(tx,ty,rx,ry,rot,0,Math.PI*2);
+   ctx.fill();
+   ctx.stroke();
+ }
+ // 内层暖橙肉垫高光
+ ctx.fillStyle='rgba(234, 88, 12, 0.45)';
+ ctx.beginPath();
+ ctx.ellipse(0,14,18,13,0,0,Math.PI*2);
+ ctx.fill();
+ ctx.restore();
+}
+
+export function drawMaodieMoveVisual(
+ ctx:CanvasRenderingContext2D,
+ moveId:string,
+ frame:number,
+ guarded:boolean
+){
+ // 普攻 4A：暖橘金猫爪弧光
+ if(moveId==='A1'||moveId==='A2'||moveId==='A3'||moveId==='A4'){
+   const start=moveId==='A4'?6:4;
+   const end=moveId==='A4'?14:10;
+   if(frame<start||frame>end)return;
+   const p=(frame-start)/(end-start);
+   ctx.save();
+   ctx.globalCompositeOperation='lighter';
+   ctx.globalAlpha=(1-p)*0.9;
+   const cx=moveId==='A4'?58:42;
+   const cy=moveId==='A3'?-58:-44;
+   const rad=moveId==='A4'?58:42;
+   for(let k=-1;k<=1;k++){
+     ctx.strokeStyle=k===0?'#fffbeb':'#fbbf24';
+     ctx.lineWidth=k===0?4.5:2.8;
+     ctx.beginPath();
+     if(moveId==='A3'){
+       ctx.arc(cx,cy+k*8,rad,-Math.PI*0.75+p*0.4,-Math.PI*0.1+p*0.4);
+     }else{
+       ctx.arc(cx,cy+k*9,rad,-0.85+p*0.35,0.75+p*0.35);
+     }
+     ctx.stroke();
+   }
+   ctx.restore();
+   return;
+ }
+
+ // 1技能·哈气警告：金色哈气音浪
+ if(moveId==='SKILL1'){
+   if(frame>=7&&frame<=18){
+     drawSonicHiss(ctx,(frame-7)/11,1.08);
+   }
+   return;
+ }
+
+ // 2技能·这碗我的：护食金碗光盾 + (反击金爪 / 干饭回血星光)
+ if(moveId==='SKILL2'){
+   // 护食金碗光盾 (frames 2..16)
+   if(frame>=2&&frame<=16){
+     const pulse=Math.sin(frame*0.55)*3;
+     ctx.save();
+     ctx.globalCompositeOperation='lighter';
+     ctx.fillStyle='rgba(251, 191, 36, 0.18)';
+     ctx.beginPath();
+     ctx.arc(4,-42,50+pulse,0,Math.PI*2);
+     ctx.fill();
+     ctx.strokeStyle='#fde047';
+     ctx.lineWidth=3.2;
+     ctx.beginPath();
+     ctx.arc(4,-42,50+pulse,-Math.PI*0.88,Math.PI*0.22);
+     ctx.stroke();
+     ctx.strokeStyle='#fffbeb';
+     ctx.lineWidth=1.8;
+     ctx.beginPath();
+     ctx.arc(4,-42,42+pulse*0.6,-Math.PI*0.65,0.12);
+     ctx.stroke();
+     // 脚下金碗护罩底环
+     ctx.strokeStyle='rgba(253, 224, 71, 0.72)';
+     ctx.lineWidth=2.5;
+     ctx.beginPath();
+     ctx.ellipse(4,-4,44+pulse,12,0,0,Math.PI*2);
+     ctx.stroke();
+     ctx.restore();
+   }
+
+   if(guarded){
+     // 格挡反击爆裂金环 (frames 16..22)
+     if(frame>=16&&frame<=22){
+       const bp=(frame-16)/6;
+       ctx.save();
+       ctx.globalCompositeOperation='lighter';
+       ctx.globalAlpha=1-bp;
+       ctx.strokeStyle='#fef08a';
+       ctx.lineWidth=6*(1-bp*0.5);
+       ctx.beginPath();
+       ctx.arc(10,-46,32+bp*76,0,Math.PI*2);
+       ctx.stroke();
+       ctx.restore();
+     }
+     // 霸体护食暴怒四爪挥击 (frames 18..26)
+     if(frame>=18&&frame<=26){
+       const cp=(frame-18)/8;
+       ctx.save();
+       ctx.globalCompositeOperation='lighter';
+       ctx.globalAlpha=(1-cp)*0.95;
+       for(let k=-1.5;k<=1.5;k+=1){
+         ctx.strokeStyle=Math.abs(k)<1?'#fffbeb':k<0?'#facc15':'#fb923c';
+         ctx.lineWidth=Math.abs(k)<1?5.5:3.5;
+         ctx.beginPath();
+         ctx.arc(52+cp*22,-48+k*10,64+cp*16,-0.95+cp*0.3,0.85+cp*0.3);
+         ctx.stroke();
+       }
+       ctx.restore();
+     }
+   }else if(frame>=17&&frame<=29){
+     // 未触发格挡：干饭回血星光 (frames 17..29)
+     const ep=(frame-17)/12;
+     ctx.save();
+     ctx.globalCompositeOperation='lighter';
+     // 饭碗周围暖金翠绿光晕
+     ctx.globalAlpha=Math.sin(ep*Math.PI)*0.45;
+     ctx.fillStyle='#86efac';
+     ctx.beginPath();
+     ctx.ellipse(8,-18,36+ep*12,14,0,0,Math.PI*2);
+     ctx.fill();
+     // 飘升回血星光十字
+     const stars:[number,number,number][]=[
+       [-22,-24,0],[-6,-36,0.15],[14,-28,0.08],[28,-22,0.22],[2,-44,0.3],
+     ];
+     for(let i=0;i<stars.length;i++){
+       const [sx,sy,delay]=stars[i];
+       const sp=Math.max(0,Math.min(1,(ep-delay)/0.7));
+       if(sp<=0||sp>=1)continue;
+       const y=sy-sp*42;
+       const r=(5.5-i*0.4)*(1-sp*0.35);
+       ctx.globalAlpha=Math.sin(sp*Math.PI)*0.95;
+       ctx.strokeStyle=i%2===0?'#86efac':'#fde047';
+       ctx.lineWidth=2.4;
+       ctx.beginPath();
+       ctx.moveTo(sx-r,y);ctx.lineTo(sx+r,y);
+       ctx.moveTo(sx,y-r);ctx.lineTo(sx,y+r);
+       ctx.stroke();
+     }
+     ctx.restore();
+   }
+   return;
+ }
+
+ // 3技能·三哈一重拍：三声递增金色哈气音浪 + 奥义巨型猫爪重拍
+ if(moveId==='ULTIMATE'){
+   if(frame>=8&&frame<=16)drawSonicHiss(ctx,(frame-8)/8,1.05);
+   if(frame>=18&&frame<=26)drawSonicHiss(ctx,(frame-18)/8,1.22);
+   if(frame>=28&&frame<=36)drawSonicHiss(ctx,(frame-28)/8,1.4);
+   if(frame>=43&&frame<=57){
+     const sp=(frame-43)/14;
+     const drop=sp<0.22?sp/0.22:1;
+     const alpha=sp<0.22?0.5+0.5*drop:Math.max(0,1-(sp-0.22)/0.78);
+     const scale=1.35-0.25*drop+sp*0.25;
+     drawGiantPawPrint(ctx,96,-54+(1-drop)*-48,scale,alpha);
+   }
+ }
+}

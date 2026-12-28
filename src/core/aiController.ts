@@ -521,8 +521,10 @@ export function computeAiInput(
                 : Math.max(link.earliest, 8);
         if (
           ai.stateFrame >= minLinkFrame &&
+          (ai.ninjaId !== 'jingen' || ai.currentMove === 'SKILL2' || ai.currentMove === 'A4') &&
           (!needsHitConfirm || hitConfirmed || (ai.ninjaId === 'xiaoheizi_kun' && absDx <= toFp(275) && ai.stateFrame >= 16)) &&
-          (absDx <= toFp(275) || ai.ninjaId === 'waigua_puppy')
+          (absDx <= toFp(ai.ninjaId === 'jingen' ? 168 : 275) || ai.ninjaId === 'waigua_puppy') &&
+          (ai.ninjaId !== 'jingen' || absDz <= toFp(50))
         ) {
           return steerTowardX(ai.x, opp.x, toFp(6)) | tapAction(ai, linkBit);
         }
@@ -601,6 +603,18 @@ export function computeAiInput(
         // 4.2 强化平A 取消派生（拾柒 / 牢大：优先消耗免费强化 A 或双雷叠加强化 A 打满伤害！）
         if ((ai.empoweredBasicFrames > 0 || ai.ultEmpoweredBasicFrames > 0) && cw.nextMoves.includes('A_EMPOWERED')) {
           return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, InputBit.ATTACK);
+        }
+
+        // 4.25 金根三段斩无缝续刀（一刀→二刀回月→三刀破空，确保高段位稳定打满三段斩！）
+        if (
+          profile.characterMastery &&
+          ai.ninjaId === 'jingen' &&
+          (ai.currentMove === 'SKILL1' || ai.currentMove === 'SKILL1_B') &&
+          cw.nextMoves.includes('SKILL1') &&
+          absDx <= toFp(172) &&
+          absDz <= toFp(48)
+        ) {
+          return steerTowardX(ai.x, opp.x, toFp(6)) | tapAction(ai, InputBit.SKILL1);
         }
 
         // 4.3 高阶段位在平A末段（3A/4A后）无缝取消接 1/2 技能续连！绝不在 2A 就提前浪费高伤普攻段！
@@ -948,7 +962,9 @@ export function computeAiInput(
     ) {
       const ultReach = ultMove.grantBerserkFrames
         ? toFp(420)
-        : Math.max(toFp(185), getMoveReachFp(ultMove));
+        : aiCfg.id === 'jingen' && profile.proTactics
+          ? toFp(182)
+          : Math.max(toFp(185), getMoveReachFp(ultMove));
       // 武神绝不在对手手握替身时裸丢伤害奥义（仅纯变身如狗爹红眼、对手无替身、或斩杀线硬灌）！
       const isPureBuffUlt =
         Boolean(ultMove.grantBerserkFrames) &&
@@ -1006,12 +1022,52 @@ export function computeAiInput(
       return faceBits | tapAction(ai, InputBit.SKILL2);
     }
 
-    if (profile.characterMastery && aiCfg.id === 'jingen' && alignedZ && absDx <= toFp(146)) {
-      if (opp.hp * 5 < opp.maxHp && ai.chakra >= 4 && !oppInvuln && !oppGuarding)
+    if (profile.characterMastery && aiCfg.id === 'jingen') {
+      const j = ai.jingen;
+      const awayBits = dx >= 0 ? InputBit.LEFT : InputBit.RIGHT;
+      // 1) 严格 <20% 血量奥义斩杀优先
+      if (opp.hp * 5 < opp.maxHp && ai.chakra >= 4 && !oppInvuln && !oppGuarding && absDx <= toFp(172) && absDz <= toFp(56)) {
         return faceBits | tapAction(ai, InputBit.ULTIMATE);
-      if (ai.skill1CooldownFrames === 0 && !oppInvuln && !oppGuarding) {
-        if ((ai.jingen?.life ?? 0) > 0 || ai.jingen?.window) return faceBits | tapAction(ai, InputBit.SKILL1);
-        if (ai.skill2CooldownFrames === 0) return faceBits | tapAction(ai, InputBit.SKILL2);
+      }
+      // 2) 武神/霸主专属：遭遇近身强攻或迎面飞行道具时，用 2 技 10f 无敌瞬步留影或 8f 无敌换影躲招反打
+      if (profile.proTactics) {
+        const projNear = world.projectiles.some(
+          (p) =>
+            p.ownerSlot !== slot &&
+            Math.abs(p.z - ai.z) <= toFp(48) &&
+            Math.abs(p.x - ai.x) <= toFp(145) &&
+            (ai.x - p.x) * p.facing >= -toFp(24)
+        );
+        if ((threat.threatening && absDx <= toFp(165)) || projNear) {
+          if ((j?.life ?? 0) > 0 && (j?.life ?? 0) < 280) {
+            return tapAction(ai, InputBit.SKILL2);
+          }
+          if ((j?.life ?? 0) === 0 && ai.skill2CooldownFrames === 0) {
+            return (projNear ? faceBits : awayBits) | tapAction(ai, InputBit.SKILL2);
+          }
+        }
+      }
+      // 3) 换影后 1.5s 内立刻近身直出「勾月 → 挑月」快速回豆
+      if ((j?.swapFrames ?? 0) > 0 && !oppInvuln && !oppGuarding && absDx <= toFp(150) && absDz <= toFp(42)) {
+        return faceBits | tapAction(ai, InputBit.ATTACK);
+      }
+      // 4) 武神/霸主专属：镜影贴着落单对手且本体较远时主动换影突袭
+      if (profile.proTactics && j && j.life > 0 && j.life < 260 && !oppInvuln && !oppGuarding && opp.state !== 'ATTACK') {
+        const mirDx = Math.abs(opp.x - j.x);
+        const mirDz = Math.abs(opp.z - j.z);
+        if (mirDx <= toFp(120) && mirDz <= toFp(48) && absDx >= toFp(140)) {
+          return tapAction(ai, InputBit.SKILL2);
+        }
+      }
+      // 5) 三段斩窗口内优先追刀打满，近身先留影再双镰夹击
+      if (!oppInvuln && !oppGuarding && absDz <= toFp(52) && absDx <= toFp(170)) {
+        if (j?.window && ai.skill1CooldownFrames === 0) {
+          return faceBits | tapAction(ai, InputBit.SKILL1);
+        }
+        if (ai.skill1CooldownFrames === 0 && alignedZ && absDx <= toFp(150)) {
+          if ((j?.life ?? 0) > 0) return faceBits | tapAction(ai, InputBit.SKILL1);
+          if (ai.skill2CooldownFrames === 0) return faceBits | tapAction(ai, InputBit.SKILL2);
+        }
       }
     }
     // 9.35 泰迪专属博弈：中距飞竹困敌（武神优先 1 技竹牢接 2 技「踏竹」连携！）+ 贴脸被攻时炸气开霸体反打！

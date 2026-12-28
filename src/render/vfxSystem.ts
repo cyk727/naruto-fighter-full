@@ -60,12 +60,63 @@ export class VfxSystem {
             color:'#ffe59b',life:24,maxLife:24,scale:1,
           });
           break;
-        case 'HEAL':
+        case 'HEAL': {
+          const hx = fromFp(ev.x);
+          const hz = fromFp(ev.z);
+          const hy = fromFp(ev.y);
+          const healCount = isMobileDevice ? 5 : 10;
+          for (let i = 0; i < healCount; i++) {
+            const angle = (Math.PI * 2 * i) / healCount;
+            this.particles.push({
+              x: hx + Math.cos(angle) * 18,
+              z: hz,
+              y: hy - 20 + (i % 3) * 10,
+              vx: Math.cos(angle) * 1.4,
+              vy: 2.2 + (i % 3) * 0.9,
+              size: 4.5,
+              color: i % 2 === 0 ? '#86efac' : '#fde047',
+              life: 26,
+              maxLife: 26,
+            });
+          }
           this.texts.push({
-            x:fromFp(ev.x),z:fromFp(ev.z),y:fromFp(ev.y)+66,
+            x:hx,z:hz,y:hy+66,
             text:'+'+ev.amount,color:'#90ffae',life:42,maxLife:42,scale:1.15,
           });
           break;
+        }
+        case 'GUARD_SUCCESS': {
+          const gx = fromFp(ev.x);
+          const gz = fromFp(ev.z);
+          const gy = fromFp(ev.y);
+          const isMaodie = fighters?.[ev.slot]?.ninjaId === 'maodie';
+          const guardCount = isMobileDevice ? 6 : 12;
+          for (let i = 0; i < guardCount; i++) {
+            const angle = (Math.PI * 2 * i) / guardCount;
+            this.particles.push({
+              x: gx,
+              z: gz,
+              y: gy,
+              vx: Math.cos(angle) * 4.2,
+              vy: Math.sin(angle) * 4.2,
+              size: 4.5,
+              color: i % 2 === 0 ? '#fde047' : '#fffbeb',
+              life: 16,
+              maxLife: 16,
+            });
+          }
+          this.texts.push({
+            x: gx,
+            z: gz,
+            y: gy + 56,
+            text: isMaodie ? '护食反击!' : '格挡!',
+            color: '#fde047',
+            life: 32,
+            maxLife: 32,
+            scale: 1.15,
+          });
+          break;
+        }
         case 'HIT': {
           const x = fromFp(ev.x);
           const z = fromFp(ev.z);

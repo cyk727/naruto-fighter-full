@@ -55,9 +55,9 @@ export const WAKEUP_FRAMES = 18;
 /** 起身保护无敌总帧数：18 帧起身硬直 + 66 帧（1.1 秒）可自由走位无敌，足够倒地一方彻底拉开安全距离 */
 export const WAKEUP_INVULN_FRAMES = 84;
 
-/** 黄/红保（防无限连保护）阈值：适配 20000 基准血量，单套连击约 29% 血量触发红保 */
-export const PROTECTION_DAMAGE_THRESHOLD = 5800; // 单套连击累计掉血 5800 触发红保
-export const PROTECTION_HIT_THRESHOLD = 12; // 单套连击达到 12 Hit 触发红保
+/** 黄/红保（防无限连保护）阈值：适配 20000 基准血量，单套连击约 33% 血量触发红保，允许丝滑多套普攻衔接同时杜绝无限连 */
+export const PROTECTION_DAMAGE_THRESHOLD = 6600; // 单套连击累计掉血 6600 触发红保
+export const PROTECTION_HIT_THRESHOLD = 15; // 单套连击达到 15 Hit 触发红保
 export const PROTECTION_INVULN_FRAMES = 84; // 保护落地无敌帧
 
 /** 地面掉落武器（如拾柒掷出的短刀）机制常量 */

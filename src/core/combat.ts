@@ -107,6 +107,10 @@ export function hasSuperArmor(fighter: FighterEntity, config: NinjaConfig): bool
   if (fighter.state === 'ATTACK' && fighter.currentMove) {
     // 红眼狂暴期间攻击附带霸体
     if (fighter.berserkFrames > 0) return true;
+    // 耄耋二技能「这碗我的」仅在格挡触发反击挥爪阶段附带霸体，未触发低头干饭阶段可被打断
+    if (fighter.ninjaId === 'maodie' && fighter.currentMove === 'SKILL2' && !fighter.moveGrantedGuardChakra) {
+      return false;
+    }
     const move = config.moves[fighter.currentMove];
     return move ? isFighterInWindow(fighter, move, move.superArmorWindow) : false;
   }
@@ -271,8 +275,10 @@ function applyHitToDefender(
   const armored = payload.isGrab || payload.breaksArmor ? false : hasSuperArmor(defender, defenderConfig);
 
   // 连击伤害补正（每多 1 Hit 衰减 8%，保底 40%）+ 红眼狂暴/觉醒增伤 + 牢大双强化普攻叠加增伤
-  const nextCombo = armored ? defender.comboCount : defender.comboCount + 1;
-  const scalePct = Math.max(40, 100 - Math.max(0, nextCombo - 1) * 8);
+  // 镜影分身追加斩（echoOnly）不计入连击衰减与 12-Hit 红保计数，避免分身反噬本体伤害或白送对手红保
+  const echoNoScale = Boolean(payload.echoOnly);
+  const nextCombo = (armored || echoNoScale) ? defender.comboCount : defender.comboCount + 1;
+  const scalePct = echoNoScale ? 100 : Math.max(40, 100 - Math.max(0, nextCombo - 1) * 8);
   const armorPct = armored ? 75 : 100;
   const berserkPct = attacker.berserkFrames > 0 ? BERSERK_DAMAGE_PCT : 100;
   const stackPct =

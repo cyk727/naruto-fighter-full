@@ -47,7 +47,7 @@ export function beginMirrorAction(f:FighterEntity, foe:FighterEntity, slot:MoveS
       f.x=j.x; f.z=j.z;
       j.swapFrames=90;
       j.life=0;
-      f.invulnFrames=Math.max(4,f.invulnFrames);
+      f.invulnFrames=Math.max(8,f.invulnFrames);
     } else {
       j.mirrorPaid=false;
       j.x=f.x; j.z=f.z; j.life=MIRROR_TIME;
@@ -55,7 +55,7 @@ export function beginMirrorAction(f:FighterEntity, foe:FighterEntity, slot:MoveS
       const distance=toFp(dx && dz ? 74 : 105);
       f.x=clampInt(f.x+(dx || (dz ? 0 : f.facing))*distance,ARENA_MIN_X,ARENA_MAX_X);
       f.z=clampInt(f.z+dz*distance,ARENA_MIN_Z,ARENA_MAX_Z);
-      f.invulnFrames=Math.max(7,f.invulnFrames);
+      f.invulnFrames=Math.max(10,f.invulnFrames);
     }
     f.facing=foe.x>=f.x?1:-1;
     return;

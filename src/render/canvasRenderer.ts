@@ -7,6 +7,7 @@ import { advanceStride, stridePhase } from './stride';
 import { getEmoteDef, type EmoteId } from '../content/emotes';
 import { getIntroBanter, getVictoryBanter } from '../content/fighterBanter';
 import {drawBoheMoveVisual} from './fighters/bohe';
+import {drawMaodieMoveVisual} from './fighters/maodie';
 import {drawSikongMoveVisual,drawThunderOrbProjectile} from './fighters/sikong';
 import {drawBambooGrove,drawBambooCageOverlay,drawBambooSpearProjectile,drawTaidiMoveVisual} from './fighters/taidi';
 import {drawBasketballProjectile,drawXiaoheiziMoveVisual} from './fighters/xiaoheizi';
@@ -651,7 +652,12 @@ export class CanvasRenderer {
         const end = move.hitboxes.at(-1)?.endFrame ?? start+5;
         const quick=/^MINT_CLAW|^MINT_DASH_RUSH|^DAGGER_|^PUPPY_|^CLAW_|^TAIL_SWEEP|^DASH/.test(move.visualStyle);
         const bearFX=/^(BURROW_|CAP_|DOG_ARMY_)/.test(move.visualStyle);
-        if (cfg.appearance!=='JINGEN' && cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
+        if (cfg.appearance==='MAODIE') {
+          ctx.save();
+          const fxTime=drawingFrame(move,Math.max(0,f.stateFrame-1+interp));
+          drawMaodieMoveVisual(ctx,move.id,fxTime,f.moveGrantedGuardChakra);
+          ctx.restore();
+        } else if (cfg.appearance!=='JINGEN' && cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
           ctx.save();
           if (move.visualStyle==='DAGGER_EMPOWERED' && f.moveHitIds.length) ctx.globalAlpha*=.28;
           if (quick) ctx.globalAlpha*=Math.min(1,(end+4-f.stateFrame)/4);
@@ -701,7 +707,7 @@ export class CanvasRenderer {
       cfg.appearance === 'GOUJUN_BEAR' || cfg.appearance === 'GOUDIE_PUPPY' ||
       cfg.appearance === 'WAIGUA_PUPPY' ||
       cfg.appearance === 'WANZI_PUPPY' || cfg.appearance === 'GOUYE_PUPPY' || cfg.appearance === 'HAHA_PUPPY';
-    const ty=sy-(isPuppy?116:cfg.appearance==='BOHE_CAT'?118:cfg.appearance==='TAIDI_PANDA'?132:cfg.appearance==='NAIWA_FROG'?139:cfg.appearance==='XIAOHEIZI_KUN'?(move?.id==='ULTIMATE'?155:130):166);
+    const ty=sy-(isPuppy?116:cfg.appearance==='BOHE_CAT'||cfg.appearance==='MAODIE'?118:cfg.appearance==='TAIDI_PANDA'?132:cfg.appearance==='NAIWA_FROG'?139:cfg.appearance==='XIAOHEIZI_KUN'?(move?.id==='ULTIMATE'?155:130):166);
     if(!isMobileDevice){ctx.shadowColor='#020d20';ctx.shadowBlur=5;}
     ctx.fillText('P'+(f.slot+1)+(this.showDebugBoxes?' '+stateLabel:''),sx,ty);
     ctx.beginPath();ctx.moveTo(sx-4,ty+3);ctx.lineTo(sx+4,ty+3);ctx.lineTo(sx,ty+7);ctx.fill();

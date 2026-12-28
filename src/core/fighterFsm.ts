@@ -158,10 +158,12 @@ function startMove(
   bits = 0
 ): void {
   const j=fighter.jingen;
+  let swapSlide=false;
   // Resolve the shortcut at execution, including a press buffered during swap.
   if(j && slot==='A1' && j.swapFrames>0){
     slot='A3';
     j.swapFrames=0;
+    swapSlide=true;
   }
   if(j)j.hooked=slot==='A4' && fighter.currentMove==='A3' && j.bodyHit;
   if(j && slot==='SKILL1' && j.window>0)slot=j.stage===1?'SKILL1_B':'SKILL1_C';
@@ -183,6 +185,12 @@ function startMove(
   fighter.bufferedFacing = 0;
   fighter.vx = 0;
   fighter.vz = 0;
+  if (swapSlide) {
+    const gapX = (opponent.x - fighter.x) * fighter.facing;
+    if (gapX > toFp(48) && gapX <= toFp(210)) {
+      fighter.vx = fighter.facing * clampInt(gapX - toFp(46), 0, toFp(10));
+    }
+  }
 
   if (slot === 'A_EMPOWERED') {
     // 若同时持有「大招强化普攻」与「技能强化普攻」，触发双层叠加增伤，并消耗技能层（大招层在觉醒期内持续保留供下次技能再叠！）
@@ -719,6 +727,34 @@ export function stepFighterFSM(
       if(move.visualStyle==='FROG_LAUGH'){
         const wave=move.hitboxes.findIndex(h=>h.startFrame===fighter.stateFrame)
         if(wave>=0)world.events.push({type:'LAUGH_WAVE',wave})
+      }
+      if (fighter.ninjaId === 'maodie' && moveSlot === 'SKILL2') {
+        if (fighter.moveGrantedGuardChakra && fighter.stateFrame >= 16 && fighter.stateFrame <= 18) {
+          const gapX = (opponent.x - fighter.x) * fighter.facing;
+          if (gapX > toFp(56) && gapX <= toFp(260)) {
+            fighter.vx = fighter.facing * clampInt(gapX - toFp(56), 0, toFp(16));
+            fighter.vz = clampInt(opponent.z - fighter.z, -toFp(4), toFp(4));
+          } else if (fighter.stateFrame === 17) {
+            fighter.vx = fighter.facing * toFp(6.5);
+          }
+        } else if (!fighter.moveGrantedGuardChakra && fighter.stateFrame === 18) {
+          const healAmt = Math.min(fighter.maxHp - fighter.hp, 1850);
+          if (healAmt > 0) {
+            fighter.hp += healAmt;
+            world.events.push({
+              type: 'HEAL',
+              slot: fighter.slot,
+              x: fighter.x,
+              z: fighter.z,
+              y: fighter.y + toFp(72),
+              amount: healAmt,
+            });
+          }
+          fighter.skill2CooldownFrames = Math.max(
+            0,
+            fighter.skill2CooldownFrames - Math.round(3.0 * FIXED_FPS)
+          );
+        }
       }
 
       // Brake on contact so the follow-up remains in front. Only spend

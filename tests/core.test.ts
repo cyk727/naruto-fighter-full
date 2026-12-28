@@ -20,6 +20,7 @@ import { WAIGUA_PUPPY_CONFIG } from '../src/content/fighters/waiguaPuppy';
 import { WANZI_PUPPY_CONFIG } from '../src/content/fighters/wanziPuppy';
 import {
   AI_DIFFICULTY_LIST,
+  PROTECTION_DAMAGE_THRESHOLD,
   SCROLL_LIST,
   SUB_COOLDOWN_FRAMES,
   computeAiInput,
@@ -125,7 +126,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     world.fighters[0].x = toFp(500);
     world.fighters[1].x = toFp(540);
     world.fighters[1].comboCount = 6;
-    world.fighters[1].comboDamage = 5600;
+    world.fighters[1].comboDamage = PROTECTION_DAMAGE_THRESHOLD - 200;
     world.fighters[1].state = 'HITSTUN';
     world.fighters[1].hitstunFrames = 30;
 
@@ -316,13 +317,13 @@ describe('狗爹（小时候）专属战斗机制', () => {
     expect(wMiss.fighters[0].state).toBe('IDLE');
   });
 
-  it('3技能触发红眼狂暴：赋予510帧（8.5秒）狂暴与开启霸体、移速与伤害提升且技能CD翻倍冷却', () => {
+  it('3技能触发红眼狂暴：赋予588帧（9.8秒）狂暴与开启霸体、移速与伤害提升且技能CD翻倍冷却', () => {
     const world = createInitialWorld(GOUDIE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
     world.fighters[0].chakra = 4;
     world.fighters[0].skill1CooldownFrames = 200;
 
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
-    expect(world.fighters[0].berserkFrames).toBe(510);
+    expect(world.fighters[0].berserkFrames).toBe(588);
     expect(world.fighters[0].scrollArmorFrames).toBeGreaterThanOrEqual(80);
     expect(world.events.some((e) => e.type === 'BERSERK_START')).toBe(true);
 
