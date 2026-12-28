@@ -405,11 +405,14 @@ export interface FighterEntity {
   prevInputBits: number;
   stopPresses: number;
   autoRepeatDelay: number;
+  /** 本次施放招式的唯一确定性编号（供多发飞行道具共享单次最多回 1 豆上限） */
+  moveCastId?: number;
 }
 
 export interface ProjectileEntity {
   ballMode?: 'return'|'fire';
   id: number;
+  castId?: number;
   ownerSlot: PlayerSlot;
   kind: ProjectileKind;
   x: number;

@@ -161,6 +161,9 @@ function advanceNextTeamRound(
   world.roundNumber += 1;
   world.roundTimerFrames = ROUND_TIME_FRAMES;
   world.hitstopFrames = 0;
+  if (world.openingFrames > 0) {
+    world.openingFrames = world.frame + OPENING_FRAMES;
+  }
 
   // 清空上一小局残留物（飞行道具、木桩、掉落刀、地面裂痕、驻场小狗）
   world.projectiles = [];

@@ -1,3 +1,4 @@
+import { OPENING_FRAMES } from '../core/constants';
 import type { NinjaConfig, PlayerSlot, WorldState } from '../core/types';
 import { drawPortrait } from '../render/hudRenderer';
 
@@ -136,7 +137,12 @@ export class MatchStatsTracker {
 
     return {
       winnerSlot: winner,
-      durationSec: Math.max(1, Math.round((world.frame - world.openingFrames) / 60)),
+      durationSec: Math.max(
+        1,
+        Math.round(
+          (world.frame - (world.openingFrames > 0 ? OPENING_FRAMES * world.roundNumber : 0)) / 60
+        )
+      ),
       totalRounds: world.roundNumber,
       isTeam3v3,
       isUrf: world.matchRule === 'URF',

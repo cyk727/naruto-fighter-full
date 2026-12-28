@@ -259,25 +259,31 @@ describe('狗爹（小时候）专属战斗机制', () => {
     SHIQI_YOUNG_CONFIG,
   ];
 
-  it('1技能同时召唤歪瓜与丸子双线冲锋并命中敌人', () => {
+  it('1技能同时召唤歪瓜与丸子双线冲锋并命中敌人，且单次释放最多只获取1颗奥义豆', () => {
     const world = createInitialWorld(GOUDIE_PUPPY_CONFIG, SHIQI_YOUNG_CONFIG);
     world.fighters[0].x = toFp(420);
-    world.fighters[1].x = toFp(620);
+    world.fighters[1].x = toFp(560);
+    world.fighters[0].chakra = 0;
 
     const spawned: string[] = [];
+    let hits = 0;
     stepWorld(world, { p1: InputBit.SKILL1, p2: InputBit.NONE }, PAIR);
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 45; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
       for (const ev of world.events) {
         if (ev.type === 'PROJECTILE_SPAWN') {
           spawned.push(ev.kind);
+        } else if (ev.type === 'HIT' && ev.attackerSlot === 0) {
+          hits += 1;
         }
       }
     }
 
     expect(spawned).toContain('PUPPY_WAIGUA');
     expect(spawned).toContain('PUPPY_WANZI');
+    expect(hits).toBeGreaterThanOrEqual(2);
     expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp);
+    expect(world.fighters[0].chakra).toBe(1);
   });
 
   it('2技能尾巴抓取命中时触发尾巴缠绕强控，未命中则无后续控制', () => {

@@ -176,6 +176,7 @@ function startMove(
   fighter.currentMove = slot;
   if(j) beginMirrorAction(fighter,opponent,slot,bits);
   fighter.moveHitIds = [];
+  fighter.moveCastId = world.nextEntityId++;
   fighter.moveGrantedChakra = false;
   fighter.moveGrantedGuardChakra = false;
   fighter.bufferedMove = null;
@@ -848,6 +849,7 @@ export function stepFighterFSM(
             }
             world.projectiles.push({
               id: world.nextEntityId++,
+              castId: fighter.moveCastId,
               ownerSlot: fighter.slot,
               kind: p.kind,
               x: spawnX,
@@ -862,7 +864,7 @@ export function stepFighterFSM(
               hitsRemaining: p.maxHits,
               hitCooldownFrames: 0,
               hitIntervalFrames: p.hitIntervalFrames,
-              grantedChakra: false,
+              grantedChakra: fighter.moveGrantedChakra,
               damage: p.damage,
               hitstunFrames: p.hitstunFrames,
               hitstopFrames: p.hitstopFrames,

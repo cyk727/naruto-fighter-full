@@ -615,7 +615,19 @@ export function resolveCombatCollisions(
         proj.hitCooldownFrames = proj.hitIntervalFrames;
         proj.hasHitAnyTarget = true;
         const shouldGrant = !proj.grantedChakra && proj.chakraGain > 0;
-        if (shouldGrant) proj.grantedChakra = true;
+        if (shouldGrant) {
+          proj.grantedChakra = true;
+          if (proj.castId !== undefined) {
+            for (const sibling of world.projectiles) {
+              if (sibling.ownerSlot === proj.ownerSlot && sibling.castId === proj.castId) {
+                sibling.grantedChakra = true;
+              }
+            }
+            if (attacker.moveCastId === proj.castId) {
+              attacker.moveGrantedChakra = true;
+            }
+          }
+        }
 
         // 投掷主武器命中敌人时：短刀直接收回手中，不进入无刀状态
         if (proj.isWeaponThrow) {

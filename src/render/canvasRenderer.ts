@@ -384,6 +384,34 @@ export class CanvasRenderer {
     }
     ctx.restore();
 
+    // 1P 脚下蓝圈 / 2P 脚下红圈（清晰区分双方站位，镜像局也能一眼认出自己）
+    if (f.state !== 'KO') {
+      const isP1 = f.slot === 0;
+      const ringScale = Math.max(0.62, shadowScale);
+      const rx = 44 * ringScale;
+      const ry = 13.5 * ringScale;
+      ctx.save();
+      ctx.translate(sx, groundY);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = isP1 ? 'rgba(56, 189, 248, 0.16)' : 'rgba(248, 113, 113, 0.16)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = isP1 ? 'rgba(56, 189, 248, 0.92)' : 'rgba(248, 113, 113, 0.92)';
+      if (!isMobileDevice) {
+        ctx.shadowColor = isP1 ? '#0ea5e9' : '#ef4444';
+        ctx.shadowBlur = 10;
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx * 0.78, ry * 0.78, 0, 0, Math.PI * 2);
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = isP1 ? 'rgba(186, 230, 253, 0.65)' : 'rgba(254, 202, 202, 0.65)';
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.save();
 
     if (f.invulnFrames > 0) {

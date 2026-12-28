@@ -52,12 +52,13 @@ export const SUB_LOG_LIFETIME_FRAMES = 54; // 替身木桩留场帧数
 
 export const KNOCKDOWN_BASE_FRAMES = 32;
 export const WAKEUP_FRAMES = 18;
-export const WAKEUP_INVULN_FRAMES = 28;
+/** 起身保护无敌总帧数：18 帧起身硬直 + 66 帧（1.1 秒）可自由走位无敌，足够倒地一方彻底拉开安全距离 */
+export const WAKEUP_INVULN_FRAMES = 84;
 
 /** 黄/红保（防无限连保护）阈值：适配 20000 基准血量，单套连击约 29% 血量触发红保 */
 export const PROTECTION_DAMAGE_THRESHOLD = 5800; // 单套连击累计掉血 5800 触发红保
 export const PROTECTION_HIT_THRESHOLD = 12; // 单套连击达到 12 Hit 触发红保
-export const PROTECTION_INVULN_FRAMES = 55; // 保护落地无敌帧
+export const PROTECTION_INVULN_FRAMES = 84; // 保护落地无敌帧
 
 /** 地面掉落武器（如拾柒掷出的短刀）机制常量 */
 export const GROUND_WEAPON_LIFETIME_FRAMES = 12 * FIXED_FPS; // 12 秒未捡起自动飞回，避免死锁

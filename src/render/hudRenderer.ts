@@ -1,5 +1,5 @@
 import { outbound } from '../core/basketball';
-import { FIXED_FPS, MAX_CHAKRA, SUB_CHAKRA_COST } from '../core/constants';
+import { FIXED_FPS, MAX_CHAKRA, OPENING_FRAMES, SUB_CHAKRA_COST } from '../core/constants';
 import { readyLink } from '../core/skillChains';
 import { reachableDagger } from '../core/dagger';
 import { getScrollDef } from '../core/scrolls';
@@ -500,7 +500,8 @@ function drawOpening(ctx: CanvasRenderingContext2D, world: WorldState, w: number
   const left = world.openingFrames - world.frame;
   const live = left <= 0;
   if (left <= -24) return;
-  const age = live ? -left : world.frame % FIXED_FPS;
+  const elapsed = OPENING_FRAMES - left;
+  const age = live ? -left : ((elapsed % FIXED_FPS) + FIXED_FPS) % FIXED_FPS;
   const scale = 1 + .2 * Math.max(0, 1 - age / 10) ** 2;
   ctx.save();
   ctx.translate(w / 2, h * .41);
