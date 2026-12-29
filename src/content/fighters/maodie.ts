@@ -32,7 +32,7 @@ export const MAODIE_CONFIG:NinjaConfig={
     hitstopFrames:5,launchY:7.4,knockbackX:5.8,chakraGain:1,hitsGrounded:true,
     applySlowFrames:Math.round(2.0*FIXED_FPS)})]}),
   SKILL2:pacedSkill({id:'SKILL2',name:'二技能·这碗我的',visualStyle:'MINT_CLAW',totalFrames:32,
-   cooldownFrames:Math.round(7.0*FIXED_FPS),chakraCost:0,motions:[],
+   cooldownFrames:Math.round(9.0*FIXED_FPS),chakraCost:0,motions:[],
    guardWindow:{startFrame:2,endFrame:16},
    superArmorWindow:{startFrame:16,endFrame:25},
    cancelWindow:{startFrame:24,endFrame:30,nextMoves:['SKILL1','A1','ULTIMATE']},

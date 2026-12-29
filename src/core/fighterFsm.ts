@@ -791,7 +791,7 @@ export function stepFighterFSM(
             fighter.vx = fighter.facing * toFp(6.5);
           }
         } else if (!fighter.moveGrantedGuardChakra && fighter.stateFrame === 18) {
-          const healAmt = Math.min(fighter.maxHp - fighter.hp, 1850);
+          const healAmt = Math.min(fighter.maxHp - fighter.hp, 1400);
           if (healAmt > 0) {
             fighter.hp += healAmt;
             world.events.push({

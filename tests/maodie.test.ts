@@ -31,14 +31,22 @@ it('哈气逼退并附带震慑减速',()=>{
 it('护食未触发不会空放反击，而是干饭回血并缩减冷却',()=>{
  const {a,hits,heals,cdAfterEat}=duel(B.SKILL2,0,180,15000);
  expect(hits).toHaveLength(0);
- expect(heals).toEqual([1850]);
- expect(a.hp).toBe(16850);
- // 原冷却 7.0s (420f)，干饭缩减 3.0s (180f) 后第 22 帧剩余应小于 4.2s
- expect(cdAfterEat).toBeLessThan(Math.round(4.2*FIXED_FPS));
+ expect(heals).toEqual([1400]);
+ expect(a.hp).toBe(16400);
+ expect(cdAfterEat).toBe(6*FIXED_FPS-22);
+});
+it('干饭回血不溢出，满血时不产生治疗事件',()=>{
+ const hp=getNinjaConfig('maodie').maxHp;
+ const result=duel(B.SKILL2,0,180,hp-120);
+ expect(result.a.hp).toBe(hp);
+ expect(result.heals).toEqual([120]);
+ expect(duel(B.SKILL2,0,180,hp).heals).toEqual([]);
 });
 it('格挡后仅反击一次且不受伤',()=>{
  const {a,hits,heals}=duel(B.SKILL2,B.ATTACK,65,15000);
  expect(a.hp).toBe(15000);
+ expect(getNinjaConfig('maodie').moves.SKILL2.cooldownFrames).toBe(9*FIXED_FPS);
+ expect(a.skill2CooldownFrames).toBeGreaterThan(6*FIXED_FPS);
  expect(heals).toHaveLength(0);
  expect(hits).toEqual([2380]);
 });

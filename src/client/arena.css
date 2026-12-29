@@ -257,6 +257,7 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 .art.goudie_adult,.face.goudie_adult{background-image:url('/assets/fighters/goudie-adult-bust.png');background-repeat:no-repeat}
 .art:is(.goudie_adult,.goudie_prince){background-size:0 0;mask-image:none;pointer-events:none}
 .art:is(.goudie_adult,.goudie_prince)::before{content:"";position:absolute;inset:11% -10% 0;background:inherit;background-size:100% auto;background-position:center top;mask-image:linear-gradient(black 65%,transparent 100%)}
+.art.goudie_adult::before{inset:10% 11% 0 -8%}
 .face.goudie_adult{background-size:189% auto;background-position:center top}
 #one .art.goudie_adult{transform:scaleX(-1)}
 #two .art.goudie_adult{transform:none}
