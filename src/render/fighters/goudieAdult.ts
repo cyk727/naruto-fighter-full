@@ -1,3 +1,5 @@
+import { GOUDIE_ADULT_CONFIG } from '../../content/fighters/goudieAdult';
+import {huskyStride,handoff} from './goudieMotion';
 import { drawingFrame } from '../../content/attackTempo';
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef } from '../../core/types';
@@ -101,27 +103,33 @@ const gdaTracks: Tracks = {
   A1: [
     [0, 20, -2, 0, -4, 0.96],
     [2, 20, -4, 0, -5, 0.95],
+    [3, 4, 2, 1, 0, 0.985],
     [4, 5, 10, 3, 5, 1.03],
     [8, 21, 9, 4, 4, 1.03],
-    [12, 20, 3, 1, 1, 0.99],
+    [11, 8, 6, 2, 2, 1],
+    [13, 20, 2, 0, 0, 0.98],
     [15, 4, 0, 0, 0, 1],
   ],
   // ② 下劈斩（↓）
   A2: [
     [0, 21, 3, 2, 2, 1.01],
     [2, 6, -3, 3, -5, 1.02],
-    [5, 6, 9, 1, 6, 0.99],
+    [5, 6, 8, 2, 5, 1],
+    [7, 7, 11, 1, 7, 0.98],
     [9, 22, 11, 0, 8, 0.94],
     [13, 22, 6, 0, 4, 0.97],
+    [15, 20, 2, 0, 1, .98],
     [17, 4, 0, 0, 0, 1],
   ],
   // ③ 疾风前刺（→）
   A3: [
     [0, 22, 4, 0, 3, 0.96],
     [2, 25, -5, 0, -6, 0.95],
+    [4, 8, 6, 1, 2, .99],
     [5, 7, 14, 2, 7, 1.01],
     [10, 23, 13, 1, 6, 1.0],
     [15, 20, 5, 0, 2, 0.98],
+    [17, 31, 2, 0, 1, .99],
     [19, 4, 0, 0, 0, 1],
   ],
   // ④ 急速连斩（≡，两段高频连击）
@@ -151,10 +159,11 @@ const gdaTracks: Tracks = {
     [3, 10, 12, 3, 10, 0.98],
     [8, 10, 16, 4, 11, 0.98],
     [12, 26, 12, 1, 6, 0.94],
-    [14, 26, 4, 0, -4, 0.94],
+    [14, 16, 2, 0, -3, 0.96],
     [16, 27, -10, 3, -9, 1.01],
     [21, 27, -12, 2, -8, 1.0],
     [24, 29, -4, 0, -2, 0.97],
+    [26, 20, -1, 0, 0, .99],
     [27, 4, 0, 0, 0, 1],
   ],
   // 2技能·狂岚乱舞（向前冲锋，后乱舞）
@@ -167,6 +176,7 @@ const gdaTracks: Tracks = {
     [20, 29, 14, 3, 8, 0.97],
     [24, 9, 16, 9, 5, 1.05],
     [28, 30, 10, 1, 4, 0.96],
+    [30, 20, 3, 0, 1, .98],
     [31, 4, 0, 0, 0, 1],
   ],
   // 3技能（奥义）·绕敌绝影阵（以敌人为中心，画圈）
@@ -305,14 +315,7 @@ export function drawGoudieAdult(
       tilt = 1.4 - 0.7 * Math.cos(phase * 4 * Math.PI);
       height = 1 - 0.008 * Math.cos(phase * 4 * Math.PI);
     } else {
-      const fallbackCycle = [0, 17, 2, 19, 0, 17, 2, 3];
-      const stepIdx = Math.floor(phase * fallbackCycle.length) % fallbackCycle.length;
-      pose = fallbackCycle[stepIdx];
-      const bounce = 1 - Math.cos(phase * 4 * Math.PI);
-      lift = 0.8 + 2.2 * bounce;
-      x = weightShift(phase, 0, 1.2, 0, -1.4);
-      tilt = 1.6 - 0.8 * Math.cos(phase * 4 * Math.PI);
-      height = 1 - 0.009 * Math.cos(phase * 4 * Math.PI);
+      ({pose,x,lift,tilt,height}=huskyStride(phase,false));
     }
   } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
     pose = 14;
@@ -397,7 +400,7 @@ export function drawGoudieAdult(
     { ...body, span: poseRect(body.id)[3] * scale },
     m?.hitboxes[0]?.startFrame
   );
-  ({ id: pose, x, lift, tilt, height } = joined);
+  ({ id: pose, x, lift, tilt, height } = handoff(f,m,time,interp,joined));
 
   const useRun = pose >= 32 && hasRunSheet;
   const useFlow = !useRun && pose >= 16 && pose < 32 && Boolean(flow?.image.width);
@@ -419,26 +422,24 @@ export function drawGoudieAdult(
   // 1 技折返冲刺时叠加一抹苍蓝高速残影，突出折返瞬移感
   if (m?.id === 'SKILL1' && f.state === 'ATTACK' && ((tFrac >= 3 && tFrac <= 12) || (tFrac >= 15 && tFrac <= 23))) {
     const dir = tFrac < 14 ? -1 : 1;
-    for (let g = 1; g <= 2; g++) {
-      c.save();
-      c.globalAlpha *= 0.34 - g * 0.1;
-      c.translate(x + footPivot * scale + dir * g * 24, -lift);
-      c.scale(1 / Math.sqrt(height), height);
-      c.translate(0, -dh * 0.5);
-      c.rotate((tilt * Math.PI) / 180);
-      c.drawImage(
-        image,
-        (sx - pad) * ratio,
-        (sy - pad) * ratio,
-        (w + pad * 2) * ratio,
-        (h + pad * 2) * ratio,
-        -dw / 2,
-        -dh / 2 + pad * scale,
-        dw,
-        dh
-      );
-      c.restore();
-    }
+    c.save();
+    c.globalAlpha *= 0.14 * Math.sin(Math.PI * (tFrac < 14 ? (tFrac-3)/9 : (tFrac-15)/8));
+    c.translate(x + footPivot * scale + dir * 16, -lift);
+    c.scale(1 / Math.sqrt(height), height);
+    c.translate(0, -dh * 0.5);
+    c.rotate((tilt * Math.PI) / 180);
+    c.drawImage(
+      image,
+      (sx - pad) * ratio,
+      (sy - pad) * ratio,
+      (w + pad * 2) * ratio,
+      (h + pad * 2) * ratio,
+      -dw / 2,
+      -dh / 2 + pad * scale,
+      dw,
+      dh
+    );
+    c.restore();
   }
 
   c.imageSmoothingEnabled = true;
@@ -579,7 +580,7 @@ export function drawGoudieAdultUltOverlay(
   const ga = f.goudieAdult;
   if (!ga || f.state !== 'ATTACK' || f.currentMove !== 'ULTIMATE') return;
 
-  const frame = Math.max(0, f.stateFrame - 1 + interp);
+  const frame = drawingFrame(GOUDIE_ADULT_CONFIG.moves.ULTIMATE, Math.max(0, f.stateFrame - 1 + interp));
   const cx = fromFp(ga.ultCenterX) - camX;
   const cy = groundBaseY + fromFp(ga.ultCenterZ);
 
@@ -617,7 +618,7 @@ export function drawGoudieAdultUltOverlay(
     }
   }
 
-  // 2. 狗爹（成年）本体 + 4 道苍蓝残影高速绕敌椭圆画圈飞驰！（第 8~42 帧）
+  // 2. 狗爹（成年）本体 + 单道淡影高速绕敌椭圆画圈飞驰！（第 8~42 帧）
   if (frame >= 8 && frame < 42 && base.image.width) {
     const p = (frame - 8) / 34;
     const rx = 138 - p * 44;
@@ -627,16 +628,16 @@ export function drawGoudieAdultUltOverlay(
     const dw = sw * scale;
     const dh = sh * scale;
 
-    // 先画 4 个拖尾残影，再画最前面的高速本体
-    for (let trail = 4; trail >= 0; trail--) {
-      const tp = Math.max(0, p - trail * 0.022);
-      const ang = tp * Math.PI * 2 * 3.5; // 狂飙 3.5 圈！
+    // One silhouette and a tapered orbit trail keep the strike readable.
+    for (let trail = 1; trail >= 0; trail--) {
+      const tp = Math.max(0, p - trail * 0.011);
+      const ang = (tp - .055 * Math.sin(tp * Math.PI * 2)) * Math.PI * 3;
       const ox = Math.cos(ang) * rx;
       const oy = Math.sin(ang) * ry;
       const tangentX = -Math.sin(ang);
       const faceDir = tangentX >= 0 ? 1 : -1;
       const depthScale = 0.88 + Math.sin(ang) * 0.14;
-      const alpha = trail === 0 ? 0.98 : Math.max(0.14, 0.52 - trail * 0.1);
+      const alpha = trail === 0 ? 0.98 : 0.16 * Math.sin(Math.PI*p);
 
       ctx.save();
       ctx.translate(ox, oy);

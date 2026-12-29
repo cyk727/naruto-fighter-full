@@ -12,7 +12,7 @@ const portraits:Record<string,number[]> = {
 };
 const newcomers:Record<string,HTMLImageElement>={}
 if(typeof Image!=='undefined'){
-  for(const [id,url] of Object.entries({goudie_prince:'/assets/fighters/goudie_prince.jpg',goudie_adult:'/assets/fighters/goudie_adult.jpg',ck_sword:'/assets/fighters/ck-sword-bust.png',maodie:'/assets/MAODIE.png',jingen:'/assets/fighters/jingen-scythe.png',taidi_panda:'/assets/fighters/taidi_panda.png',sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
+  for(const [id,url] of Object.entries({goudie_prince:'/assets/fighters/goudie-prince-bust.png',goudie_adult:'/assets/fighters/goudie-adult-bust.png',ck_sword:'/assets/fighters/ck-sword-bust.png',maodie:'/assets/MAODIE.png',jingen:'/assets/fighters/jingen-scythe.png',taidi_panda:'/assets/fighters/taidi_panda.png',sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
     const img=new Image()
     img.src=url
     newcomers[id]=img
@@ -36,13 +36,13 @@ export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:n
       return
     }
     if(id==='goudie_adult'){
-      const s=portrait.naturalWidth*.48;
-      ctx.drawImage(portrait,portrait.naturalWidth*.24,portrait.naturalHeight*.04,s,s,x,y,size,size);
+      const s=portrait.naturalWidth*.53;
+      ctx.drawImage(portrait,(portrait.naturalWidth-s)/2,0,s,s,x,y,size,size);
       return
     }
     if(id==='goudie_prince'){
-      const s=portrait.naturalWidth*.48;
-      ctx.drawImage(portrait,portrait.naturalWidth*.23,portrait.naturalHeight*.02,s,s,x,y,size,size);
+      const s=portrait.naturalWidth*.49;
+      ctx.drawImage(portrait,(portrait.naturalWidth-s)/2,0,s,s,x,y,size,size);
       return
     }
     if(id==='jingen'){

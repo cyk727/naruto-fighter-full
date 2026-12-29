@@ -254,14 +254,15 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 .face.ck_sword{background-size:213% auto;background-position:57% top}
 #one .art.ck_sword{transform:none}
 #two .art.ck_sword{transform:scaleX(-1)}
-.art.goudie_adult,.face.goudie_adult{background-image:url('/assets/fighters/goudie_adult.jpg');background-repeat:no-repeat}
-.art.goudie_adult{background-size:contain;background-position:center bottom}
-.face.goudie_adult{background-size:215% auto;background-position:48% 12%}
+.art.goudie_adult,.face.goudie_adult{background-image:url('/assets/fighters/goudie-adult-bust.png');background-repeat:no-repeat}
+.art:is(.goudie_adult,.goudie_prince){background-size:0 0;mask-image:none;pointer-events:none}
+.art:is(.goudie_adult,.goudie_prince)::before{content:"";position:absolute;inset:11% -10% 0;background:inherit;background-size:100% auto;background-position:center top;mask-image:linear-gradient(black 65%,transparent 100%)}
+.face.goudie_adult{background-size:189% auto;background-position:center top}
 #one .art.goudie_adult{transform:scaleX(-1)}
 #two .art.goudie_adult{transform:none}
-.art.goudie_prince,.face.goudie_prince{background-image:url('/assets/fighters/goudie_prince.jpg');background-repeat:no-repeat}
-.art.goudie_prince{background-size:contain;background-position:center bottom}
-.face.goudie_prince{background-size:210% auto;background-position:48% 10%}
+.art.goudie_prince,.face.goudie_prince{background-image:url('/assets/fighters/goudie-prince-bust.png');background-repeat:no-repeat}
+
+.face.goudie_prince{background-size:204% auto;background-position:center top}
 #one .art.goudie_prince{transform:scaleX(-1)}
 #two .art.goudie_prince{transform:none}
 

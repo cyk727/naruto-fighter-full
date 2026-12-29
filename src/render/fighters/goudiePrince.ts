@@ -1,64 +1,19 @@
+import {huskyStride,handoff} from './goudieMotion';
 import { drawingFrame } from '../../content/attackTempo';
 import { fromFp } from '../../core/constants';
 import type { FighterEntity, MoveDef, ProjectileEntity } from '../../core/types';
 import { isMobileDevice, type Atlas } from '../actors';
 import { skillTransition } from '../skillTransition';
-import { joinStride, stridePhase, weightShift } from '../stride';
+import { joinStride, stridePhase } from '../stride';
 
 type RectPivot = readonly [sx: number, sy: number, w: number, h: number, pivot: number];
 type Rect = readonly [sx: number, sy: number, w: number, h: number];
 
-/**
- * 狗爹（太子）基础 16 帧（public/assets/GOUDIE_PRINCE.png，1024x1024 RGBA PNG，后续由生图精确校准边界）
- * - 0..3:  跑动步态
- * - 4..7:  皇室待机(4) / A1上撩(5) / A2下劈(6) / A3直刺(7)
- * - 8..11: A4旋身斜斩(8) / A5跃空重劈(9) / 1技御剑结诀(10) / 2技插剑入地(11)
- * - 12..15: 奥义拔剑终结(12) / 受击(13) / 倒地(14) / 胜利(15)
- */
-export const GDP_FRAMES: readonly RectPivot[] = [
-  [38, 20, 182, 219, 0],
-  [285, 17, 187, 222, -5],
-  [549, 17, 176, 221, 6],
-  [790, 26, 201, 210, 15],
-  [38, 267, 160, 231, -8],
-  [289, 270, 194, 228, 14],
-  [548, 270, 160, 228, -2],
-  [789, 289, 224, 208, 36],
-  [39, 535, 175, 219, 6],
-  [267, 530, 207, 224, -18],
-  [542, 555, 198, 191, 28],
-  [783, 527, 200, 227, -24],
-  [27, 805, 189, 197, 22],
-  [303, 787, 170, 225, 4],
-  [526, 933, 229, 75, 13],
-  [820, 773, 158, 239, -2],
-];
-
-/**
- * 狗爹（太子）扩展 16 帧过渡与技能帧（public/assets/GOUDIE_PRINCE_FLOW.png，索引 16..31）
- * - 16..19: 额外跑动过渡帧
- * - 20..23: A1低蓄力(20) / A1高收剑(21) / A2下劈收剑(22) / A3突刺蓄势(23)
- * - 24..27: A4旋斩收势(24) / A5起跳高举(25) / 1技御剑展开(26) / 2技高举插剑蓄力(27)
- * - 28..31: 奥义前冲抓取(28) / 奥义按柄蓄拔(29) / 奥义拔剑落地定格(30) / 单膝起身(31)
- */
-export const GDP_FLOW_FRAMES: readonly RectPivot[] = [
-  [35, 64, 171, 175, -5],
-  [287, 18, 184, 221, -4],
-  [549, 18, 175, 220, 4],
-  [790, 28, 200, 191, -6],
-  [27, 293, 195, 205, -2],
-  [289, 259, 190, 239, 12],
-  [549, 319, 193, 178, 9],
-  [789, 290, 224, 207, 38],
-  [26, 535, 157, 219, -16],
-  [283, 543, 187, 211, -11],
-  [535, 561, 195, 189, 9],
-  [805, 539, 205, 214, 19],
-  [20, 789, 213, 218, 12],
-  [297, 816, 193, 191, 5],
-  [546, 812, 217, 196, 30],
-  [799, 812, 168, 194, -2],
-];
+// Both versions share the clean body drawings. The crown follows each head
+// socket, including low stances where the original painted crown was detached.
+import { GDA_FRAMES as GDP_FRAMES, GDA_FLOW_FRAMES as GDP_FLOW_FRAMES } from './goudieAdult';
+export {GDP_FRAMES,GDP_FLOW_FRAMES};
+import {crown, seal, burst, wake} from './princeEffects';
 
 // 手绘皇室金青特效图集（GOUDIE_PRINCE_VFX.png，1024x1024 2x2 透明发光通道 PNG）
 const VFX_RECTS: readonly Rect[] = [
@@ -93,25 +48,31 @@ const gdpTracks: Tracks = {
   A1: [
     [0, 20, -2, 0, -4, 0.96],
     [2, 20, -4, 0, -5, 0.95],
+    [3, 4, 2, 1, 0, 0.985],
     [4, 5, 10, 3, 5, 1.03],
     [8, 21, 9, 4, 4, 1.03],
-    [12, 20, 3, 1, 1, 0.99],
+    [11, 8, 6, 2, 2, 1],
+    [13, 20, 2, 0, 0, 0.98],
     [15, 4, 0, 0, 0, 1],
   ],
   A2: [
     [0, 21, 3, 2, 2, 1.01],
     [2, 6, -3, 3, -5, 1.02],
-    [5, 6, 9, 1, 6, 0.99],
+    [5, 6, 8, 2, 5, 1],
+    [7, 7, 11, 1, 7, 0.98],
     [9, 22, 11, 0, 7, 0.95],
     [13, 22, 6, 0, 3, 0.97],
+    [15, 20, 2, 0, 1, .98],
     [17, 4, 0, 0, 0, 1],
   ],
   A3: [
     [0, 22, 3, 0, 2, 0.97],
     [2, 23, -5, 0, -6, 0.95],
+    [4, 8, 6, 1, 2, .99],
     [5, 7, 14, 2, 7, 1.01],
     [10, 23, 13, 1, 6, 1.0],
     [15, 20, 5, 0, 2, 0.98],
+    [17, 31, 2, 0, 1, .99],
     [19, 4, 0, 0, 0, 1],
   ],
   A4: [
@@ -129,6 +90,7 @@ const gdpTracks: Tracks = {
     [12, 9, 14, 2, 7, 0.96],
     [17, 22, 8, 0, 4, 0.96],
     [21, 20, 3, 0, 1, 0.99],
+    [23, 20, 1, 0, 1, .99],
     [25, 4, 0, 0, 0, 1],
   ],
   SKILL1: [
@@ -136,7 +98,8 @@ const gdpTracks: Tracks = {
     [3, 10, -2, 4, -2, 1.02],
     [8, 26, 0, 8, 0, 1.04],
     [14, 26, 0, 5, 0, 1.02],
-    [18, 20, 0, 2, 0, 1.0],
+    [16, 8, 0, 3, -1, 1.01],
+    [19, 20, 0, 1, 0, 1.0],
     [21, 4, 0, 0, 0, 1],
   ],
   SKILL1_B: [
@@ -152,7 +115,9 @@ const gdpTracks: Tracks = {
     [3, 27, -3, 10, -5, 1.04],
     [7, 11, 8, 0, 6, 0.94],
     [14, 11, 9, 0, 5, 0.94],
+    [17, 29, 7, 0, 4, .96],
     [20, 22, 4, 0, 2, 0.97],
+    [23, 20, 1, 0, 1, .99],
     [25, 4, 0, 0, 0, 1],
   ],
   SKILL2_B: [
@@ -160,7 +125,9 @@ const gdpTracks: Tracks = {
     [3, 27, -4, 13, -6, 1.05],
     [7, 11, 10, 0, 7, 0.93],
     [14, 11, 11, 0, 6, 0.93],
+    [17, 29, 7, 0, 4, .96],
     [20, 22, 5, 0, 2, 0.97],
+    [23, 20, 1, 0, 1, .99],
     [25, 4, 0, 0, 0, 1],
   ],
   ULTIMATE: [
@@ -243,17 +210,24 @@ function drawOrbitingPrinceSwords(
   if (count <= 0) return;
   const sheet = getVfxImg();
   for (let i = 0; i < count; i++) {
-    const ang = timeFrac * 0.085 + (i * Math.PI * 2) / count;
+    const ang = timeFrac * 0.052 + (i * Math.PI * 2) / count;
     const depth = Math.sin(ang);
     const isFront = depth >= 0;
     if (isFront !== frontLayer) continue;
     const rx = empowered ? 66 : 58;
     const ox = Math.cos(ang) * rx;
-    const oy = -68 + depth * 18 + Math.sin(timeFrac * 0.14 + i) * 4;
+    const oy = -65 + depth * 24 + Math.sin(timeFrac * 0.14 + i) * 4;
     const tilt = -Math.PI * 0.48 + Math.cos(ang) * 0.3;
     const sc = 0.86 + depth * 0.16;
+    ctx.save();
+    ctx.globalAlpha *= isFront ? .65 : .38;
+    ctx.strokeStyle=empowered?'#64ffe3':'#ffdf84';
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.ellipse(0,-65,rx,24,0,ang-.42,ang);
+    ctx.stroke();ctx.restore();
     if (sheet) {
-      drawVfxSprite(ctx, 1, ox, oy, 84 * sc, 54 * sc, isFront ? 0.98 : 0.65, tilt);
+      drawVfxSprite(ctx, 1, ox, oy, 84 * sc, 54 * sc, isFront ? 0.83 : 0.55, tilt);
     } else {
       // 图集未加载完成时的优雅金玉剑光回退
       ctx.save();
@@ -272,7 +246,7 @@ function drawPrinceChargeGems(ctx: CanvasRenderingContext2D, charge: number, tim
   const ready = charge >= 3;
   const pulse = ready ? 1.15 + Math.sin(timeFrac * 0.25) * 0.16 : 1;
   ctx.save();
-  ctx.translate(0, -142);
+  ctx.translate(0, -158);
   for (let i = 0; i < 3; i++) {
     const gx = (i - 1) * 14;
     const filled = i < charge;
@@ -342,14 +316,7 @@ export function drawGoudiePrince(
     ({ pose, x, lift, tilt, height } = sampleGdpMotion(m.id, tFrac));
   } else if (f.state === 'MOVE') {
     const phase = stridePhase(f, interp);
-    const runCycle = [0, 16, 1, 17, 2, 18, 3, 19];
-    const stepIdx = Math.floor(phase * runCycle.length) % runCycle.length;
-    pose = runCycle[stepIdx];
-    const bounce = 1 - Math.cos(phase * 4 * Math.PI);
-    lift = 0.8 + 2.2 * bounce;
-    x = weightShift(phase, 0, 1.2, 0, -1.4);
-    tilt = 1.5 - 0.8 * Math.cos(phase * 4 * Math.PI);
-    height = 1 - 0.009 * Math.cos(phase * 4 * Math.PI);
+    ({pose,x,lift,tilt,height}=huskyStride(phase,true));
   } else if (f.state === 'KO' || f.state === 'KNOCKDOWN') {
     pose = 14;
   } else if (f.state === 'WAKEUP') {
@@ -431,7 +398,7 @@ export function drawGoudiePrince(
     { ...body, span: poseRect(body.id)[3] * scale },
     m?.hitboxes[0]?.startFrame
   );
-  ({ id: pose, x, lift, tilt, height } = joined);
+  ({ id: pose, x, lift, tilt, height } = handoff(f,m,time,interp,joined));
 
   const useFlow = pose >= 16 && Boolean(flow?.image.width);
   if (pose >= 16 && !useFlow) pose = flowFallback[pose - 16];
@@ -463,6 +430,7 @@ export function drawGoudiePrince(
       dw,
       dh
     );
+    crown(c,pose,sx+w/2,sy+h/2,scale);
     c.restore();
   };
 
@@ -470,16 +438,16 @@ export function drawGoudiePrince(
 
   // 强化 1 技防御护盾：脚底金玉龙纹光阵 + 护体光环
   if (defActive) {
+    seal(c,0,-4,72,timeFrac*.018,.78,true);
     c.save();
-    c.translate(0, -4);
-    c.scale(1, 0.34);
-    drawVfxSprite(c, 3, 0, 0, 148, 148, 0.58 + 0.14 * Math.sin(timeFrac * 0.16), timeFrac * 0.03);
-    c.restore();
-    c.save();
-    c.strokeStyle = 'rgba(52, 211, 153, 0.65)';
+    const edge=c.createRadialGradient(0,-64,34,0,-64,71);
+    edge.addColorStop(0,'#46ffcb00');edge.addColorStop(1,'#46ffcb52');
+    c.fillStyle=edge;
+    c.strokeStyle = 'rgba(102, 255, 213, 0.65)';
     c.lineWidth = 2.4;
     c.beginPath();
-    c.ellipse(0, -64, 48, 66, 0, 0, Math.PI * 2);
+    c.ellipse(0, -64, 55, 72, 0, 0, Math.PI * 2);
+    c.fill();
     c.stroke();
     c.restore();
   }
@@ -489,8 +457,8 @@ export function drawGoudiePrince(
 
   // 强化 3 技：后排分身（上方 Z 偏移 -34px）协同冲锋与拔剑！
   if (ultClones && tFrac >= 2 && tFrac <= 46) {
-    const ca = tFrac < 6 ? (tFrac - 2) / 4 : tFrac > 40 ? (46 - tFrac) / 6 : 0.72;
-    paintSilhouette(-16, -34, ca, true);
+    const ca = .46*Math.min(1,(tFrac-2)/5,(46-tFrac)/6);
+    paintSilhouette(-36, -34, ca, true);
   }
 
   // 本体绘制
@@ -498,8 +466,8 @@ export function drawGoudiePrince(
 
   // 强化 3 技：前排分身（下方 Z 偏移 +34px）协同冲锋与拔剑！
   if (ultClones && tFrac >= 2 && tFrac <= 46) {
-    const ca = tFrac < 6 ? (tFrac - 2) / 4 : tFrac > 40 ? (46 - tFrac) / 6 : 0.78;
-    paintSilhouette(-10, 34, ca, true);
+    const ca = .46*Math.min(1,(tFrac-2)/5,(46-tFrac)/6);
+    paintSilhouette(-28, 34, ca, true);
   }
 
   // 前层环绕御剑
@@ -548,17 +516,15 @@ export function drawGoudiePrinceMoveVisual(
       const p = (frame - 2) / 17;
       const alpha = Math.sin(p * Math.PI);
       const sz = (empowered ? 210 : 165) + p * 95;
-      ctx.save();
-      ctx.translate(6, -6);
-      ctx.scale(1, 0.34);
-      drawVfxSprite(ctx, 3, 0, 0, sz, sz, alpha * 0.96, p * 1.4);
-      ctx.restore();
+      seal(ctx,6,-6,sz*.46,p*1.4,alpha,empowered);
+      burst(ctx,8,-64,p,empowered);
     }
     return true;
   }
 
   // 2技能·镇地剑痕 / 强化·三道剑痕
   if (style === 'GDP_SCAR') {
+    burst(ctx,63,-7,(frame-6)/13,empowered);
     if (frame >= 6 && frame <= 20) {
       const p = (frame - 6) / 14;
       const alpha = Math.sin(p * Math.PI);
@@ -573,6 +539,13 @@ export function drawGoudiePrinceMoveVisual(
 
   // 3技能（奥义）·御龙拔剑斩 / 强化·三皇共斩（2 分身同步拔剑终结！）
   if (style === 'GDP_ULT') {
+    burst(ctx,82,-67,(frame-5)/10,empowered);
+    burst(ctx,87,-60,(frame-21)/10,empowered);
+    if(frame>=26 && frame<49){
+      const u=(frame-26)/23;
+      seal(ctx,86,-4,(empowered?132:103)*(.6+.4*Math.min(1,u*3)),u*1.6,Math.sin(Math.PI*u),empowered);
+      burst(ctx,86,-56,(frame-32)/15,empowered);
+    }
     // 冲刺抓取闪光
     if (frame >= 4 && frame <= 16) {
       const p = (frame - 4) / 12;
@@ -598,8 +571,9 @@ export function drawGoudiePrinceMoveVisual(
       drawVfxSprite(ctx, 3, 86, -86, 235 + p * 85, 290 + p * 55, alpha * 0.98, 0);
       drawVfxSprite(ctx, 2, 86, -20, 220 + p * 75, 130, alpha * 0.94, 0);
       if (empowered) {
-        drawVfxSprite(ctx, 3, 72, -118, 195 + p * 65, 240 + p * 45, alpha * 0.82, 0);
-        drawVfxSprite(ctx, 3, 72, -52, 195 + p * 65, 240 + p * 45, alpha * 0.82, 0);
+        for(const side of [-1,1]){
+          drawVfxSprite(ctx,1,86+side*(70-40*p),-148+p*125,184,98,alpha*.8,Math.PI/2+side*.31);
+        }
       }
     }
     return true;
@@ -621,6 +595,7 @@ export function drawPrinceSwordProjectile(
   ctx.translate(sx, sy);
   ctx.scale(p.facing, 1);
   const pulse = 1 + Math.sin(worldFrame * 0.4) * 0.05;
+  wake(ctx,worldFrame,true);
   drawVfxSprite(ctx, 1, 0, 0, 118 * pulse, 72 * pulse, 0.98, 0);
   ctx.restore();
 }
@@ -638,6 +613,7 @@ export function drawPrinceScarProjectile(
   ctx.translate(sx, sy);
   ctx.scale(p.facing, 1);
   const pulse = 1 + Math.sin(worldFrame * 0.42 + p.id) * 0.07;
+  wake(ctx,worldFrame,false);
   drawVfxSprite(ctx, 2, 0, 0, 152 * pulse, 112 * pulse, 0.98, 0);
   drawVfxSprite(ctx, 0, 14, -18, 110 * pulse, 84 * pulse, 0.65, -0.35);
   ctx.restore();

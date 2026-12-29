@@ -19,7 +19,7 @@ export const GOUDIE_ADULT_CONFIG: NinjaConfig = {
   name: '狗爹（成年）',
   title: '苍狼刀影',
   appearance: 'GOUDIE_ADULT',
-  portraitUrl: '/assets/fighters/goudie_adult.jpg',
+  portraitUrl: '/assets/fighters/goudie-adult-bust.png',
   portraitCrop: { x: 0.25, y: 0.04, size: 0.44 },
   primaryColor: '#253a68',
   accentColor: '#60a5fa',

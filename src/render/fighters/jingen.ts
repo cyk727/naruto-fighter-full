@@ -222,11 +222,13 @@ function actor(c:Ctx,sheet:Sheet,flow:Sheet,basic:Sheet,f:FighterEntity,m:MoveDe
   draw({id:ready?1:0,x:0,lift:0,tilt:0,height:1+.012*Math.sin(clock*.079)});
 }
 
+// Idle alpha bounds at 2x: Shiqi 296px, Jingen 229px. Keep the foot origin and sheet aspect.
+const bodyScale = 296 / 229;
 export function drawJingen(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number,interp:number,sheet:Sheet,flow:Sheet,basic:Sheet){
   const t=Math.max(0,f.stateFrame-1+interp);
   c.save();
   // Match the standing height of the other human fighters.
-  c.scale(1,.93);
+  c.scale(bodyScale,bodyScale*.93);
   if(m?.id==='ULTIMATE'){
     const last=m.hitboxes.at(-1)!.startFrame;
     const lift=Math.min(1,Math.max(0,(t-10)/8),Math.max(0,(last-t)/7));
@@ -255,7 +257,7 @@ export function drawMirror(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number
   const strike=m && j.echo;
   const t=Math.max(0,f.stateFrame-1+interp);
   c.save();
-  c.scale(j.facing,.93);
+  c.scale(j.facing*bodyScale,bodyScale*.93);
   const fade=strike && !j.life?Math.max(0,Math.min(1,(m.totalFrames-t)/10)):1;
   const emerge=m?.id==='SKILL2'?Math.min(1,.15+t/7):1;
   c.globalAlpha*=strike ? .57*fade : .38*emerge*Math.min(1,j.life/20);

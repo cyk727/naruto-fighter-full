@@ -22,7 +22,7 @@ export const GOUDIE_PRINCE_CONFIG: NinjaConfig = {
   name: '狗爹（太子）',
   title: '龙纹御剑',
   appearance: 'GOUDIE_PRINCE',
-  portraitUrl: '/assets/fighters/goudie_prince.jpg',
+  portraitUrl: '/assets/fighters/goudie-prince-bust.png',
   portraitCrop: { x: 0.24, y: 0.02, size: 0.46 },
   primaryColor: '#1e3560',
   accentColor: '#f59e0b',
