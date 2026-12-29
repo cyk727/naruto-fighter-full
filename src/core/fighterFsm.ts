@@ -24,6 +24,7 @@ import {
 } from './constants';
 import { beginMirrorAction, tickMirror, finishSlashes, isSlash, FOLLOW_UP } from './jingen';
 import { activateSwordForm, cancelSwordForm, castSwordArrayUltimate } from './ckSword';
+import { resolvePrinceSkillSlot, tickPrinceState, tryFirePrinceSword } from './goudiePrince';
 import { beginLink, readyLink, stepLink } from './skillChains';
 import { reachableDagger } from './dagger';
 import { applyScrollHit, type PendingScrollHit, type ScrollHitOptions } from './combat';
@@ -185,6 +186,12 @@ function startMove(
       slot = 'SKILL2_B';
     }
   }
+  if (fighter.prince) {
+    slot = resolvePrinceSkillSlot(world, fighter, slot);
+    if (slot === 'A1' || slot === 'A2' || slot === 'A3' || slot === 'A4' || slot === 'A5') {
+      tryFirePrinceSword(world, fighter);
+    }
+  }
   const move = config.moves[slot];
   if (!move) return;
 
@@ -193,6 +200,14 @@ function startMove(
   beginLink(world,fighter,opponent,isSlash(slot)?'SKILL1':slot);
   if (fighter.ck && slot === 'SKILL1') {
     activateSwordForm(world, fighter);
+  }
+  if (fighter.goudieAdult && slot === 'ULTIMATE') {
+    const dx = clampInt(opponent.x - fighter.x, -toFp(320), toFp(320));
+    fighter.goudieAdult.ultCenterX = clampInt(fighter.x + dx, ARENA_MIN_X, ARENA_MAX_X);
+    fighter.goudieAdult.ultCenterZ = clampInt(opponent.z, ARENA_MIN_Z, ARENA_MAX_Z);
+    if (opponent.x !== fighter.x) {
+      fighter.facing = opponent.x > fighter.x ? 1 : -1;
+    }
   }
   fighter.state = 'ATTACK';
   fighter.stateFrame = 0;
@@ -225,7 +240,7 @@ function startMove(
   if (move.chakraCost > 0) {
     fighter.chakra = Math.max(0, fighter.chakra - move.chakraCost);
   }
-  if (slot === 'SKILL1' && !j) {
+  if ((slot === 'SKILL1' || (slot === 'SKILL1_B' && fighter.prince)) && !j) {
     fighter.skill1CooldownFrames = move.cooldownFrames;
   } else if (slot === 'SKILL2') {
     if(!swapping) fighter.skill2CooldownFrames = move.cooldownFrames;
@@ -681,6 +696,7 @@ export function stepFighterFSM(
   if (fighter.grabbedByTailFrames > 0) fighter.grabbedByTailFrames -= 1;
   if (fighter.bambooTrapFrames > 0) fighter.bambooTrapFrames -= 1;
   if(fighter.jingen)tickMirror(fighter,config);
+  if (fighter.prince) tickPrinceState(fighter);
   if (fighter.speedBoostFrames > 0) fighter.speedBoostFrames -= 1;
   if (fighter.slowFrames > 0) fighter.slowFrames -= 1;
 
@@ -1111,6 +1127,20 @@ export function stepFighterFSM(
       }
       break;
     }
+  }
+
+  if (
+    fighter.goudieAdult &&
+    fighter.state === 'ATTACK' &&
+    fighter.currentMove === 'ULTIMATE' &&
+    fighter.stateFrame === 42
+  ) {
+    fighter.x = clampInt(
+      fighter.goudieAdult.ultCenterX - fighter.facing * toFp(96),
+      ARENA_MIN_X,
+      ARENA_MAX_X
+    );
+    fighter.z = fighter.goudieAdult.ultCenterZ;
   }
 
   attackFootwork(fighter,config,bits);

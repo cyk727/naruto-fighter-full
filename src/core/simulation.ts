@@ -1,5 +1,6 @@
 import { advanceBall } from './basketball';
 import { createCkState, tickCkSword } from './ckSword';
+import { createPrinceState } from './goudiePrince';
 import {
   ARENA_MAX_X,
   ARENA_MAX_Z,
@@ -70,6 +71,8 @@ function createFighter(
     ...(config.id==='jingen' ? {jingen:{x:0,z:0,facing,life:0,echo:false,stage:0,window:0,executionAt:-1,
       bodyHit:false,hooked:false,slashPaid:false,mirrorPaid:false,swapFrames:0,gainAt:-1000,gainSource:''}} : {}),
     ...(config.id==='ck_sword' ? {ck:createCkState()} : {}),
+    ...(config.id==='goudie_adult' ? {goudieAdult:{ultCenterX:toFp(startXPx),ultCenterZ:toFp(startZPx)}} : {}),
+    ...(config.id==='goudie_prince' ? {prince:createPrinceState()} : {}),
     bufferedMove: null,
     bufferedFacing: 0,
     stopFacing: 0,
@@ -212,6 +215,8 @@ function cloneFighterState(fighter: FighterEntity): FighterEntity {
     ...(fighter.kun ? { kun: { ...fighter.kun } } : {}),
     ...(fighter.jingen ? { jingen: { ...fighter.jingen } } : {}),
     ...(fighter.ck ? { ck: { ...fighter.ck } } : {}),
+    ...(fighter.goudieAdult ? { goudieAdult: { ...fighter.goudieAdult } } : {}),
+    ...(fighter.prince ? { prince: { ...fighter.prince } } : {}),
     moveHitIds: [...fighter.moveHitIds],
   };
 }
@@ -656,6 +661,13 @@ export function computeWorldHash(world: WorldState): number {
       const c=f.ck;
       mix(c.swordFormFrames);mix(c.swordFormPaid?1:0);mix(c.orbitTickFrames);mix(c.arrayFrames);
       mix(c.arrayX);mix(c.arrayZ);mix(c.arrayTickFrames);mix(c.arraySwordIdx);
+    }
+    if(f.goudieAdult){
+      mix(f.goudieAdult.ultCenterX);mix(f.goudieAdult.ultCenterZ);
+    }
+    if(f.prince){
+      const p=f.prince;
+      mix(p.charge);mix(p.swords);mix(p.swordTimer);mix(p.swordFireCd);mix(p.defenseFrames);mix(p.empoweredCast?1:0);
     }
     mix(f.prevInputBits);
     mix(f.stopPresses);

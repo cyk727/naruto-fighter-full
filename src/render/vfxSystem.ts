@@ -93,6 +93,44 @@ export class VfxSystem {
           });
           break;
         }
+        case 'PRINCE_EMPOWER': {
+          const px = fromFp(ev.x);
+          const pz = fromFp(ev.z);
+          const cnt = isMobileDevice ? 8 : 16;
+          for (let i = 0; i < cnt; i++) {
+            const ang = (Math.PI * 2 * i) / cnt;
+            this.particles.push({
+              x: px,
+              z: pz,
+              y: 56,
+              vx: Math.cos(ang) * 4.6,
+              vy: Math.sin(ang) * 4.6 + 1.4,
+              size: 4.8,
+              color: i % 2 === 0 ? '#facc15' : '#34d399',
+              life: 24,
+              maxLife: 24,
+            });
+          }
+          const label =
+            ev.kind === 'READY'
+              ? '龙纹蓄满 · 下招强化!'
+              : ev.kind === 'S1'
+                ? '强化 · 五剑御守!'
+                : ev.kind === 'S2'
+                  ? '强化 · 三道剑痕!'
+                  : '强化 · 三皇共斩!!';
+          this.texts.push({
+            x: px,
+            z: pz,
+            y: 124,
+            text: label,
+            color: ev.kind === 'ULT' ? '#fde047' : '#34d399',
+            life: 46,
+            maxLife: 46,
+            scale: ev.kind === 'ULT' ? 1.34 : 1.16,
+          });
+          break;
+        }
         case 'HEAL': {
           const hx = fromFp(ev.x);
           const hz = fromFp(ev.z);

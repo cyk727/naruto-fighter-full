@@ -1,5 +1,7 @@
 import { JINGEN_CONFIG } from './fighters/jingen';
 import { CK_SWORD_CONFIG } from './fighters/ckSword';
+import { GOUDIE_ADULT_CONFIG } from './fighters/goudieAdult';
+import { GOUDIE_PRINCE_CONFIG } from './fighters/goudiePrince';
 import { BOHE_CAT_CONFIG } from './fighters/boheCat';
 import { SIKONG_THUNDER_CONFIG } from './fighters/sikongThunder';
 import { MAODIE_CONFIG } from './fighters/maodie';
@@ -18,7 +20,7 @@ import { WANZI_PUPPY_CONFIG } from './fighters/wanziPuppy';
 
 /**
  * 角色配置注册表（数据驱动扩展点）：
- * 已实装 15 名正式角色：拾柒、狗爹、歪瓜、丸子、哈哈、狗爷、狗狗君、奶蛙、小黑子、薄荷、牢大、泰迪、金根、耄耋、ck设计稿，保留白盒测试体。
+ * 已实装 17 名正式角色：拾柒、狗爹、歪瓜、丸子、哈哈、狗爷、狗狗君、奶蛙、小黑子、薄荷、牢大、泰迪、金根、耄耋、ck设计稿、狗爹（成年）、狗爹（太子），保留白盒测试体。
  */
 const REGISTRY = new Map<string, NinjaConfig>([
   [SHIQI_YOUNG_CONFIG.id, SHIQI_YOUNG_CONFIG],
@@ -36,6 +38,8 @@ const REGISTRY = new Map<string, NinjaConfig>([
   [JINGEN_CONFIG.id, JINGEN_CONFIG],
   [MAODIE_CONFIG.id, MAODIE_CONFIG],
   [CK_SWORD_CONFIG.id, CK_SWORD_CONFIG],
+  [GOUDIE_ADULT_CONFIG.id, GOUDIE_ADULT_CONFIG],
+  [GOUDIE_PRINCE_CONFIG.id, GOUDIE_PRINCE_CONFIG],
   [PROTOTYPE_FIGHTER.id, PROTOTYPE_FIGHTER],
 ]);
 

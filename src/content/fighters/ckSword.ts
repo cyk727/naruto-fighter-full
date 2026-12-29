@@ -19,7 +19,7 @@ export const CK_SWORD_CONFIG: NinjaConfig = {
   name: 'ck设计稿',
   title: '御剑双形态',
   appearance: 'CK_SWORD',
-  portraitUrl: '/assets/fighters/ck_sword.jpg',
+  portraitUrl: '/assets/fighters/ck-sword-bust.png',
   portraitCrop: { x: 0.34, y: 0.14, size: 0.30 },
   primaryColor: '#2c4276',
   accentColor: '#38bdf8',

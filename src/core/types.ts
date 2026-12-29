@@ -63,7 +63,9 @@ export type ProjectileKind =
   | 'BASKETBALL'
   | 'THUNDER_ORB'
   | 'BAMBOO_SPEAR'
-  | 'SWORD_QI';
+  | 'SWORD_QI'
+  | 'PRINCE_SWORD'
+  | 'PRINCE_SCAR';
 
 export type MoveVisualStyle =
   | 'PUNCH'
@@ -136,10 +138,21 @@ export type MoveVisualStyle =
   | 'CK_SWORD_QI'
   | 'CK_SWORD_RUSH'
   | 'CK_GIANT_SWORD'
+  | 'GDA_SLASH'
+  | 'GDA_CROSS'
+  | 'GDA_RETURN_DASH'
+  | 'GDA_FLURRY'
+  | 'GDA_CIRCLE_ULT'
+  | 'GDP_SLASH'
+  | 'GDP_SEAL'
+  | 'GDP_SCAR'
+  | 'GDP_ULT'
   | 'ULTIMATE';
 
 export interface HitboxDef {
   echoOnly?: boolean;
+  centeredOnUltTarget?: boolean;
+  princeEmpoweredOnly?: boolean;
   executeBelowPct?: number;
   id: string;
   startFrame: number;
@@ -315,7 +328,9 @@ export interface NinjaConfig {
     | 'JINGEN'
     | 'MAODIE'
     | 'TAIDI_PANDA'
-    | 'CK_SWORD';
+    | 'CK_SWORD'
+    | 'GOUDIE_ADULT'
+    | 'GOUDIE_PRINCE';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
   /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */
@@ -352,6 +367,26 @@ export interface CkSwordState {
   arraySwordIdx: number;
 }
 
+export interface GoudieAdultState {
+  ultCenterX: number;
+  ultCenterZ: number;
+}
+
+export interface GoudiePrinceState {
+  /** 被动充能层数 0..3（使用 3 次技能蓄满 3 层，下次技能自动消耗 3 层释放强化版） */
+  charge: number;
+  /** 1 技能环绕自身的御剑数量（常态 3 把 / 强化 5 把，点平A自动发射） */
+  swords: number;
+  /** 环绕飞剑剩余存续帧数 */
+  swordTimer: number;
+  /** 平A发射飞剑的内部冷却帧（防止同帧连射） */
+  swordFireCd: number;
+  /** 强化 1 技能赋予的皇室防御护盾帧数（减伤 35%） */
+  defenseFrames: number;
+  /** 当前正在释放的技能/奥义是否为强化形态（用于渲染与判定分身/强化特效） */
+  empoweredCast: boolean;
+}
+
 export interface FighterEntity {
   slot: PlayerSlot;
   ninjaId: string;
@@ -382,6 +417,8 @@ export interface FighterEntity {
     swapFrames:number; gainAt:number; gainSource:'勾月'|'三斩'|'双镰'|'';
   };
   ck?: CkSwordState;
+  goudieAdult?: GoudieAdultState;
+  prince?: GoudiePrinceState;
   bufferedMove: MoveSlot | null;
   bufferedFacing: Facing | 0;
   stopFacing: Facing | 0;
@@ -531,6 +568,7 @@ export type GameEvent =
   | { type:'LAUGH_WAVE'; wave:number }
   | { type: 'HEAL'; slot: PlayerSlot; x: number; z: number; y: number; amount: number }
   | { type: 'CK_STANCE'; slot: PlayerSlot; mode: 'SWORD_FORM' | 'SWORD_ARRAY' | 'SHEATHE'; x: number; z: number }
+  | { type: 'PRINCE_EMPOWER'; slot: PlayerSlot; kind: 'READY' | 'S1' | 'S2' | 'ULT'; x: number; z: number }
   | {
       type: 'HIT';
       attackerSlot: PlayerSlot;

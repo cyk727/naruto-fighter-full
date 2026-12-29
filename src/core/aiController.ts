@@ -1093,6 +1093,56 @@ export function computeAiInput(
       }
     }
 
+    // 9.35 狗爹（成年）专属苍狼刀影博弈：1技超长距折返突袭 → 2技狂岚乱舞贴身爆发 → 满4豆绕敌画圈锁杀
+    if (profile.characterMastery && aiCfg.appearance === 'GOUDIE_ADULT') {
+      if (ai.chakra >= 4 && absDx <= toFp(305) && absDz <= toFp(78) && opp.invulnFrames <= 0) {
+        return faceBits | tapAction(ai, InputBit.ULTIMATE);
+      }
+      if (
+        ai.skill2CooldownFrames === 0 &&
+        absDz <= toFp(50) &&
+        absDx >= toFp(24) &&
+        absDx <= toFp(215) &&
+        opp.invulnFrames <= 0
+      ) {
+        return faceBits | tapAction(ai, InputBit.SKILL2);
+      }
+      if (
+        ai.skill1CooldownFrames === 0 &&
+        absDz <= toFp(48) &&
+        absDx >= toFp(60) &&
+        absDx <= toFp(285) &&
+        opp.invulnFrames <= 0
+      ) {
+        return faceBits | tapAction(ai, InputBit.SKILL1);
+      }
+    }
+
+    // 9.355 狗爹（太子）专属龙纹3层被动博弈：3层蓄满优先强化大招/三道剑痕/五剑御守；有环绕飞剑时点平A远程连射！
+    if (profile.characterMastery && aiCfg.appearance === 'GOUDIE_PRINCE') {
+      const p = ai.prince;
+      const empowered = (p?.charge ?? 0) >= 3;
+      const swords = p?.swords ?? 0;
+      if (ai.chakra >= 4 && absDx <= toFp(empowered ? 240 : 195) && absDz <= toFp(empowered ? 86 : 48) && opp.invulnFrames <= 0) {
+        return faceBits | tapAction(ai, InputBit.ULTIMATE);
+      }
+      if (empowered && ai.skill2CooldownFrames === 0 && absDx >= toFp(75) && absDx <= toFp(370) && absDz <= toFp(88)) {
+        return faceBits | tapAction(ai, InputBit.SKILL2);
+      }
+      if (empowered && ai.skill1CooldownFrames === 0 && (ai.hp * 2 < ai.maxHp || absDx <= toFp(150))) {
+        return faceBits | tapAction(ai, InputBit.SKILL1);
+      }
+      if (swords > 0 && (p?.swordFireCd ?? 0) === 0 && absDx >= toFp(90) && absDx <= toFp(290) && absDz <= toFp(42) && opp.invulnFrames <= 0) {
+        return faceBits | tapAction(ai, InputBit.ATTACK);
+      }
+      if (ai.skill2CooldownFrames === 0 && absDx >= toFp(80) && absDx <= toFp(330) && absDz <= toFp(46)) {
+        return faceBits | tapAction(ai, InputBit.SKILL2);
+      }
+      if (ai.skill1CooldownFrames === 0 && swords === 0 && absDx <= toFp(260)) {
+        return faceBits | tapAction(ai, InputBit.SKILL1);
+      }
+    }
+
     // 9.36 ck设计稿专属双形态博弈：御剑环身 → 远程御剑冲霄 → 无后摇四剑阵 / 常态抓硬直太虚巨剑
     if (profile.characterMastery && aiCfg.appearance === 'CK_SWORD') {
       const ck = ai.ck;

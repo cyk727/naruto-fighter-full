@@ -175,9 +175,9 @@ export class SoundEngine {
           this.playSwingWhoosh('blade');
         continue;
       }
-      if (f.stateFrame === 2 && (f.currentMove === 'A1' || f.currentMove === 'A2' || f.currentMove === 'A3' || (cfg.appearance === 'CK_SWORD' && f.currentMove === 'A4'))) {
+      if (f.stateFrame === 2 && (f.currentMove === 'A1' || f.currentMove === 'A2' || f.currentMove === 'A3' || ((cfg.appearance === 'CK_SWORD' || cfg.appearance === 'GOUDIE_ADULT' || cfg.appearance === 'GOUDIE_PRINCE') && (f.currentMove === 'A4' || f.currentMove === 'A5')))) {
         if(cfg.appearance==='XIAOHEIZI_KUN')this.playBasketballBounce();
-        else this.playSwingWhoosh(cfg.appearance === 'SHIQI_YOUNG' || cfg.appearance === 'CK_SWORD' ? 'blade' : 'paw');
+        else this.playSwingWhoosh(cfg.appearance === 'SHIQI_YOUNG' || cfg.appearance === 'CK_SWORD' || cfg.appearance === 'GOUDIE_ADULT' || cfg.appearance === 'GOUDIE_PRINCE' ? 'blade' : 'paw');
       } else if (cfg.appearance === 'CK_SWORD' && f.currentMove === 'SKILL1' && f.stateFrame === 4) {
         this.playMetalClink(980, 0.16);
       } else if (cfg.appearance === 'CK_SWORD' && (f.currentMove === 'SKILL2' || f.currentMove === 'SKILL2_B') && f.stateFrame === 4) {
@@ -186,6 +186,28 @@ export class SoundEngine {
       } else if (cfg.appearance === 'CK_SWORD' && f.currentMove === 'ULTIMATE' && f.stateFrame === 25) {
         this.playBerserkRoar();
         this.playMetalClink(520, 0.22);
+      } else if (cfg.appearance === 'GOUDIE_ADULT' && f.currentMove === 'SKILL1' && (f.stateFrame === 3 || f.stateFrame === 15)) {
+        this.playWindDash();
+        this.playSwingWhoosh('blade');
+      } else if (cfg.appearance === 'GOUDIE_ADULT' && f.currentMove === 'SKILL2' && (f.stateFrame === 3 || f.stateFrame === 12 || f.stateFrame === 16 || f.stateFrame === 20 || f.stateFrame === 24)) {
+        this.playSwingWhoosh('blade');
+        if (f.stateFrame === 3) this.playWindDash();
+      } else if (cfg.appearance === 'GOUDIE_ADULT' && f.currentMove === 'ULTIMATE' && (f.stateFrame === 9 || f.stateFrame === 16 || f.stateFrame === 22 || f.stateFrame === 28 || f.stateFrame === 34 || f.stateFrame === 42)) {
+        if (f.stateFrame === 9 || f.stateFrame === 42) this.playBerserkRoar();
+        this.playWindDash();
+        this.playMetalClink(f.stateFrame === 42 ? 620 : 940, 0.16);
+      } else if (cfg.appearance === 'GOUDIE_PRINCE' && (f.currentMove === 'SKILL1' || f.currentMove === 'SKILL1_B') && f.stateFrame === 4) {
+        this.playMetalClink(f.currentMove === 'SKILL1_B' ? 1120 : 960, 0.18);
+      } else if (cfg.appearance === 'GOUDIE_PRINCE' && (f.currentMove === 'SKILL2' || f.currentMove === 'SKILL2_B') && f.stateFrame === 8) {
+        this.playMetalClink(580, 0.2);
+        this.playWindDash();
+      } else if (cfg.appearance === 'GOUDIE_PRINCE' && f.currentMove === 'ULTIMATE' && (f.stateFrame === 4 || f.stateFrame === 22 || f.stateFrame === 33)) {
+        if (f.stateFrame === 4) this.playWindDash();
+        if (f.stateFrame === 22) this.playMetalClink(1080, 0.2);
+        if (f.stateFrame === 33) {
+          this.playBerserkRoar();
+          this.playMetalClink(540, 0.24);
+        }
       } else if (cfg.appearance === 'NAIWA_FROG' && f.currentMove === 'SKILL1' && f.stateFrame === 16) {
         playNaiwaBellyLaugh(this.getContext());
       } else if (cfg.appearance === 'BOHE_CAT' && (f.currentMove === 'SKILL1' || f.currentMove === 'SKILL2') && f.stateFrame === 4) {

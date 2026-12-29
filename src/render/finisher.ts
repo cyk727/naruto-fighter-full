@@ -6,7 +6,7 @@ import type {WorldState,PlayerSlot} from '../core/types'
 
 type C=CanvasRenderingContext2D
 const palette:Record<string,string>={
-  ck_sword:'#60e6ff',jingen:'#91e4ff',sikong_thunder:'#48d6ff',bohe_cat:'#5eead4',xiaoheizi_kun:'#ffad54',naiwa_frog:'#ffe683',goujun_bear:'#64cbff',shiqi_young:'#ffe294',goudie_puppy:'#ff573c',waigua_puppy:'#79f4ff',
+  goudie_prince:'#facc15',goudie_adult:'#60a5fa',ck_sword:'#60e6ff',jingen:'#91e4ff',sikong_thunder:'#48d6ff',bohe_cat:'#5eead4',xiaoheizi_kun:'#ffad54',naiwa_frog:'#ffe683',goujun_bear:'#64cbff',shiqi_young:'#ffe294',goudie_puppy:'#ff573c',waigua_puppy:'#79f4ff',
   wanzi_puppy:'#ffbc64',haha_puppy:'#48c6ff',gouye_puppy:'#d595ff'
 }
 const tau=Math.PI*2

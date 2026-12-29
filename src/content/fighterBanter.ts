@@ -206,6 +206,70 @@ const SPECIAL_PAIRS: readonly BanterPair[] = [
     winA: '以剑破雷，这局剑修承让了！',
     winB: '四把飞剑全被雷霆震飞，雷霆之王笑纳了！',
   },
+  {
+    a: 'goudie_adult',
+    b: 'goudie_puppy',
+    lineA: '小家伙，看看未来的你刀法练到了什么火候。',
+    lineB: '哇！成年后的我好帅！但先吃我一招红眼狂暴！',
+    winA: '收敛锋芒、进退自如，这才叫真正的狗爹。',
+    winB: '嘿嘿！哪怕长大了我还是幼年更莽更猛！',
+  },
+  {
+    a: 'goudie_adult',
+    b: 'shiqi_young',
+    lineA: '同样使短刃，今天比比谁的折返突袭更快！',
+    lineB: '这股老练的刀意……狗爹前辈，请赐教！',
+    winA: '好快的拾刃，可惜我的乱舞先封了你的退路。',
+    winB: '前辈的绕敌绝影阵真惊人，险胜半招！',
+  },
+  {
+    a: 'goudie_adult',
+    b: 'waigua_puppy',
+    lineA: '歪瓜，都长大了还整天想着抽外挂？',
+    lineB: '成年狗爹也挡不住我瞬身背后加寒冰哈气！',
+    winA: '别耍花招了，老老实实练基本功去。',
+    winB: '欧皇附体，连成年狗爹都被我风筝啦！',
+  },
+  {
+    a: 'goudie_adult',
+    b: 'ck_sword',
+    lineA: '御剑飞天？正好用我的绕敌画圈试试你剑阵的破绽！',
+    lineB: '这位前辈步伐如苍狼奔雷，四剑阵绝不敢大意！',
+    winA: '贴身折返乱舞，再玄妙的剑阵也来不及展开。',
+    winB: '以四剑锁苍狼，险险接住这记绝影环！',
+  },
+  {
+    a: 'goudie_prince',
+    b: 'goudie_adult',
+    lineA: '昔年仗短刃快意江湖，如今披龙袍御五剑——来试试吧！',
+    lineB: '哈哈！没想到未来的我真当上了太子，看刀！',
+    winA: '三层龙纹已成，昔日快刀终究胜不过皇室御剑。',
+    winB: '太子架子太大，还是我这套折返乱舞更灵活！',
+  },
+  {
+    a: 'goudie_prince',
+    b: 'goudie_puppy',
+    lineA: '幼时的我呀，别光顾着喊兄弟，好好看本宫如何御剑！',
+    lineB: '哇塞金冠大袍子！等我长大也要这么威风！',
+    winA: '三道镇地剑痕收尾，小家伙记得勤练基本功。',
+    winB: '汪！太子哥哥的五把剑也挡不住我的红眼狂暴！',
+  },
+  {
+    a: 'goudie_prince',
+    b: 'ck_sword',
+    lineA: '你也懂御剑？且看本宫五剑御守对你的四剑诛仙阵！',
+    lineB: '好尊贵的龙纹剑气！请太子殿下亮剑！',
+    winA: '三皇共斩破阵，皇室剑道略胜一筹！',
+    winB: '四剑诛仙阵险胜五剑御守，承让了太子殿下！',
+  },
+  {
+    a: 'goudie_prince',
+    b: 'shiqi_young',
+    lineA: '少年刀客，能接住本宫三道镇地剑痕吗？',
+    lineB: '纵是皇室龙纹剑，我的短刃照样一穿而过！',
+    winA: '御剑加身，攻守兼备，你已无隙可乘。',
+    winB: '拾刃瞬刺破盾，太子殿下承让了！',
+  },
 ];
 
 const DEFAULT_INTRO: Record<string, string> = {
@@ -224,6 +288,8 @@ const DEFAULT_INTRO: Record<string, string> = {
   jingen: '你盯着我，还是盯着我的影子？',
   taidi_panda: '翠竹在手，炸气霸体，泰迪参上！',
   ck_sword: '剑诀起，四剑环身——请指教！',
+  goudie_adult: '短刃出鞘，苍狼折返——请赐教！',
+  goudie_prince: '龙纹御剑，三印待发——请亮招！',
 };
 
 const DEFAULT_WIN: Record<string, string> = {
@@ -242,6 +308,8 @@ const DEFAULT_WIN: Record<string, string> = {
   jingen: '刀收了，影子也该回来了。',
   taidi_panda: '竹林连斩收工！该啃根竹子休息啦～',
   ck_sword: '收剑归鞘，胜负已分。',
+  goudie_adult: '折返收刀，承让了。',
+  goudie_prince: '宝剑归鞘，胜负已定。',
 };
 
 function findPair(id1: string, id2: string): { pair: BanterPair; swapped: boolean } | null {

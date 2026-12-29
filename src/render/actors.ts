@@ -9,6 +9,8 @@ import {drawSikong} from './fighters/sikong'
 import {drawMaodie} from './fighters/maodie';
 import {drawTaidi} from './fighters/taidi'
 import {drawCkSword,warmCkVfx} from './fighters/ckSword'
+import {drawGoudieAdult,warmGoudieAdultVfx} from './fighters/goudieAdult'
+import {drawGoudiePrince,warmGoudiePrinceVfx} from './fighters/goudiePrince'
 import {BOHE_FRAMES} from './fighters/bohe'
 import {XIAOHEIZI_FRAMES} from './fighters/xiaoheizi'
 import {drawNaiwa} from './fighters/naiwa'
@@ -34,6 +36,10 @@ const urls:Record<string,string>={
   CK_SWORD:'/assets/CK_SWORD.png',
   flowCK_SWORD:'/assets/CK_SWORD_FLOW.png',
   runCK_SWORD:'/assets/CK_SWORD_RUN.png',
+  GOUDIE_ADULT:'/assets/GOUDIE_ADULT.png',
+  flowGOUDIE_ADULT:'/assets/GOUDIE_ADULT_FLOW.png',
+  GOUDIE_PRINCE:'/assets/GOUDIE_PRINCE.png',
+  flowGOUDIE_PRINCE:'/assets/GOUDIE_PRINCE_FLOW.png',
   BOHE_CAT:'/assets/BOHE_CAT.png',
   XIAOHEIZI_KUN:'/assets/XIAOHEIZI_KUN.png',
   NAIWA_FROG:'/assets/NAIWA_FROG.png',
@@ -83,6 +89,7 @@ function load(key:string){
 export const jingenBasic=()=>load('plusJINGEN').image;
 export const jingenFlow=()=>load('flowJINGEN').image;
 export const jingenSheet=()=>load('JINGEN').image;
+export const goudieAdultAtlas=()=>load('GOUDIE_ADULT');
 
 export function prepareActors(kinds:string[]){
   prepareGaits(kinds)
@@ -93,6 +100,8 @@ export function prepareActors(kinds:string[]){
     if(kind==='GOUJUN_BEAR'||kind==='NAIWA_FROG')wanted.add('buddies')
     if(kind==='SIKONG_THUNDER')wanted.add('thunder')
     if(kind==='CK_SWORD')warmCkVfx()
+    if(kind==='GOUDIE_ADULT')warmGoudieAdultVfx()
+    if(kind==='GOUDIE_PRINCE')warmGoudiePrinceVfx()
     if(['GOUJUN_BEAR','NAIWA_FROG','XIAOHEIZI_KUN','TAIDI_PANDA'].includes(kind))wanted.add('skill')
     for(const prefix of ['', 'flow', 'plus', 'run'])if(urls[prefix+kind])wanted.add(prefix+kind)
   }
@@ -145,6 +154,14 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   }
   if(kind==='CK_SWORD' && f){
     drawCkSword(ctx,load(kind),f,m,time,interp,load('flow'+kind),load('run'+kind))
+    return
+  }
+  if(kind==='GOUDIE_ADULT' && f){
+    drawGoudieAdult(ctx,load(kind),f,m,time,interp,load('flow'+kind))
+    return
+  }
+  if(kind==='GOUDIE_PRINCE' && f){
+    drawGoudiePrince(ctx,load(kind),f,m,time,interp,load('flow'+kind))
     return
   }
   if((kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN') && f){

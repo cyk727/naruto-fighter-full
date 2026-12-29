@@ -1,4 +1,5 @@
 import { confirmJingenHit } from './jingen';
+import { PRINCE_DEFENSE_TAKEN_PCT } from './goudiePrince';
 import { impactPush } from './spacing';
 import {
   ARENA_MAX_X,
@@ -57,6 +58,8 @@ function snapshotFighterForCombat(fighter: FighterEntity): FighterEntity {
     ...(fighter.kun ? { kun: { ...fighter.kun } } : {}),
     ...(fighter.jingen ? { jingen: { ...fighter.jingen } } : {}),
     ...(fighter.ck ? { ck: { ...fighter.ck } } : {}),
+    ...(fighter.goudieAdult ? { goudieAdult: { ...fighter.goudieAdult } } : {}),
+    ...(fighter.prince ? { prince: { ...fighter.prince } } : {}),
     moveHitIds: [...fighter.moveHitIds],
   };
 }
@@ -88,10 +91,15 @@ export function getFighterHurtbox(fighter: FighterEntity, config: NinjaConfig): 
 }
 
 export function getMoveHitbox3D(fighter: FighterEntity, hb: HitboxDef): Box3D {
-  const origin = hb.echoOnly && fighter.jingen ? fighter.jingen : fighter;
+  const origin =
+    hb.centeredOnUltTarget && fighter.goudieAdult
+      ? { x: fighter.goudieAdult.ultCenterX, z: fighter.goudieAdult.ultCenterZ, facing: fighter.facing }
+      : hb.echoOnly && fighter.jingen
+        ? fighter.jingen
+        : fighter;
   const centerX = origin.x + origin.facing * toFp(hb.offsetX);
   const halfW = toFp(hb.width / 2);
-  const minY = (hb.echoOnly ? 0 : fighter.y) + toFp(hb.offsetY);
+  const minY = (hb.echoOnly || hb.centeredOnUltTarget ? 0 : fighter.y) + toFp(hb.offsetY);
   const zHalf = toFp(hb.zHalfWidth);
   return {
     minX: centerX - halfW,
@@ -187,6 +195,7 @@ interface HitPayload {
   applySlowFrames: number;
   applyTrapFrames?: number;
   pullToOffsetX?: number;
+  pullToUltCenter?: boolean;
   chakraGain: number;
   attackerFacing: 1 | -1;
   isUltimate: boolean;
@@ -387,6 +396,7 @@ function applyHitToDefender(
   const nextCombo = (armored || echoNoScale) ? defender.comboCount : defender.comboCount + 1;
   const scalePct = echoNoScale ? 100 : Math.max(40, 100 - Math.max(0, nextCombo - 1) * 8);
   const armorPct = armored ? 75 : 100;
+  const princeDefPct = defender.prince && defender.prince.defenseFrames > 0 ? PRINCE_DEFENSE_TAKEN_PCT : 100;
   const berserkPct = attacker.berserkFrames > 0 ? BERSERK_DAMAGE_PCT : 100;
   const stackPct =
     attacker.currentMove === 'A_EMPOWERED' && attacker.stackedEmpoweredActive
@@ -399,7 +409,7 @@ function applyHitToDefender(
     preDefHp * 100 < defender.maxHp * payload.executeBelowPct;
   const finalDamage = execute ? defender.hp : Math.max(
     1,
-    Math.trunc((payload.damage * scalePct * armorPct * berserkPct * stackPct) / 100000000)
+    Math.trunc((payload.damage * scalePct * armorPct * princeDefPct * berserkPct * stackPct) / 10000000000)
   );
 
   if(execute && attacker.jingen)attacker.jingen.executionAt=world.frame;
@@ -561,8 +571,13 @@ function applyHitToDefender(
     return;
   }
 
-  // 吸附拉扯（如狗狗君 1 技能用帽子将敌人吸进去）
-  if (payload.pullToOffsetX !== undefined) {
+  // 吸附拉扯（如狗狗君 1 技能用帽子吸进，或成年狗爹奥义绕敌画圈将敌人锁在圆心）
+  if (payload.pullToUltCenter && attacker.goudieAdult) {
+    const cx = attacker.goudieAdult.ultCenterX;
+    const cz = attacker.goudieAdult.ultCenterZ;
+    defender.x = defender.x + Math.trunc(((cx - defender.x) * 3) / 5);
+    defender.z = defender.z + Math.trunc(((cz - defender.z) * 3) / 5);
+  } else if (payload.pullToOffsetX !== undefined) {
     const targetX = clampInt(
       attacker.x + payload.attackerFacing * toFp(payload.pullToOffsetX),
       ARENA_MIN_X,
@@ -651,6 +666,7 @@ export function resolveCombatCollisions(
 
       for (const hb of move.hitboxes) {
         if (hb.echoOnly && !attacker.jingen?.echo) continue;
+        if (hb.princeEmpoweredOnly && !attacker.prince?.empoweredCast) continue;
         if (attacker.stateFrame < hb.startFrame || attacker.stateFrame > hb.endFrame) {
           continue;
         }
@@ -687,6 +703,7 @@ export function resolveCombatCollisions(
               breaksArmor: hb.breaksArmor,
               healOnHit: hb.healOnHit,
               pullToOffsetX: hb.pullToOffsetX,
+              pullToUltCenter: Boolean(hb.centeredOnUltTarget && !hb.forceKnockdown),
               chakraGain: hb.chakraGain,
               attackerFacing:
                 hb.echoOnly && attacker.jingen
@@ -714,6 +731,7 @@ export function resolveCombatCollisions(
       const mBox = getMinionHurtbox3D(minion);
       for (const hb of move.hitboxes) {
         if (hb.echoOnly && !attacker.jingen?.echo) continue;
+        if (hb.princeEmpoweredOnly && !attacker.prince?.empoweredCast) continue;
         if (attacker.stateFrame < hb.startFrame || attacker.stateFrame > hb.endFrame) continue;
         if (boxesOverlap3D(getMoveHitbox3D(attacker, hb), mBox)) {
           minion.hp = Math.max(0, minion.hp - hb.damage);

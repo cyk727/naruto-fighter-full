@@ -248,11 +248,22 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 .face.taidi_panda{background-size:158% auto;background-position:center 14%}
 #one .art.taidi_panda{transform:none}
 #two .art.taidi_panda{transform:scaleX(-1)}
-.art.ck_sword,.face.ck_sword{background-image:url('/assets/fighters/ck_sword.jpg');background-repeat:no-repeat}
-.art.ck_sword{background-size:contain;background-position:center bottom}
-.face.ck_sword{background-size:290% auto;background-position:50% 18%}
+.art.ck_sword,.face.ck_sword{background-image:url('/assets/fighters/ck-sword-bust.png');background-repeat:no-repeat}
+.art.ck_sword{background-size:0 0;mask-image:none;pointer-events:none}
+.art.ck_sword::before{content:"";position:absolute;inset:10% -19% 0;background:inherit;background-size:100% auto;background-position:center top;mask-image:linear-gradient(black 64%,transparent 99%)}
+.face.ck_sword{background-size:213% auto;background-position:57% top}
 #one .art.ck_sword{transform:none}
 #two .art.ck_sword{transform:scaleX(-1)}
+.art.goudie_adult,.face.goudie_adult{background-image:url('/assets/fighters/goudie_adult.jpg');background-repeat:no-repeat}
+.art.goudie_adult{background-size:contain;background-position:center bottom}
+.face.goudie_adult{background-size:215% auto;background-position:48% 12%}
+#one .art.goudie_adult{transform:scaleX(-1)}
+#two .art.goudie_adult{transform:none}
+.art.goudie_prince,.face.goudie_prince{background-image:url('/assets/fighters/goudie_prince.jpg');background-repeat:no-repeat}
+.art.goudie_prince{background-size:contain;background-position:center bottom}
+.face.goudie_prince{background-size:210% auto;background-position:48% 10%}
+#one .art.goudie_prince{transform:scaleX(-1)}
+#two .art.goudie_prince{transform:none}
 
 /* 6 档 AI 强度快捷按钮（工具条 + 选角顶栏） */
 .ai-tier-pill{font-weight:800;border-color:var(--ai-color,#38bdf8);color:var(--ai-color,#38bdf8)}
@@ -263,7 +274,8 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 #roster-modal{grid-template-rows:11% 55% 34%}
 .choices-head{display:flex;align-items:center;justify-content:center;gap:.8cqw;margin-bottom:.6cqh}
 .choices-head label{margin-bottom:0}
-#roster-modal .scroll-pick-btn{
+#roster-modal .choices .scroll-pick-btn{
+  width:auto;aspect-ratio:auto;min-height:4cqh;
   padding:.18em .65em;border:1px solid var(--scroll-color,#f59e0b);border-radius:3px;
   background:#07182bd9;color:var(--scroll-color,#f59e0b);font-weight:800;font-size:.82em;
   white-space:nowrap;transform:skew(-8deg)
@@ -411,3 +423,13 @@ body:not(.touch-mode) .action-btn{cursor:pointer}
 }
 #touch-btn-ultimate.execution-ready{animation:moon-edge .7s ease-in-out infinite alternate}
 @keyframes moon-edge{from{box-shadow:0 0 12px #76e6ff}to{box-shadow:0 0 24px #ffd264,inset 0 0 12px #8ad9ff}}
+
+/* Keep CK and later additions visible in two rows on wide screens. */
+@container arena (orientation:landscape){
+ .choices>:is(#p1-roster-list,#p2-roster-list):has(>button:nth-child(15)){grid-template-columns:repeat(9,minmax(0,1fr))}
+ #roster-modal .choices>:is(#p1-roster-list,#p2-roster-list):has(>button:nth-child(15)) button{width:min(3.7cqw,11.5cqh);aspect-ratio:.83}
+}
+@container arena (orientation:landscape){
+ .choices button .face.ck_sword+span{font-size:clamp(9px,1.05cqw,17px);width:125%;transform:scaleX(.8);transform-origin:left;white-space:nowrap}
+ .choices button .face:is(.goudie_adult,.goudie_prince)+span{font-size:clamp(9px,1cqw,16px);width:180%;transform:scaleX(.555);transform-origin:left;white-space:nowrap}
+}

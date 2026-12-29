@@ -27,6 +27,8 @@ export const chains: Record<string,Route> = {
   maodie:{to:'SKILL1',label:'追哈',earliest:22,tip:'护碗成功后接1技，挥爪后立即哈气。'},
   taidi_panda: {to:'SKILL2',label:'踏竹',earliest:14,tip:'1技竹牢困住对手 → 2技踏竹，向竹牢迈进再炸气。距离太远时仍需先走近。'},
   ck_sword: {to:'SKILL1',label:'剑起御空',earliest:12,tip:'常态2技劈出剑气 → 接1技御剑环身，瞬开御剑态（御剑下2技变远程大剑气冲锋，奥义变无后摇四剑阵！）。'},
+  goudie_adult: {to:'SKILL2',label:'折返乱舞',earliest:16,tip:'1技折返突袭命中 → 提前按2技，收招瞬接狂岚乱舞紧咬追击。'},
+  goudie_prince: {to:'SKILL1',label:'剑痕御剑',earliest:13,tip:'2技镇地剑痕出手 → 提前接1技三剑护驾，极速积攒3层龙纹强化并平A连射飞剑！'},
 };
 
 export function bladeDestination(w:WorldState, f:FighterEntity){
@@ -51,7 +53,7 @@ export function readyLink(w:WorldState,f:FighterEntity,enemy:FighterEntity=w.fig
         bladeDestination(w,f))return route;
     return;
   }
-  if(f.state!=='ATTACK'||f.currentMove!==(route.to==='SKILL1'?'SKILL2':'SKILL1'))return;
+  if(f.state!=='ATTACK'||(f.currentMove!==(route.to==='SKILL1'?'SKILL2':'SKILL1') && !(f.ninjaId==='goudie_prince' && f.currentMove==='SKILL2_B')))return;
   switch(f.ninjaId){
     case 'goudie_puppy': case 'wanzi_puppy':
       return enemy.grabbedByTailFrames>0 && f.moveHitIds.length ? route : undefined;
@@ -60,6 +62,7 @@ export function readyLink(w:WorldState,f:FighterEntity,enemy:FighterEntity=w.fig
     case 'haha_puppy': case 'xiaoheizi_kun':return f.stateFrame>=15 ? route : undefined;
     case 'waigua_puppy':return route;
     case 'ck_sword':return f.stateFrame>=11 ? route : undefined;
+    case 'goudie_prince':return f.stateFrame>=10 ? route : undefined;
     default:return f.moveHitIds.length && (enemy.state==='HITSTUN'||enemy.state==='AIRBORNE') ? route : undefined;
   }
 }
@@ -70,7 +73,7 @@ export function beginLink(w:WorldState,f:FighterEntity,enemy:FighterEntity,next:
   if(!link || !f.linkedSkill)return;
   const target=f.ninjaId==='shiqi_young'?bladeDestination(w,f):enemy;
   if(target && target.x!==f.x &&
-     ['shiqi_young','gouye_puppy','goujun_bear','bohe_cat','sikong_thunder','taidi_panda'].includes(f.ninjaId)){
+     ['shiqi_young','gouye_puppy','goujun_bear','bohe_cat','sikong_thunder','taidi_panda','goudie_adult'].includes(f.ninjaId)){
     f.facing=target.x>f.x?1:-1;
   }
   w.events.push({type:'SKILL_LINK',slot:f.slot,x:f.x,z:f.z,label:link.label});
