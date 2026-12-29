@@ -626,7 +626,7 @@ export function computeAiInput(
           detRoll(world, slot, 37) < profile.cancelToSkillChance
         ) {
           const s1Ready =
-            ai.skill1CooldownFrames === 0 && cw.nextMoves.includes('SKILL1');
+            ai.skill1CooldownFrames === 0 && cw.nextMoves.includes('SKILL1') && !(ai.ck && ai.ck.swordFormFrames > 0);
           const s2Ready =
             ai.skill2CooldownFrames === 0 && cw.nextMoves.includes('SKILL2');
           // 优先选能触发 SKILL_LINK 的起手技
@@ -1093,6 +1093,29 @@ export function computeAiInput(
       }
     }
 
+    // 9.36 ck设计稿专属双形态博弈：御剑环身 → 远程御剑冲霄 → 无后摇四剑阵 / 常态抓硬直太虚巨剑
+    if (profile.characterMastery && aiCfg.appearance === 'CK_SWORD') {
+      const ck = ai.ck;
+      const inSword = (ck?.swordFormFrames ?? 0) > 0;
+      const inArray = (ck?.arrayFrames ?? 0) > 0;
+      // 满4豆且处于御剑态（且尚未开四剑阵）：零后摇瞬发四剑诛仙阵！
+      if (inSword && !inArray && ai.chakra >= 4 && absDx <= toFp(320) && absDz <= toFp(85)) {
+        return faceBits | tapAction(ai, InputBit.ULTIMATE);
+      }
+      // 御剑态下 2 技能已就绪：中远距离直接高速「御剑冲霄」携巨大剑气突进！
+      if (inSword && ai.skill2CooldownFrames === 0 && absDz <= toFp(54) && absDx >= toFp(85) && absDx <= toFp(290)) {
+        return faceBits | tapAction(ai, InputBit.SKILL2);
+      }
+      // 常态握剑下优先在合适距离开启 1 技御剑环身（或对手近身突袭时直接 1 技霸体剑环反打）
+      if (!inSword && ai.skill1CooldownFrames === 0 && (absDx <= toFp(150) || (absDx <= toFp(260) && (ai.chakra >= 4 || ai.skill2CooldownFrames === 0)))) {
+        return faceBits | tapAction(ai, InputBit.SKILL1);
+      }
+      // 常态握剑 2 技中远距劈出裂空剑气消耗
+      if (!inSword && ai.skill2CooldownFrames === 0 && alignedZ && absDx >= toFp(120) && absDx <= toFp(360)) {
+        return faceBits | tapAction(ai, InputBit.SKILL2);
+      }
+    }
+
     // 9.4 强化平A（拾柒捡刀后 / 牢大技能或大招叠加双雷）近中距离直接霸体瞬刺/雷掌起手！
     if (
       (ai.empoweredBasicFrames > 0 || ai.ultEmpoweredBasicFrames > 0) &&
@@ -1155,7 +1178,7 @@ export function computeAiInput(
     // 9.5 主动 1/2 技能起手与中距离摸奖（按角色技能射程与 SKILL_LINK 链路自动适配！）
     const s1 = aiCfg.moves.SKILL1;
     const s2 = aiCfg.moves.SKILL2;
-    const s1Ready = ai.skill1CooldownFrames === 0 && !moveHasGuard(s1) && !s1.randomCheatEffect;
+    const s1Ready = ai.skill1CooldownFrames === 0 && !moveHasGuard(s1) && !s1.randomCheatEffect && !(ai.ck && ai.ck.swordFormFrames > 0);
     const s2Ready = ai.skill2CooldownFrames === 0 && !moveHasGuard(s2);
     const s1Reach = getMoveReachFp(s1);
     const s2Reach = getMoveReachFp(s2);

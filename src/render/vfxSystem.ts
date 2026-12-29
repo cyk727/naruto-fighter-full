@@ -60,6 +60,39 @@ export class VfxSystem {
             color:'#ffe59b',life:24,maxLife:24,scale:1,
           });
           break;
+        case 'CK_STANCE': {
+          const cx = fromFp(ev.x);
+          const cz = fromFp(ev.z);
+          const isArray = ev.mode === 'SWORD_ARRAY';
+          const isSheathe = ev.mode === 'SHEATHE';
+          const cnt = isMobileDevice ? (isSheathe ? 5 : 8) : (isSheathe ? 10 : 16);
+          for (let i = 0; i < cnt; i++) {
+            const ang = (Math.PI * 2 * i) / cnt;
+            const spd = isArray ? 5.5 : isSheathe ? 2.8 : 3.8;
+            this.particles.push({
+              x: cx,
+              z: cz,
+              y: 52,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd + 1.2,
+              size: isArray ? 5.5 : 4.2,
+              color: isSheathe ? '#e2e8f0' : i % 2 === 0 ? '#38bdf8' : '#fde047',
+              life: isSheathe ? 18 : 24,
+              maxLife: isSheathe ? 18 : 24,
+            });
+          }
+          this.texts.push({
+            x: cx,
+            z: cz,
+            y: 118,
+            text: isArray ? '四剑诛仙阵!!' : isSheathe ? '收剑归鞘' : '御剑环身!',
+            color: isArray ? '#7dd3fc' : isSheathe ? '#e2e8f0' : '#fde047',
+            life: isSheathe ? 30 : 44,
+            maxLife: isSheathe ? 30 : 44,
+            scale: isArray ? 1.32 : isSheathe ? 1.05 : 1.15,
+          });
+          break;
+        }
         case 'HEAL': {
           const hx = fromFp(ev.x);
           const hz = fromFp(ev.z);

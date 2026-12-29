@@ -26,6 +26,7 @@ export const chains: Record<string,Route> = {
   jingen: {to:'SKILL1', label:'双镰', earliest:9, tip:'近身留影 → 三段斩夹击，最多回2豆。也可换影 → 勾月 → 挑月。'},
   maodie:{to:'SKILL1',label:'追哈',earliest:22,tip:'护碗成功后接1技，挥爪后立即哈气。'},
   taidi_panda: {to:'SKILL2',label:'踏竹',earliest:14,tip:'1技竹牢困住对手 → 2技踏竹，向竹牢迈进再炸气。距离太远时仍需先走近。'},
+  ck_sword: {to:'SKILL1',label:'剑起御空',earliest:12,tip:'常态2技劈出剑气 → 接1技御剑环身，瞬开御剑态（御剑下2技变远程大剑气冲锋，奥义变无后摇四剑阵！）。'},
 };
 
 export function bladeDestination(w:WorldState, f:FighterEntity){
@@ -58,6 +59,7 @@ export function readyLink(w:WorldState,f:FighterEntity,enemy:FighterEntity=w.fig
     case 'taidi_panda':return enemy.bambooTrapFrames>0 ? route : undefined;
     case 'haha_puppy': case 'xiaoheizi_kun':return f.stateFrame>=15 ? route : undefined;
     case 'waigua_puppy':return route;
+    case 'ck_sword':return f.stateFrame>=11 ? route : undefined;
     default:return f.moveHitIds.length && (enemy.state==='HITSTUN'||enemy.state==='AIRBORNE') ? route : undefined;
   }
 }

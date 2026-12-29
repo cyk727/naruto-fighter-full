@@ -182,6 +182,30 @@ const SPECIAL_PAIRS: readonly BanterPair[] = [
     winA: '断月斩落，连红眼也追不上换影。',
     winB: '管你几个影子，狗爹红眼一开统统咬穿！',
   },
+  {
+    a: 'ck_sword',
+    b: 'shiqi_young',
+    lineA: '一柄短刃如何敌我周身四剑？请出招！',
+    lineB: '剑多不代表更快，先接我这记飞刀再说！',
+    winA: '剑阵合围，你的短刃已无处可逃。',
+    winB: '拾刃突进，穿过剑阵只在一瞬之间！',
+  },
+  {
+    a: 'ck_sword',
+    b: 'jingen',
+    lineA: '镰影重重，正好用来试我御剑双形态！',
+    lineB: '你御你的剑，我斩我的月，看谁先破招。',
+    winA: '万剑归宗，镜影也被四剑阵尽数看穿。',
+    winB: '太虚巨剑前摇太长，我已经换影到你身后了。',
+  },
+  {
+    a: 'ck_sword',
+    b: 'sikong_thunder',
+    lineA: '雷霆万钧？且看我太虚巨剑劈开雷云！',
+    lineB: '好个御剑少年，吃我一记天雷看看你剑阵稳不稳！',
+    winA: '以剑破雷，这局剑修承让了！',
+    winB: '四把飞剑全被雷霆震飞，雷霆之王笑纳了！',
+  },
 ];
 
 const DEFAULT_INTRO: Record<string, string> = {
@@ -199,6 +223,7 @@ const DEFAULT_INTRO: Record<string, string> = {
   sikong_thunder: '以雷霆，击碎黑暗！',
   jingen: '你盯着我，还是盯着我的影子？',
   taidi_panda: '翠竹在手，炸气霸体，泰迪参上！',
+  ck_sword: '剑诀起，四剑环身——请指教！',
 };
 
 const DEFAULT_WIN: Record<string, string> = {
@@ -216,6 +241,7 @@ const DEFAULT_WIN: Record<string, string> = {
   sikong_thunder: '雷霆之王，敬肘不吃吃罚肘！',
   jingen: '刀收了，影子也该回来了。',
   taidi_panda: '竹林连斩收工！该啃根竹子休息啦～',
+  ck_sword: '收剑归鞘，胜负已分。',
 };
 
 function findPair(id1: string, id2: string): { pair: BanterPair; swapped: boolean } | null {

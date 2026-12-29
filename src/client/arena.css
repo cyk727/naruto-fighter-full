@@ -248,6 +248,11 @@ body.touch-mode .btn-ult{bottom:116px;right:19px}
 .face.taidi_panda{background-size:158% auto;background-position:center 14%}
 #one .art.taidi_panda{transform:none}
 #two .art.taidi_panda{transform:scaleX(-1)}
+.art.ck_sword,.face.ck_sword{background-image:url('/assets/fighters/ck_sword.jpg');background-repeat:no-repeat}
+.art.ck_sword{background-size:contain;background-position:center bottom}
+.face.ck_sword{background-size:290% auto;background-position:50% 18%}
+#one .art.ck_sword{transform:none}
+#two .art.ck_sword{transform:scaleX(-1)}
 
 /* 6 档 AI 强度快捷按钮（工具条 + 选角顶栏） */
 .ai-tier-pill{font-weight:800;border-color:var(--ai-color,#38bdf8);color:var(--ai-color,#38bdf8)}

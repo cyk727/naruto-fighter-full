@@ -62,7 +62,8 @@ export type ProjectileKind =
   | 'DOG_ARMY_PUPPY'
   | 'BASKETBALL'
   | 'THUNDER_ORB'
-  | 'BAMBOO_SPEAR';
+  | 'BAMBOO_SPEAR'
+  | 'SWORD_QI';
 
 export type MoveVisualStyle =
   | 'PUNCH'
@@ -130,6 +131,11 @@ export type MoveVisualStyle =
   | 'BAMBOO_THROW'
   | 'PANDA_KI_BURST'
   | 'BAMBOO_FOREST_SLASH'
+  | 'CK_SLASH'
+  | 'CK_SWORD_SEAL'
+  | 'CK_SWORD_QI'
+  | 'CK_SWORD_RUSH'
+  | 'CK_GIANT_SWORD'
   | 'ULTIMATE';
 
 export interface HitboxDef {
@@ -308,7 +314,8 @@ export interface NinjaConfig {
     | 'SIKONG_THUNDER'
     | 'JINGEN'
     | 'MAODIE'
-    | 'TAIDI_PANDA';
+    | 'TAIDI_PANDA'
+    | 'CK_SWORD';
   /** 角色立绘/头像路径（供 HUD 与奥义演出使用） */
   portraitUrl?: string;
   /** 头像裁剪区域（归一化 0~1，用于精确聚焦面部） */
@@ -332,6 +339,17 @@ export interface NinjaConfig {
     SKILL2: MoveDef;
     ULTIMATE: MoveDef;
   };
+}
+
+export interface CkSwordState {
+  swordFormFrames: number;
+  swordFormPaid: boolean;
+  orbitTickFrames: number;
+  arrayFrames: number;
+  arrayX: number;
+  arrayZ: number;
+  arrayTickFrames: number;
+  arraySwordIdx: number;
 }
 
 export interface FighterEntity {
@@ -363,6 +381,7 @@ export interface FighterEntity {
     bodyHit:boolean; hooked:boolean; slashPaid:boolean; mirrorPaid:boolean;
     swapFrames:number; gainAt:number; gainSource:'勾月'|'三斩'|'双镰'|'';
   };
+  ck?: CkSwordState;
   bufferedMove: MoveSlot | null;
   bufferedFacing: Facing | 0;
   stopFacing: Facing | 0;
@@ -511,6 +530,7 @@ export type GameEvent =
   | {type:'SKILL_LINK';slot:PlayerSlot;x:number;z:number;label:string}
   | { type:'LAUGH_WAVE'; wave:number }
   | { type: 'HEAL'; slot: PlayerSlot; x: number; z: number; y: number; amount: number }
+  | { type: 'CK_STANCE'; slot: PlayerSlot; mode: 'SWORD_FORM' | 'SWORD_ARRAY' | 'SHEATHE'; x: number; z: number }
   | {
       type: 'HIT';
       attackerSlot: PlayerSlot;

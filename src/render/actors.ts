@@ -8,6 +8,7 @@ import {paintMotion} from './fighters/mintKunMotion'
 import {drawSikong} from './fighters/sikong'
 import {drawMaodie} from './fighters/maodie';
 import {drawTaidi} from './fighters/taidi'
+import {drawCkSword,warmCkVfx} from './fighters/ckSword'
 import {BOHE_FRAMES} from './fighters/bohe'
 import {XIAOHEIZI_FRAMES} from './fighters/xiaoheizi'
 import {drawNaiwa} from './fighters/naiwa'
@@ -30,6 +31,9 @@ const urls:Record<string,string>={
   flowTAIDI_PANDA:'/assets/flow-TAIDI_PANDA.png',
   plusTAIDI_PANDA:'/assets/plus-TAIDI_PANDA.png',
   TAIDI_PANDA:'/assets/TAIDI_PANDA.png',
+  CK_SWORD:'/assets/CK_SWORD.png',
+  flowCK_SWORD:'/assets/CK_SWORD_FLOW.png',
+  runCK_SWORD:'/assets/CK_SWORD_RUN.png',
   BOHE_CAT:'/assets/BOHE_CAT.png',
   XIAOHEIZI_KUN:'/assets/XIAOHEIZI_KUN.png',
   NAIWA_FROG:'/assets/NAIWA_FROG.png',
@@ -88,8 +92,9 @@ export function prepareActors(kinds:string[]){
     if(kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN'){wanted.add('flowMINT_KUN');wanted.add('duo')}
     if(kind==='GOUJUN_BEAR'||kind==='NAIWA_FROG')wanted.add('buddies')
     if(kind==='SIKONG_THUNDER')wanted.add('thunder')
+    if(kind==='CK_SWORD')warmCkVfx()
     if(['GOUJUN_BEAR','NAIWA_FROG','XIAOHEIZI_KUN','TAIDI_PANDA'].includes(kind))wanted.add('skill')
-    for(const prefix of ['', 'flow', 'plus'])if(urls[prefix+kind])wanted.add(prefix+kind)
+    for(const prefix of ['', 'flow', 'plus', 'run'])if(urls[prefix+kind])wanted.add(prefix+kind)
   }
   if(kinds.includes('GOUJUN_BEAR')||kinds.includes('GOUDIE_PUPPY')||kinds.includes('WANZI_PUPPY')){
     for(const dog of ['GOUDIE_PUPPY','WAIGUA_PUPPY','WANZI_PUPPY']){
@@ -136,6 +141,10 @@ export function drawActor(ctx:CanvasRenderingContext2D,kind:string,time:number,f
   }
   if(kind==='TAIDI_PANDA' && f){
     drawTaidi(ctx,load(kind),f,m,time,interp,load('plus'+kind),load('flow'+kind),load('skill'))
+    return
+  }
+  if(kind==='CK_SWORD' && f){
+    drawCkSword(ctx,load(kind),f,m,time,interp,load('flow'+kind),load('run'+kind))
     return
   }
   if((kind==='BOHE_CAT'||kind==='XIAOHEIZI_KUN') && f){

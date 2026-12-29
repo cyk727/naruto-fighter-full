@@ -175,9 +175,17 @@ export class SoundEngine {
           this.playSwingWhoosh('blade');
         continue;
       }
-      if (f.stateFrame === 2 && (f.currentMove === 'A1' || f.currentMove === 'A2' || f.currentMove === 'A3')) {
+      if (f.stateFrame === 2 && (f.currentMove === 'A1' || f.currentMove === 'A2' || f.currentMove === 'A3' || (cfg.appearance === 'CK_SWORD' && f.currentMove === 'A4'))) {
         if(cfg.appearance==='XIAOHEIZI_KUN')this.playBasketballBounce();
-        else this.playSwingWhoosh(cfg.appearance === 'SHIQI_YOUNG' ? 'blade' : 'paw');
+        else this.playSwingWhoosh(cfg.appearance === 'SHIQI_YOUNG' || cfg.appearance === 'CK_SWORD' ? 'blade' : 'paw');
+      } else if (cfg.appearance === 'CK_SWORD' && f.currentMove === 'SKILL1' && f.stateFrame === 4) {
+        this.playMetalClink(980, 0.16);
+      } else if (cfg.appearance === 'CK_SWORD' && (f.currentMove === 'SKILL2' || f.currentMove === 'SKILL2_B') && f.stateFrame === 4) {
+        this.playWindDash();
+        this.playSwingWhoosh('blade');
+      } else if (cfg.appearance === 'CK_SWORD' && f.currentMove === 'ULTIMATE' && f.stateFrame === 25) {
+        this.playBerserkRoar();
+        this.playMetalClink(520, 0.22);
       } else if (cfg.appearance === 'NAIWA_FROG' && f.currentMove === 'SKILL1' && f.stateFrame === 16) {
         playNaiwaBellyLaugh(this.getContext());
       } else if (cfg.appearance === 'BOHE_CAT' && (f.currentMove === 'SKILL1' || f.currentMove === 'SKILL2') && f.stateFrame === 4) {
@@ -222,6 +230,9 @@ export class SoundEngine {
         break;
       case 'WEAPON_DROP':
         this.playMetalClink(620, 0.14);
+        break;
+      case 'CK_STANCE':
+        this.playMetalClink(ev.mode === 'SWORD_ARRAY' ? 1120 : 880, 0.18);
         break;
       case 'WEAPON_PICKUP':
         if (ev.empowered) {

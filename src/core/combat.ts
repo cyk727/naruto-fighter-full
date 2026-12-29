@@ -56,6 +56,7 @@ function snapshotFighterForCombat(fighter: FighterEntity): FighterEntity {
     ...fighter,
     ...(fighter.kun ? { kun: { ...fighter.kun } } : {}),
     ...(fighter.jingen ? { jingen: { ...fighter.jingen } } : {}),
+    ...(fighter.ck ? { ck: { ...fighter.ck } } : {}),
     moveHitIds: [...fighter.moveHitIds],
   };
 }
@@ -425,7 +426,14 @@ function applyHitToDefender(
 
   if(attacker.jingen && payload.moveHitId)confirmJingenHit(attacker,!!payload.echoOnly,world.frame);
   if (grantChakra && payload.chakraGain > 0) {
-    attacker.chakra = Math.min(MAX_CHAKRA, attacker.chakra + payload.chakraGain);
+    if (attacker.ck && attacker.currentMove === 'SKILL1') {
+      if (!attacker.ck.swordFormPaid) {
+        attacker.ck.swordFormPaid = true;
+        attacker.chakra = Math.min(MAX_CHAKRA, attacker.chakra + 1);
+      }
+    } else {
+      attacker.chakra = Math.min(MAX_CHAKRA, attacker.chakra + payload.chakraGain);
+    }
   }
   if (payload.healOnHit && payload.healOnHit > 0 && preAtkHp > 0 && attacker.hp > 0) {
     const healed = Math.min(attacker.maxHp - attacker.hp, payload.healOnHit);

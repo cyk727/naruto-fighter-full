@@ -1,4 +1,5 @@
 import { advanceBall } from './basketball';
+import { createCkState, tickCkSword } from './ckSword';
 import {
   ARENA_MAX_X,
   ARENA_MAX_Z,
@@ -68,6 +69,7 @@ function createFighter(
     ...(config.id==='xiaoheizi_kun' ? {kun:{caught:-1000,idle:0,fire:-1000,good:-1000,feathers:-1000,low:-1000,victory:-1000,dunk:-1000,rimX:0,rimZ:0}} : {}),
     ...(config.id==='jingen' ? {jingen:{x:0,z:0,facing,life:0,echo:false,stage:0,window:0,executionAt:-1,
       bodyHit:false,hooked:false,slashPaid:false,mirrorPaid:false,swapFrames:0,gainAt:-1000,gainSource:''}} : {}),
+    ...(config.id==='ck_sword' ? {ck:createCkState()} : {}),
     bufferedMove: null,
     bufferedFacing: 0,
     stopFacing: 0,
@@ -209,6 +211,7 @@ function cloneFighterState(fighter: FighterEntity): FighterEntity {
     ...fighter,
     ...(fighter.kun ? { kun: { ...fighter.kun } } : {}),
     ...(fighter.jingen ? { jingen: { ...fighter.jingen } } : {}),
+    ...(fighter.ck ? { ck: { ...fighter.ck } } : {}),
     moveHitIds: [...fighter.moveHitIds],
   };
 }
@@ -416,6 +419,10 @@ export function stepWorld(
 
   // 5. 3D-AABB 战斗判定（先结算碰撞，确保最后 1 帧命中也算命中）
   resolveCombatCollisions(world, configs);
+
+  // 5.5 御剑双形态环身剑气与四剑剑阵持续判定（双端公平推进，淘汰统一由 flushRoundElimination 结算）
+  tickCkSword(world, f0, f1, configs[1]);
+  tickCkSword(world, f1, f0, configs[0]);
 
   world.minions = world.minions.filter(m=>m.remainingFrames>0 && m.hp>0);
 
@@ -644,6 +651,11 @@ export function computeWorldHash(world: WorldState): number {
       mix(j.stage);mix(j.window);mix(j.executionAt);
       mix(+j.bodyHit);mix(+j.hooked);mix(+j.slashPaid);mix(+j.mirrorPaid);mix(j.swapFrames);
       for(const id of f.moveHitIds)for(const ch of id)mix(ch.charCodeAt(0));
+    }
+    if(f.ck){
+      const c=f.ck;
+      mix(c.swordFormFrames);mix(c.swordFormPaid?1:0);mix(c.orbitTickFrames);mix(c.arrayFrames);
+      mix(c.arrayX);mix(c.arrayZ);mix(c.arrayTickFrames);mix(c.arraySwordIdx);
     }
     mix(f.prevInputBits);
     mix(f.stopPresses);

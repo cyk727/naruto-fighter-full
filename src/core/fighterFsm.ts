@@ -23,6 +23,7 @@ import {
   toFp,
 } from './constants';
 import { beginMirrorAction, tickMirror, finishSlashes, isSlash, FOLLOW_UP } from './jingen';
+import { activateSwordForm, cancelSwordForm, castSwordArrayUltimate } from './ckSword';
 import { beginLink, readyLink, stepLink } from './skillChains';
 import { reachableDagger } from './dagger';
 import { applyScrollHit, type PendingScrollHit, type ScrollHitOptions } from './combat';
@@ -56,7 +57,7 @@ function canUseMove(fighter: FighterEntity, config: NinjaConfig, slot: MoveSlot)
   const move = config.moves[slot];
   if (!move) return false;
   if (fighter.chakra < move.chakraCost) return false;
-  if (slot === 'SKILL1' && fighter.skill1CooldownFrames > 0) return false;
+  if (slot === 'SKILL1' && !(fighter.ck && fighter.ck.swordFormFrames > 0) && fighter.skill1CooldownFrames > 0) return false;
   if (slot === 'SKILL2' && !fighter.jingen?.life && fighter.skill2CooldownFrames > 0) return false;
   if (slot === 'SKILL2_B' && fighter.skill2Stage2Frames <= 0) return false;
   if (config.disableNormalWithoutWeapon && fighter.weaponDropped) {
@@ -167,12 +168,32 @@ function startMove(
   }
   if(j)j.hooked=slot==='A4' && fighter.currentMove==='A3' && j.bodyHit;
   if(j && slot==='SKILL1' && j.window>0)slot=j.stage===1?'SKILL1_B':'SKILL1_C';
+  // ck设计稿双形态自动分流：
+  // - 御剑态下再次点按 1 技能：随时手动取消御剑态（收剑归鞘，零后摇且不重置冷却）
+  // - 御剑态下 2 技能自动转为「御剑冲霄」(SKILL2_B)，奥义自动无后摇瞬发「四剑诛仙阵」
+  if (fighter.ck && fighter.ck.swordFormFrames > 0) {
+    if (slot === 'SKILL1') {
+      cancelSwordForm(world, fighter);
+      return;
+    }
+    if (slot === 'ULTIMATE') {
+      const ultDef = config.moves.ULTIMATE;
+      castSwordArrayUltimate(world, fighter, opponent, ultDef.chakraCost);
+      return;
+    }
+    if (slot === 'SKILL2' && config.moves.SKILL2_B) {
+      slot = 'SKILL2_B';
+    }
+  }
   const move = config.moves[slot];
   if (!move) return;
 
   if(j?.stage===3 && fighter.currentMove==='SKILL1_C')finishSlashes(fighter,config);
   const swapping = slot==='SKILL2' && !!j?.life;
   beginLink(world,fighter,opponent,isSlash(slot)?'SKILL1':slot);
+  if (fighter.ck && slot === 'SKILL1') {
+    activateSwordForm(world, fighter);
+  }
   fighter.state = 'ATTACK';
   fighter.stateFrame = 0;
   fighter.currentMove = slot;

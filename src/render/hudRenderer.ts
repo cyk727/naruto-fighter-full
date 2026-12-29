@@ -12,7 +12,7 @@ const portraits:Record<string,number[]> = {
 };
 const newcomers:Record<string,HTMLImageElement>={}
 if(typeof Image!=='undefined'){
-  for(const [id,url] of Object.entries({maodie:'/assets/MAODIE.png',jingen:'/assets/fighters/jingen-scythe.png',taidi_panda:'/assets/fighters/taidi_panda.png',sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
+  for(const [id,url] of Object.entries({ck_sword:'/assets/fighters/ck_sword.jpg',maodie:'/assets/MAODIE.png',jingen:'/assets/fighters/jingen-scythe.png',taidi_panda:'/assets/fighters/taidi_panda.png',sikong_thunder:'/assets/fighters/sikong_thunder.png',bohe_cat:'/assets/BOHE_CAT.png',xiaoheizi_kun:'/assets/XIAOHEIZI_KUN.png',naiwa_frog:'/assets/NAIWA_FROG.png',goujun_bear:'/assets/GOUJUN_BEAR.png',haha_puppy:'/assets/haha.png',gouye_puppy:'/assets/gouye.png'})){
     const img=new Image()
     img.src=url
     newcomers[id]=img
@@ -28,6 +28,11 @@ export function drawPortrait(ctx:CanvasRenderingContext2D,id:string,x:number,y:n
     if(id==='sikong_thunder'){
       const w=portrait.naturalWidth,h=portrait.naturalHeight
       ctx.drawImage(portrait,w*.08,h*.04,w*.84,h*.84,x,y,size,size)
+      return
+    }
+    if(id==='ck_sword'){
+      const s=portrait.naturalWidth*.34;
+      ctx.drawImage(portrait,portrait.naturalWidth*.33,portrait.naturalHeight*.13,s,s,x,y,size,size);
       return
     }
     if(id==='jingen'){
@@ -178,7 +183,7 @@ function drawPlayerBar(
   ctx.textAlign = side === 'left' ? 'left' : 'right';
   const tag = isLocal ? ' [你]' : '';
   const thrust=!!reachableDagger(fighter,world.groundItems);
-  const statusTag = thrust ? ' · ★瞬刺就绪' : fighter.empoweredBasicFrames > 0 && fighter.ultEmpoweredBasicFrames > 0 ? ` · ★★双雷强化A叠加 ${Math.ceil(fighter.ultEmpoweredBasicFrames / FIXED_FPS)}s` : fighter.berserkFrames > 0
+  const statusTag = thrust ? ' · ★瞬刺就绪' : fighter.ck && fighter.ck.arrayFrames > 0 ? ` · ✦四剑阵 ${Math.ceil(fighter.ck.arrayFrames / FIXED_FPS)}s` : fighter.ck && fighter.ck.swordFormFrames > 0 ? ` · ⚔御剑态 ${Math.ceil(fighter.ck.swordFormFrames / FIXED_FPS)}s` : fighter.empoweredBasicFrames > 0 && fighter.ultEmpoweredBasicFrames > 0 ? ` · ★★双雷强化A叠加 ${Math.ceil(fighter.ultEmpoweredBasicFrames / FIXED_FPS)}s` : fighter.berserkFrames > 0
     ? (isThunderAwaken
         ? ` · ⚡雷霆之力 ${Math.ceil(fighter.berserkFrames / FIXED_FPS)}s`
         : ` · ★红眼狂暴 ${Math.ceil(fighter.berserkFrames / FIXED_FPS)}s`)
@@ -291,6 +296,10 @@ function drawPlayerBar(
     ctx.fillText('斩',avatarX+24,avatarY+62);ctx.restore();
   }
   if(outbound(world,fighter))badges[1]={label:'召回',cd:0,color:'#67e8f9'};
+  if(fighter.ck && fighter.ck.swordFormFrames>0){
+    badges[0]={label:'收剑 '+(fighter.ck.swordFormFrames/FIXED_FPS).toFixed(0)+'s',cd:0,color:'#fde047'};
+    if(fighter.skill2CooldownFrames===0)badges[1]={label:'冲霄',cd:0,color:'#38bdf8'};
+  }
   badges.forEach((b, idx) => {
     const bw = 46;
     const bh = 20;

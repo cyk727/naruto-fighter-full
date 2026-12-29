@@ -10,6 +10,7 @@ import {drawBoheMoveVisual} from './fighters/bohe';
 import {drawMaodieMoveVisual} from './fighters/maodie';
 import {drawSikongMoveVisual,drawThunderOrbProjectile} from './fighters/sikong';
 import {drawBambooGrove,drawBambooCageOverlay,drawBambooSpearProjectile,drawTaidiMoveVisual} from './fighters/taidi';
+import {drawCkMoveVisual,drawCkSwordArray,drawSwordQiProjectile} from './fighters/ckSword';
 import {drawBasketballProjectile,drawXiaoheiziMoveVisual} from './fighters/xiaoheizi';
 import type {MinionEntity, PlayerSlot} from '../core/types';
 import {drawHahaMoveVisual,drawDroolProjectile} from './fighters/hahaRenderer';
@@ -310,6 +311,7 @@ export class CanvasRenderer {
     }
 
     // 3. 粒子与飘字特效 + 角色彩蛋互动台词与实时快捷表情气泡（全 120Hz 亚帧插值）
+    for(const f of world.fighters)if(f.ck && f.ck.arrayFrames>0)drawCkSwordArray(ctx,f,camX,GROUND_BASE_Y,world.frame,interp);
     paintImpact(ctx,camX,interp);
     for(const f of world.fighters)if(f.kun)kunShow(ctx,world,f,camX,GROUND_BASE_Y,interp);
     this.vfx.render(ctx, camX, GROUND_BASE_Y, interp);
@@ -656,6 +658,11 @@ export class CanvasRenderer {
           ctx.save();
           const fxTime=drawingFrame(move,Math.max(0,f.stateFrame-1+interp));
           drawMaodieMoveVisual(ctx,move.id,fxTime,f.moveGrantedGuardChakra);
+          ctx.restore();
+        } else if (cfg.appearance==='CK_SWORD') {
+          ctx.save();
+          const fxTime=drawingFrame(move,Math.max(0,f.stateFrame-1+interp));
+          drawCkMoveVisual(ctx,move.visualStyle,fxTime,move.id);
           ctx.restore();
         } else if (cfg.appearance!=='JINGEN' && cfg.appearance!=='NAIWA_FROG' && !bearFX && (!quick || (f.stateFrame>=start-1 && f.stateFrame<=end+3))) {
           ctx.save();
@@ -1193,6 +1200,8 @@ export class CanvasRenderer {
       drawThunderOrbProjectile(ctx,p,sx,groundY,worldFrame);
     }else if(p.kind==='BAMBOO_SPEAR'){
       drawBambooSpearProjectile(ctx,p,sx,groundY,worldFrame);
+    }else if(p.kind==='SWORD_QI'){
+      drawSwordQiProjectile(ctx,p,sx,groundY,worldFrame);
     }else if(p.kind==='DOG_ARMY_PUPPY'){
       ctx.translate(sx,groundY);ctx.scale(.61*p.facing,.61);
       const stride=p.id*7-p.remainingFrames;
