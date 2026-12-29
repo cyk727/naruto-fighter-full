@@ -83,6 +83,7 @@ function createFighter(
     subCooldownFrames: 0,
     skill1CooldownFrames: 0,
     skill2CooldownFrames: 0,
+    ultimateCooldownFrames: 0,
     scrollId,
     scrollWindupFrames: 0,
     scrollCooldownFrames: 0,
@@ -199,6 +200,7 @@ function advanceNextTeamRound(
       const fresh = createFighter(slot, currentCfg, startX, 125, facing, team.scrollId);
       fresh.hp = nextHp;
       fresh.chakra = savedChakra;
+      // Fresh fighters on both sides start each bout with all cooldowns cleared.
       world.fighters[slot] = fresh;
     } else {
       team.activeIndex = Math.min(team.defeatedCount, team.rosterIds.length - 1);
@@ -680,6 +682,7 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.subCooldownFrames);
     mix(f.skill1CooldownFrames);
     mix(f.skill2CooldownFrames);
+    mix(f.ultimateCooldownFrames);
     mix(f.scrollWindupFrames);
     mix(f.scrollCooldownFrames);
     mix(f.scrollArmorFrames);

@@ -1,3 +1,4 @@
+import { ULTIMATE_COOLDOWN_FRAMES } from '../core/constants';
 import { JINGEN_CONFIG } from './fighters/jingen';
 import { CK_SWORD_CONFIG } from './fighters/ckSword';
 import { GOUDIE_ADULT_CONFIG } from './fighters/goudieAdult';
@@ -43,6 +44,11 @@ const REGISTRY = new Map<string, NinjaConfig>([
   [PROTOTYPE_FIGHTER.id, PROTOTYPE_FIGHTER],
 ]);
 
+// Keep the original MoveDef identity used by the animation timing tracks.
+for (const config of REGISTRY.values()) {
+  config.moves.ULTIMATE.cooldownFrames = ULTIMATE_COOLDOWN_FRAMES;
+}
+
 export const DEFAULT_P1_FIGHTER_ID = SHIQI_YOUNG_CONFIG.id;
 export const DEFAULT_P2_FIGHTER_ID = GOUDIE_PUPPY_CONFIG.id;
 
@@ -58,6 +64,7 @@ export const DEFAULT_P2_TEAM_IDS: [string, string, string] = [
 ];
 
 export function registerFighter(config: NinjaConfig): void {
+  config.moves.ULTIMATE.cooldownFrames = ULTIMATE_COOLDOWN_FRAMES;
   REGISTRY.set(config.id, config);
 }
 

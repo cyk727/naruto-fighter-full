@@ -39,6 +39,7 @@ export const GROUND_FRICTION_PCT = 84; // 地面滑行每帧保留速度百分�
 /** 火影手游核心战斗规则常量（20000 血量基准版：拉开技能与普攻收益差距） */
 export const DEFAULT_MAX_HP = 20000;
 export const MAX_CHAKRA = 4;
+export const ULTIMATE_COOLDOWN_FRAMES = 20 * FIXED_FPS;
 export const ROUND_TIME_FRAMES = 60 * FIXED_FPS; // 每小局 60 秒决斗场倒计时
 export const ROUND_TRANSITION_FRAMES = 90; // 3v3 换人过渡演出 1.5 秒（90 帧）
 export const ROUND_WIN_HEAL_PCT = 15; // 3v3 胜方存活角色进入下一小局时回复 15% 最大血量

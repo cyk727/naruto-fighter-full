@@ -28,12 +28,26 @@ it('哈气逼退并附带震慑减速',()=>{
  expect(b.x).toBeGreaterThan(toFp(550));
  expect(peakSlow).toBeGreaterThan(0);
 });
-it('护食未触发不会空放反击，而是干饭回血并缩减冷却',()=>{
+it('护食未触发不会空放反击，而是干饭回血且自身正常冷却',()=>{
  const {a,hits,heals,cdAfterEat}=duel(B.SKILL2,0,180,15000);
  expect(hits).toHaveLength(0);
  expect(heals).toEqual([1400]);
  expect(a.hp).toBe(16400);
- expect(cdAfterEat).toBe(6*FIXED_FPS-22);
+ expect(cdAfterEat).toBe(9*FIXED_FPS-22);
+});
+it('干饭只给一技能和奥义各减3秒，反击不减，剩余冷却不为负',()=>{
+ const cat=getNinjaConfig('maodie'), enemy=getNinjaConfig('shiqi_young');
+ for(const counter of [true,false]){
+  const w=createInitialWorld(cat,enemy);
+  const [a,b]=w.fighters;
+  b.x=a.x+toFp(65);
+  a.skill1CooldownFrames=120;
+  a.ultimateCooldownFrames=600;
+  for(let i=0;i<23;i++)stepWorld(w,{p1:i?0:B.SKILL2,p2:!i&&counter?B.ATTACK:0},[cat,enemy]);
+  const elapsed=9*FIXED_FPS-a.skill2CooldownFrames+1;
+  expect(a.skill1CooldownFrames).toBe(counter?120-elapsed:0);
+  expect(a.ultimateCooldownFrames).toBe(600-elapsed-(counter?0:3*FIXED_FPS));
+ }
 });
 it('干饭回血不溢出，满血时不产生治疗事件',()=>{
  const hp=getNinjaConfig('maodie').maxHp;

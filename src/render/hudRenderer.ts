@@ -250,7 +250,7 @@ function drawPlayerBar(
     ctx.beginPath();
     ctx.arc(bx, beanY, 6.5, 0, Math.PI * 2);
     if (i < fighter.chakra) {
-      ctx.fillStyle = fighter.chakra >= MAX_CHAKRA ? '#38bdf8' : '#facc15';
+      ctx.fillStyle = fighter.chakra >= MAX_CHAKRA && !fighter.ultimateCooldownFrames ? '#38bdf8' : '#facc15';
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.5;
@@ -275,6 +275,7 @@ function drawPlayerBar(
     fighter.skill2Stage2Frames>0 ? {label:'扫尾'+(fighter.skill2Stage2Frames/60).toFixed(1),cd:0,color:'#ffda64'} : { label: '2技', cd: fighter.skill2CooldownFrames, color: '#a855f7' },
     { label: fighter.subCooldownFrames === 0 && fighter.chakra < SUB_CHAKRA_COST ? '缺豆' : '替身', cd: fighter.subCooldownFrames, color: fighter.subCooldownFrames === 0 && fighter.chakra < SUB_CHAKRA_COST ? '#657288' : '#f97316' },
     { label: scrollDef.shortName, cd: fighter.scrollCooldownFrames, color: scrollDef.color },
+    { label: '奥义', cd: fighter.ultimateCooldownFrames, color: fighter.chakra >= MAX_CHAKRA ? '#ffcf58' : '#657288' },
   ];
 
   const route=readyLink(world,fighter);
@@ -311,9 +312,9 @@ function drawPlayerBar(
     if(fighter.skill2CooldownFrames===0)badges[1]={label:'冲霄',cd:0,color:'#38bdf8'};
   }
   badges.forEach((b, idx) => {
-    const bw = 46;
+    const bw = 39;
     const bh = 20;
-    const gap = 4;
+    const gap = 3;
     const bx =
       side === 'left'
         ? barX + 102 + idx * (bw + gap)

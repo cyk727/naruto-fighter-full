@@ -429,6 +429,7 @@ export interface FighterEntity {
   subCooldownFrames: number;
   skill1CooldownFrames: number;
   skill2CooldownFrames: number;
+  ultimateCooldownFrames: number;
   /** 通用秘卷 ID 与冷却/霸体持续帧 */
   scrollId: ScrollId;
   scrollWindupFrames: number;

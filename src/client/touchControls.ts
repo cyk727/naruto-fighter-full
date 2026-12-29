@@ -364,7 +364,7 @@ export class TouchControls {
       if(j.window)blade.style.setProperty('--window-deg',j.window*5+'deg');
     }
     const enemy=world.fighters[1-fighter.slot];
-    this.btnUltimate.el.classList.toggle('execution-ready',!!j && enemy.hp>0 &&
+    this.btnUltimate.el.classList.toggle('execution-ready',!!j && !fighter.ultimateCooldownFrames && enemy.hp>0 &&
       enemy.hp*5<enemy.maxHp && fighter.chakra>=MAX_CHAKRA);
     this.updateCooldownBadge(this.btnSubstitute, fighter.subCooldownFrames);
     const subNoChakra = fighter.subCooldownFrames === 0 && fighter.chakra < SUB_CHAKRA_COST;
@@ -410,11 +410,13 @@ export class TouchControls {
     }
 
     // 4 颗奥义豆满时高亮 3技能·奥义键
-    const ultReady = fighter.chakra >= MAX_CHAKRA;
+    const ultCd = fighter.ultimateCooldownFrames;
+    const ultReady = !ultCd && fighter.chakra >= MAX_CHAKRA;
+    this.btnUltimate.el.classList.toggle('on-cd', ultCd > 0);
     this.btnUltimate.el.classList.toggle('ready', ultReady);
     this.btnUltimate.el.classList.toggle('disabled', !ultReady);
     if (this.btnUltimate.cdEl) {
-      const value = ultReady ? '' : `${fighter.chakra}/${MAX_CHAKRA}`;
+      const value = ultCd > 0 ? String(Math.ceil(ultCd / FIXED_FPS)) : ultReady ? '' : `${fighter.chakra}/${MAX_CHAKRA}`;
       if(this.btnUltimate.cdEl.textContent!==value)this.btnUltimate.cdEl.textContent=value;
     }
 

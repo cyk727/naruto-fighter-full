@@ -229,6 +229,7 @@ export class LocalSession implements ISession {
       if (this.practiceOpts.noCooldown) {
         p1.skill1CooldownFrames = 0;
         p1.skill2CooldownFrames = 0;
+        p1.ultimateCooldownFrames = 0;
         p1.scrollCooldownFrames = 0;
         p1.subCooldownFrames = 0;
       }

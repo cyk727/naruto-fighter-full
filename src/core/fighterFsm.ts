@@ -14,6 +14,7 @@ import {
   SPEED_BOOST_PCT,
   SUB_CHAKRA_COST,
   SUB_COOLDOWN_FRAMES,
+  ULTIMATE_COOLDOWN_FRAMES,
   SUB_INVULN_FRAMES,
   SUB_LOG_LIFETIME_FRAMES,
   SUB_STATE_FRAMES,
@@ -58,6 +59,7 @@ function canUseMove(fighter: FighterEntity, config: NinjaConfig, slot: MoveSlot)
   const move = config.moves[slot];
   if (!move) return false;
   if (fighter.chakra < move.chakraCost) return false;
+  if (slot === 'ULTIMATE' && fighter.ultimateCooldownFrames > 0) return false;
   if (slot === 'SKILL1' && !(fighter.ck && fighter.ck.swordFormFrames > 0) && fighter.skill1CooldownFrames > 0) return false;
   if (slot === 'SKILL2' && !fighter.jingen?.life && fighter.skill2CooldownFrames > 0) return false;
   if (slot === 'SKILL2_B' && fighter.skill2Stage2Frames <= 0) return false;
@@ -169,6 +171,8 @@ function startMove(
   }
   if(j)j.hooked=slot==='A4' && fighter.currentMove==='A3' && j.bodyHit;
   if(j && slot==='SKILL1' && j.window>0)slot=j.stage===1?'SKILL1_B':'SKILL1_C';
+  // Arm the timer before CK's instant sword-array branch returns.
+  if (slot === 'ULTIMATE') fighter.ultimateCooldownFrames = ULTIMATE_COOLDOWN_FRAMES;
   // ck设计稿双形态自动分流：
   // - 御剑态下再次点按 1 技能：随时手动取消御剑态（收剑归鞘，零后摇且不重置冷却）
   // - 御剑态下 2 技能自动转为「御剑冲霄」(SKILL2_B)，奥义自动无后摇瞬发「四剑诛仙阵」
@@ -675,6 +679,10 @@ export function stepFighterFSM(
     const subTick = isUrf && world.frame % 2 === 0 ? 2 : 1;
     fighter.subCooldownFrames = Math.max(0, fighter.subCooldownFrames - subTick);
   }
+  // Awakening never shortens its own ultimate. URF retains its global haste.
+  if (fighter.ultimateCooldownFrames > 0) {
+    fighter.ultimateCooldownFrames = Math.max(0, fighter.ultimateCooldownFrames - (isUrf ? 2 : 1));
+  }
   const cdTick = (fighter.berserkFrames > 0 ? 2 : 1) * (isUrf ? 2 : 1);
   if (fighter.skill1CooldownFrames > 0) {
     fighter.skill1CooldownFrames = Math.max(0, fighter.skill1CooldownFrames - cdTick);
@@ -803,9 +811,11 @@ export function stepFighterFSM(
               amount: healAmt,
             });
           }
-          fighter.skill2CooldownFrames = Math.max(
+          const refund = 3 * FIXED_FPS;
+          fighter.skill1CooldownFrames = Math.max(0, fighter.skill1CooldownFrames - refund);
+          fighter.ultimateCooldownFrames = Math.max(
             0,
-            fighter.skill2CooldownFrames - Math.round(3.0 * FIXED_FPS)
+            fighter.ultimateCooldownFrames - refund
           );
         }
       }
