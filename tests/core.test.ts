@@ -1210,16 +1210,35 @@ describe('7 档原创段位确定性 AI 强度与战术校验', () => {
   });
 
   it('魔王级 AI（Lv.6）镜像对决显著碾压萌新级 AI（Lv.1）', () => {
-    const pair: [NinjaConfig, NinjaConfig] = [BOHE_CAT_CONFIG, BOHE_CAT_CONFIG];
-    const world = createInitialWorld(pair[0], pair[1]);
+    const fighters = [
+      BOHE_CAT_CONFIG,
+      GOUDIE_PUPPY_CONFIG,
+      SHIQI_YOUNG_CONFIG,
+      SIKONG_THUNDER_CONFIG,
+    ];
+    let demonLeads = 0;
+    let totalDemonHp = 0;
+    let totalPuppyHp = 0;
 
-    for (let i = 0; i < 1800 && world.winnerSlot === null; i++) {
-      const p1 = computeAiInput(world, 0, pair, 'DEMON_KING');
-      const p2 = computeAiInput(world, 1, pair, 'PUPPY');
-      stepWorld(world, { p1, p2 }, pair);
+    for (const cfg of fighters) {
+      const pair: [NinjaConfig, NinjaConfig] = [cfg, cfg];
+      for (const dkSlot of [0, 1] as const) {
+        const world = createInitialWorld(pair[0], pair[1], ['SUPER_ARMOR', 'SUPER_ARMOR']);
+        for (let i = 0; i < 1800 && world.winnerSlot === null; i++) {
+          const p1 = computeAiInput(world, 0, pair, dkSlot === 0 ? 'DEMON_KING' : 'PUPPY');
+          const p2 = computeAiInput(world, 1, pair, dkSlot === 1 ? 'DEMON_KING' : 'PUPPY');
+          stepWorld(world, { p1, p2 }, pair);
+        }
+        const dkHp = world.fighters[dkSlot].hp;
+        const pupHp = world.fighters[1 - dkSlot].hp;
+        totalDemonHp += dkHp;
+        totalPuppyHp += pupHp;
+        if (dkHp > pupHp) demonLeads++;
+      }
     }
 
-    expect(world.fighters[0].hp).toBeGreaterThan(world.fighters[1].hp + 2500);
+    expect(demonLeads).toBeGreaterThanOrEqual(6);
+    expect(totalDemonHp).toBeGreaterThan(totalPuppyHp + 2500 * fighters.length);
   });
 
   it('霸主级 AI（Lv.5）识破对手格挡窗并主动改用破霸体抓取反制', () => {

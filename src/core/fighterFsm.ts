@@ -25,7 +25,7 @@ import {
 import { beginMirrorAction, tickMirror, finishSlashes, isSlash, FOLLOW_UP } from './jingen';
 import { beginLink, readyLink, stepLink } from './skillChains';
 import { reachableDagger } from './dagger';
-import { applyScrollHit } from './combat';
+import { applyScrollHit, type PendingScrollHit, type ScrollHitOptions } from './combat';
 import { getScrollDef, SCROLL_WINDUP_FRAMES } from './scrolls';
 import { getDepthAxis, getHorizontalAxis, isJustPressed } from './input';
 import { clampInt } from './physics';
@@ -264,7 +264,7 @@ function startMove(
       fighter.x = behindX;
       fighter.z = opponent.z;
       fighter.y = 0;
-      fighter.facing = fighter.x <= opponent.x ? 1 : -1;
+      fighter.facing = fighter.x === opponent.x ? opponent.facing : fighter.x < opponent.x ? 1 : -1;
       fighter.invulnFrames = Math.max(fighter.invulnFrames, 14);
       world.events.push({
         type: 'CHEAT_TRIGGERED',
@@ -345,7 +345,7 @@ function tryTriggerSubstitution(
   fighter.vx = 0;
   fighter.vz = 0;
   fighter.vy = 0;
-  fighter.facing = fighter.x <= opponent.x ? 1 : -1;
+  fighter.facing = fighter.x === opponent.x ? opponent.facing : fighter.x < opponent.x ? 1 : -1;
 
   fighter.state = 'SUBSTITUTION';
   fighter.stateFrame = 0;
@@ -456,7 +456,8 @@ function tryTriggerScroll(
   fighter: FighterEntity,
   opponent: FighterEntity,
   opponentConfig: NinjaConfig,
-  bits: number
+  bits: number,
+  pendingScrollHits?: PendingScrollHit[]
 ): boolean {
   // Casting runs alongside movement and attacks. Only completed casts spend cooldown.
   if (fighter.state !== 'IDLE' && fighter.state !== 'MOVE' && fighter.state !== 'ATTACK') {
@@ -470,6 +471,18 @@ function tryTriggerScroll(
   }
   if (--fighter.scrollWindupFrames > 0) return false;
   fighter.scrollCooldownFrames = getScrollDef(fighter.scrollId).cooldownFrames;
+
+  const emitScrollHit = (opts: ScrollHitOptions): void => {
+    if (pendingScrollHits) {
+      pendingScrollHits.push({
+        attackerSlot: fighter.slot,
+        defenderSlot: opponent.slot,
+        opts,
+      });
+    } else {
+      applyScrollHit(world, fighter, opponent, opponentConfig, opts);
+    }
+  };
 
   let targetX = clampInt(fighter.x + fighter.facing * toFp(150), ARENA_MIN_X, ARENA_MAX_X);
   let targetZ = fighter.z;
@@ -496,7 +509,7 @@ function tryTriggerScroll(
         Math.abs(opponent.x - targetX) <= toFp(68) &&
         Math.abs(opponent.z - targetZ) <= toFp(42)
       ) {
-        applyScrollHit(world, fighter, opponent, opponentConfig, {
+        emitScrollHit({
           damage: 880,
           hitstunFrames: 32,
           hitstopFrames: 5,
@@ -515,7 +528,7 @@ function tryTriggerScroll(
         Math.abs(opponent.x - targetX) <= toFp(110) &&
         Math.abs(opponent.z - targetZ) <= toFp(56)
       ) {
-        applyScrollHit(world, fighter, opponent, opponentConfig, {
+        emitScrollHit({
           damage: 800,
           hitstunFrames: 28,
           hitstopFrames: 5,
@@ -556,8 +569,9 @@ function tryTriggerScroll(
         Math.abs(opponent.x - fighter.x) <= toFp(138) &&
         Math.abs(opponent.z - fighter.z) <= toFp(64)
       ) {
-        const pushDir: 1 | -1 = opponent.x >= fighter.x ? 1 : -1;
-        applyScrollHit(world, fighter, opponent, opponentConfig, {
+        const pushDir: 1 | -1 =
+          opponent.x === fighter.x ? fighter.facing : opponent.x > fighter.x ? 1 : -1;
+        emitScrollHit({
           damage: 700,
           hitstunFrames: 28,
           hitstopFrames: 5,
@@ -578,8 +592,9 @@ function tryTriggerScroll(
         Math.abs(opponent.x - fighter.x) <= toFp(115) &&
         Math.abs(opponent.z - fighter.z) <= toFp(52)
       ) {
-        const pushDir: 1 | -1 = opponent.x >= fighter.x ? 1 : -1;
-        applyScrollHit(world, fighter, opponent, opponentConfig, {
+        const pushDir: 1 | -1 =
+          opponent.x === fighter.x ? fighter.facing : opponent.x > fighter.x ? 1 : -1;
+        emitScrollHit({
           damage: 320,
           hitstunFrames: 20,
           hitstopFrames: 3,
@@ -614,7 +629,8 @@ export function stepFighterFSM(
   opponent: FighterEntity,
   config: NinjaConfig,
   bits: number,
-  opponentConfig: NinjaConfig = config
+  opponentConfig: NinjaConfig = config,
+  pendingScrollHits?: PendingScrollHit[]
 ): void {
   // 倒计时递减（红眼狂暴期间技能 CD 翻倍加快冷却；无限火力 URF 模式全场 CD 再减半 + 每 2.5s 自动回 1 豆！）
   const isUrf = world.matchRule === 'URF';
@@ -672,7 +688,7 @@ export function stepFighterFSM(
     }
   }
   // 检查通用秘卷释放（自由态或攻击态均可蓄力，不打断动作连贯性）
-  tryTriggerScroll(world, fighter, opponent, opponentConfig, bits);
+  tryTriggerScroll(world, fighter, opponent, opponentConfig, bits, pendingScrollHits);
 
   if (!(bits & InputBit.HOLD_ATTACK)) fighter.autoRepeatDelay = 0;
   else if (fighter.autoRepeatDelay > 0) fighter.autoRepeatDelay--;
@@ -964,7 +980,7 @@ export function stepFighterFSM(
           queueMove(fighter,'SKILL1',bits);
         }
 
-        const link = fighter.bufferedMove ? readyLink(world,fighter) : undefined;
+        const link = fighter.bufferedMove ? readyLink(world, fighter, opponent) : undefined;
         const chainWindow = (fighter.ninjaId !== 'jingen' || moveSlot === 'SKILL2') && link && link.to===fighter.bufferedMove && fighter.stateFrame>=link.earliest;
         const normalToNormal =
           fighter.bufferedMove !== null &&

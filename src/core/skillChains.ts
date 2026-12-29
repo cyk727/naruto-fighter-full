@@ -37,7 +37,7 @@ export function bladeDestination(w:WorldState, f:FighterEntity){
   if(target && Math.abs(target.x-f.x)<=toFp(440) && Math.abs(target.z-f.z)<=toFp(110))return target;
 }
 
-export function readyLink(w:WorldState,f:FighterEntity):Route|undefined{
+export function readyLink(w:WorldState,f:FighterEntity,enemy:FighterEntity=w.fighters[1-f.slot]):Route|undefined{
   const route=chains[f.ninjaId];
   if(!route || (route.to==='SKILL1' ? f.skill1CooldownFrames : f.skill2CooldownFrames || f.skill2Stage2Frames))return;
   if(f.ninjaId==='jingen'){
@@ -51,7 +51,6 @@ export function readyLink(w:WorldState,f:FighterEntity):Route|undefined{
     return;
   }
   if(f.state!=='ATTACK'||f.currentMove!==(route.to==='SKILL1'?'SKILL2':'SKILL1'))return;
-  const enemy=w.fighters[1-f.slot];
   switch(f.ninjaId){
     case 'goudie_puppy': case 'wanzi_puppy':
       return enemy.grabbedByTailFrames>0 && f.moveHitIds.length ? route : undefined;
@@ -64,7 +63,7 @@ export function readyLink(w:WorldState,f:FighterEntity):Route|undefined{
 }
 
 export function beginLink(w:WorldState,f:FighterEntity,enemy:FighterEntity,next:MoveSlot){
-  const link=next==='SKILL1'||next==='SKILL2' ? readyLink(w,f) : undefined;
+  const link=next==='SKILL1'||next==='SKILL2' ? readyLink(w,f,enemy) : undefined;
   f.linkedSkill=!!link && next===link.to;
   if(!link || !f.linkedSkill)return;
   const target=f.ninjaId==='shiqi_young'?bladeDestination(w,f):enemy;

@@ -21,9 +21,56 @@ import type {
   MinionEntity,
   MoveDef,
   NinjaConfig,
+  PlayerSlot,
   ProjectileEntity,
   WorldState,
 } from './types';
+
+export interface ScrollHitOptions {
+  damage: number;
+  hitstunFrames: number;
+  hitstopFrames: number;
+  knockbackX: number;
+  launchY: number;
+  hitsGrounded: boolean;
+  applySlowFrames?: number;
+  attackerFacing?: 1 | -1;
+}
+
+export interface PendingScrollHit {
+  attackerSlot: PlayerSlot;
+  defenderSlot: PlayerSlot;
+  opts: ScrollHitOptions;
+}
+
+interface HitResolutionOptions {
+  preGuarded?: boolean;
+  preArmored?: boolean;
+  preDefenderHp?: number;
+  preAttackerHp?: number;
+  deferElimination?: boolean;
+}
+
+function snapshotFighterForCombat(fighter: FighterEntity): FighterEntity {
+  return {
+    ...fighter,
+    ...(fighter.kun ? { kun: { ...fighter.kun } } : {}),
+    ...(fighter.jingen ? { jingen: { ...fighter.jingen } } : {}),
+    moveHitIds: [...fighter.moveHitIds],
+  };
+}
+
+/**
+ * 统一结算本阶段延迟的 KO / 双杀淘汰，保证同帧双杀严格对称而非偏向 1P。
+ */
+export function flushRoundElimination(world: WorldState): void {
+  if (world.winnerSlot !== null || world.roundTransitionFrames > 0) return;
+  const f0Dead = world.fighters[0].hp <= 0;
+  const f1Dead = world.fighters[1].hp <= 0;
+  if (!f0Dead && !f1Dead) return;
+  const winner: 0 | 1 | -1 = f0Dead && f1Dead ? -1 : f1Dead ? 0 : 1;
+  handleRoundElimination(world, winner);
+}
 
 export function getFighterHurtbox(fighter: FighterEntity, config: NinjaConfig): Box3D {
   const halfW = toFp(config.hurtbox.width / 2);
@@ -201,19 +248,11 @@ export function applyScrollHit(
   attacker: FighterEntity,
   defender: FighterEntity,
   defenderConfig: NinjaConfig,
-  opts: {
-    damage: number;
-    hitstunFrames: number;
-    hitstopFrames: number;
-    knockbackX: number;
-    launchY: number;
-    hitsGrounded: boolean;
-    applySlowFrames?: number;
-    attackerFacing?: 1 | -1;
-  }
+  opts: ScrollHitOptions,
+  resolution?: HitResolutionOptions
 ): boolean {
-  if (isFighterInvulnerable(defender, defenderConfig)) return false;
-  if (defender.state === 'KNOCKDOWN' && !opts.hitsGrounded) return false;
+  if (!resolution && isFighterInvulnerable(defender, defenderConfig)) return false;
+  if (!resolution && defender.state === 'KNOCKDOWN' && !opts.hitsGrounded) return false;
   applyHitToDefender(
     world,
     attacker,
@@ -233,9 +272,66 @@ export function applyScrollHit(
       attackerFacing: opts.attackerFacing ?? attacker.facing,
       isUltimate: false,
     },
-    false
+    false,
+    resolution
   );
   return true;
+}
+
+/**
+ * 两阶段结算同帧秘卷命中：先基于双方 FSM 推进后的对称快照同时判定无敌/格挡/霸体，再统一提交伤害与击飞，
+ * 避免 1P 秘卷先手打断 2P 同帧秘卷或造成单边吞判定。
+ */
+export function resolvePendingScrollHits(
+  world: WorldState,
+  configs: [NinjaConfig, NinjaConfig],
+  pending: PendingScrollHit[]
+): void {
+  if (pending.length === 0) return;
+  if (world.winnerSlot !== null || world.roundTransitionFrames > 0) return;
+
+  const preFighters: [FighterEntity, FighterEntity] = [
+    snapshotFighterForCombat(world.fighters[0]),
+    snapshotFighterForCombat(world.fighters[1]),
+  ];
+
+  const resolved: Array<{
+    hit: PendingScrollHit;
+    preGuarded: boolean;
+    preArmored: boolean;
+    preDefenderHp: number;
+    preAttackerHp: number;
+  }> = [];
+
+  for (const hit of pending) {
+    const defSnap = preFighters[hit.defenderSlot];
+    const atkSnap = preFighters[hit.attackerSlot];
+    const defCfg = configs[hit.defenderSlot];
+    if (isFighterInvulnerable(defSnap, defCfg)) continue;
+    if (defSnap.state === 'KNOCKDOWN' && !hit.opts.hitsGrounded) continue;
+    resolved.push({
+      hit,
+      preGuarded: isFighterGuarding(defSnap, defCfg),
+      preArmored: hasSuperArmor(defSnap, defCfg),
+      preDefenderHp: defSnap.hp,
+      preAttackerHp: atkSnap.hp,
+    });
+  }
+
+  for (const item of resolved) {
+    const attacker = world.fighters[item.hit.attackerSlot];
+    const defender = world.fighters[item.hit.defenderSlot];
+    const defCfg = configs[item.hit.defenderSlot];
+    applyScrollHit(world, attacker, defender, defCfg, item.hit.opts, {
+      preGuarded: item.preGuarded,
+      preArmored: item.preArmored,
+      preDefenderHp: item.preDefenderHp,
+      preAttackerHp: item.preAttackerHp,
+      deferElimination: true,
+    });
+  }
+
+  flushRoundElimination(world);
 }
 
 function applyHitToDefender(
@@ -244,10 +340,15 @@ function applyHitToDefender(
   defender: FighterEntity,
   defenderConfig: NinjaConfig,
   payload: HitPayload,
-  grantChakra: boolean
+  grantChakra: boolean,
+  resolution?: HitResolutionOptions
 ): void {
   // 格挡窗口（如狗狗君 2 技能用帽子格挡）：免疫非抓取伤害、回 1 豆并轻微反震
-  if (!payload.isGrab && isFighterGuarding(defender, defenderConfig)) {
+  const guarded =
+    resolution?.preGuarded !== undefined
+      ? resolution.preGuarded
+      : !payload.isGrab && isFighterGuarding(defender, defenderConfig);
+  if (guarded) {
     if (!defender.moveGrantedGuardChakra) {
       world.hitstopFrames = Math.max(world.hitstopFrames, 4);
       defender.chakra = Math.min(MAX_CHAKRA, defender.chakra + 1);
@@ -272,7 +373,12 @@ function applyHitToDefender(
     return;
   }
   // 抓取技（如狗爹 2 技能尾巴缠绕）可无视普通霸体
-  const armored = payload.isGrab || payload.breaksArmor ? false : hasSuperArmor(defender, defenderConfig);
+  const armored =
+    resolution?.preArmored !== undefined
+      ? resolution.preArmored
+      : payload.isGrab || payload.breaksArmor
+        ? false
+        : hasSuperArmor(defender, defenderConfig);
 
   // 连击伤害补正（每多 1 Hit 衰减 8%，保底 40%）+ 红眼狂暴/觉醒增伤 + 牢大双强化普攻叠加增伤
   // 镜影分身追加斩（echoOnly）不计入连击衰减与 12-Hit 红保计数，避免分身反噬本体伤害或白送对手红保
@@ -286,8 +392,10 @@ function applyHitToDefender(
       ? EMPOWERED_STACK_BONUS_PCT
       : 100;
   // Compare pre-impact HP after guard and invulnerability have been resolved.
+  const preDefHp = resolution?.preDefenderHp ?? defender.hp;
+  const preAtkHp = resolution?.preAttackerHp ?? attacker.hp;
   const execute = payload.executeBelowPct !== undefined &&
-    defender.hp * 100 < defender.maxHp * payload.executeBelowPct;
+    preDefHp * 100 < defender.maxHp * payload.executeBelowPct;
   const finalDamage = execute ? defender.hp : Math.max(
     1,
     Math.trunc((payload.damage * scalePct * armorPct * berserkPct * stackPct) / 100000000)
@@ -319,7 +427,7 @@ function applyHitToDefender(
   if (grantChakra && payload.chakraGain > 0) {
     attacker.chakra = Math.min(MAX_CHAKRA, attacker.chakra + payload.chakraGain);
   }
-  if (payload.healOnHit && payload.healOnHit > 0 && attacker.hp > 0) {
+  if (payload.healOnHit && payload.healOnHit > 0 && preAtkHp > 0 && attacker.hp > 0) {
     const healed = Math.min(attacker.maxHp - attacker.hp, payload.healOnHit);
     if (healed > 0) {
       attacker.hp += healed;
@@ -366,7 +474,9 @@ function applyHitToDefender(
     defender.vx = payload.attackerFacing * toFp(6);
     defender.vy = payload.moveHitId==='kun_dunk' ? -toFp(14) : toFp(9);
     if(attacker.kun && !armored)defender.comboCount=nextCombo;
-    handleRoundElimination(world, attacker.slot);
+    if (!resolution?.deferElimination) {
+      handleRoundElimination(world, attacker.slot);
+    }
     return;
   }
 
@@ -450,8 +560,8 @@ function applyHitToDefender(
       ARENA_MIN_X,
       ARENA_MAX_X
     );
-    defender.x = Math.trunc((defender.x + targetX * 2) / 3);
-    defender.z = Math.trunc((defender.z + attacker.z) / 2);
+    defender.x = defender.x + Math.trunc(((targetX - defender.x) * 2) / 3);
+    defender.z = defender.z + Math.trunc((attacker.z - defender.z) / 2);
   }
 
   defender.vx = payload.attackerFacing * toFp(payload.knockbackX);
@@ -484,24 +594,47 @@ function applyHitToDefender(
 }
 
 /**
- * 解析近战攻击框与飞行道具的 3D-AABB 碰撞
+ * 解析近战攻击框与飞行道具的 3D-AABB 碰撞（两阶段对称结算，彻底消除 1P/2P 同帧偏置）
  */
 export function resolveCombatCollisions(
   world: WorldState,
   configs: [NinjaConfig, NinjaConfig]
 ): void {
-  const [f0, f1] = world.fighters;
-  const pairs: Array<[FighterEntity, NinjaConfig, FighterEntity, NinjaConfig]> = [
-    [f0, configs[0], f1, configs[1]],
-    [f1, configs[1], f0, configs[0]],
+  if (world.winnerSlot !== null || world.roundTransitionFrames) return;
+
+  // 1. 近战招式两阶段判定：先基于同一帧碰撞前快照分别检测 P1->P2 与 P2->P1，再统一提交（支持同帧相杀与双杀）
+  const preMelee: [FighterEntity, FighterEntity] = [
+    snapshotFighterForCombat(world.fighters[0]),
+    snapshotFighterForCombat(world.fighters[1]),
   ];
 
-  // 1. 近战招式判定
-  for (const [attacker, atkCfg, defender, defCfg] of pairs) {
-    if (world.winnerSlot !== null || world.roundTransitionFrames) return;
-    if (attacker.state !== 'ATTACK' || !attacker.currentMove) continue;
+  interface PendingMeleeHit {
+    attackerSlot: PlayerSlot;
+    defenderSlot: PlayerSlot;
+    hb: HitboxDef;
+    payload: HitPayload;
+    preGuarded: boolean;
+    preArmored: boolean;
+    preDefenderHp: number;
+    preAttackerHp: number;
+  }
 
-    if(attacker.ninjaId==='maodie' && attacker.currentMove==='SKILL2' && !attacker.moveGrantedGuardChakra)continue;
+  const pendingMeleeHits: PendingMeleeHit[] = [];
+  const slotPairs: Array<[PlayerSlot, PlayerSlot]> = [
+    [0, 1],
+    [1, 0],
+  ];
+
+  for (const [atkSlot, defSlot] of slotPairs) {
+    const attacker = preMelee[atkSlot];
+    const defender = preMelee[defSlot];
+    const atkCfg = configs[atkSlot];
+    const defCfg = configs[defSlot];
+
+    if (attacker.state !== 'ATTACK' || !attacker.currentMove) continue;
+    if (attacker.ninjaId === 'maodie' && attacker.currentMove === 'SKILL2' && !attacker.moveGrantedGuardChakra) {
+      continue;
+    }
     const move = atkCfg.moves[attacker.currentMove];
     if (!move) continue;
 
@@ -522,16 +655,15 @@ export function resolveCombatCollisions(
 
         const hitbox3D = getMoveHitbox3D(attacker, hb);
         if (boxesOverlap3D(hitbox3D, hurtbox)) {
-          attacker.moveHitIds.push(hb.id);
-          const shouldGrant = !attacker.moveGrantedChakra && hb.chakraGain > 0;
-          if (shouldGrant) attacker.moveGrantedChakra = true;
-
-          applyHitToDefender(
-            world,
-            attacker,
-            defender,
-            defCfg,
-            {
+          pendingMeleeHits.push({
+            attackerSlot: atkSlot,
+            defenderSlot: defSlot,
+            hb,
+            preGuarded: !hb.isGrab && isFighterGuarding(defender, defCfg),
+            preArmored: hb.isGrab || hb.breaksArmor ? false : hasSuperArmor(defender, defCfg),
+            preDefenderHp: defender.hp,
+            preAttackerHp: attacker.hp,
+            payload: {
               moveHitId: hb.id,
               echoOnly: hb.echoOnly,
               executeBelowPct: hb.executeBelowPct,
@@ -548,20 +680,25 @@ export function resolveCombatCollisions(
               healOnHit: hb.healOnHit,
               pullToOffsetX: hb.pullToOffsetX,
               chakraGain: hb.chakraGain,
-              attackerFacing: hb.echoOnly && attacker.jingen ? attacker.jingen.facing : move.visualStyle==='BELLY_BOUNCE' && defender.x!==attacker.x
-                ? (defender.x>attacker.x ? 1 : -1) : attacker.facing,
-              thrust: move.visualStyle==='DAGGER_EMPOWERED',
+              attackerFacing:
+                hb.echoOnly && attacker.jingen
+                  ? attacker.jingen.facing
+                  : move.visualStyle === 'BELLY_BOUNCE' && defender.x !== attacker.x
+                    ? defender.x > attacker.x
+                      ? 1
+                      : -1
+                    : attacker.facing,
+              thrust: move.visualStyle === 'DAGGER_EMPOWERED',
               skill: move.id.startsWith('SKILL'),
               isUltimate: attacker.currentMove === 'ULTIMATE',
             },
-            shouldGrant
-          );
+          });
           break;
         }
       }
     }
 
-    // 1.5 允许近战招式击伤并清理敌方驻场助战小狗（不受主人无敌影响）
+    // 1.5 允许近战招式击伤并清理敌方驻场助战小狗（基于碰撞前快照，确保同帧相杀时双方清狗对称）
     for (const minion of world.minions) {
       if (minion.ownerSlot === attacker.slot || minion.hp <= 0 || minion.hurtCooldownFrames > 0) {
         continue;
@@ -593,9 +730,28 @@ export function resolveCombatCollisions(
     }
   }
 
-  // 2. 飞行道具判定（如豪火球、风遁手里剑）
+  // 提交本帧全部近战命中，随后统一检查胜负 / 同帧双杀
+  for (const hit of pendingMeleeHits) {
+    const attacker = world.fighters[hit.attackerSlot];
+    const defender = world.fighters[hit.defenderSlot];
+    const defCfg = configs[hit.defenderSlot];
+    attacker.moveHitIds.push(hit.hb.id);
+    const shouldGrant = !attacker.moveGrantedChakra && hit.hb.chakraGain > 0;
+    if (shouldGrant) attacker.moveGrantedChakra = true;
+
+    applyHitToDefender(world, attacker, defender, defCfg, hit.payload, shouldGrant, {
+      preGuarded: hit.preGuarded,
+      preArmored: hit.preArmored,
+      preDefenderHp: hit.preDefenderHp,
+      preAttackerHp: hit.preAttackerHp,
+      deferElimination: true,
+    });
+  }
+  flushRoundElimination(world);
+  if (world.winnerSlot !== null || world.roundTransitionFrames) return;
+
+  // 2. 飞行道具判定（延迟胜负结算，确保同帧双向飞行道具互杀公平判定双杀而非偏袒 1P）
   for (const proj of world.projectiles) {
-    if (world.winnerSlot !== null || world.roundTransitionFrames) return;
     if (proj.remainingFrames <= 0 || proj.hitsRemaining <= 0) continue;
     if (proj.hitCooldownFrames > 0) continue;
 
@@ -665,7 +821,8 @@ export function resolveCombatCollisions(
             isUltimate: proj.isUltimate,
             chargeFacing: proj.kind === 'DOG_ARMY_PUPPY' ? proj.facing : undefined,
           },
-          shouldGrant
+          shouldGrant,
+          { deferElimination: true }
         );
       }
     }
@@ -695,10 +852,11 @@ export function resolveCombatCollisions(
       }
     }
   }
+  flushRoundElimination(world);
+  if (world.winnerSlot !== null || world.roundTransitionFrames) return;
 
   // 3. 驻场 AI 助战小狗的扑咬攻击判定
   for (const m of world.minions) {
-    if (world.winnerSlot !== null || world.roundTransitionFrames) return;
     if (m.hp <= 0 || m.aiState !== 'POUNCE' || m.hasHitCurrentPounce) continue;
     if (m.stateFrame < 3 || m.stateFrame > 11) continue;
 
@@ -739,8 +897,10 @@ export function resolveCombatCollisions(
           attackerFacing: m.facing,
           isUltimate: false,
         },
-        false
+        false,
+        { deferElimination: true }
       );
     }
   }
+  flushRoundElimination(world);
 }

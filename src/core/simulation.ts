@@ -14,7 +14,14 @@ import {
   ROUND_WIN_HEAL_PCT,
   toFp,
 } from './constants';
-import { handleRoundElimination, isFighterInvulnerable, resolveCombatCollisions } from './combat';
+import {
+  flushRoundElimination,
+  handleRoundElimination,
+  isFighterInvulnerable,
+  resolveCombatCollisions,
+  resolvePendingScrollHits,
+  type PendingScrollHit,
+} from './combat';
 import { DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL } from './scrolls';
 import type { ScrollId } from './scrolls';
 import { InputBit } from './types';
@@ -197,6 +204,15 @@ function advanceNextTeamRound(
   }
 }
 
+function cloneFighterState(fighter: FighterEntity): FighterEntity {
+  return {
+    ...fighter,
+    ...(fighter.kun ? { kun: { ...fighter.kun } } : {}),
+    ...(fighter.jingen ? { jingen: { ...fighter.jingen } } : {}),
+    moveHitIds: [...fighter.moveHitIds],
+  };
+}
+
 /**
  * 确定性单帧步进函数（核心入口，60Hz）
  * 保证相同初始 WorldState + 相同 FrameInputs 序列在任何端上产生完全一致的下一帧状态。
@@ -263,16 +279,30 @@ export function stepWorld(
   if(resolveConfig && (configs[0].id!==f0.ninjaId || configs[1].id!==f1.ninjaId)){
     configs = [resolveConfig(f0.ninjaId),resolveConfig(f1.ninjaId)];
   }
-  // 1. 状态机推进
+  // 1. 状态机推进（双方基于同一帧步进前的对手只读快照对称更新，秘卷伤害延后两阶段统一结算）
+  const preFsmFighters: [FighterEntity, FighterEntity] = [
+    cloneFighterState(f0),
+    cloneFighterState(f1),
+  ];
+  const pendingScrollHits: PendingScrollHit[] = [];
   for (const f of [f0, f1]) {
     const bits = f.slot === 0 ? inputs.p1 : inputs.p2;
     const oppSlot = f.slot === 0 ? 1 : 0;
     f.prevInputBits &= ~f.stopPresses;
-    stepFighterFSM(world, f, f.slot === 0 ? f1 : f0, configs[f.slot], bits | f.stopPresses, configs[oppSlot]);
+    stepFighterFSM(
+      world,
+      f,
+      preFsmFighters[oppSlot],
+      configs[f.slot],
+      bits | f.stopPresses,
+      configs[oppSlot],
+      pendingScrollHits
+    );
     f.stopPresses = 0;
     f.stopFacing = 0;
     f.prevInputBits = bits;
   }
+  resolvePendingScrollHits(world, configs, pendingScrollHits);
 
   // 2. 2.5D 定点物理推进
   stepFighterPhysics(f0);
@@ -304,7 +334,7 @@ export function stepWorld(
 
     switch (m.aiState) {
       case 'CHASE': {
-        m.facing = dx >= 0 ? 1 : -1;
+        m.facing = dx === 0 ? m.facing : dx > 0 ? 1 : -1;
         const absDx = Math.abs(dx);
         const absDz = Math.abs(enemy.z - m.z);
 
@@ -333,7 +363,7 @@ export function stepWorld(
       }
 
       case 'WINDUP': {
-        m.facing = dx >= 0 ? 1 : -1;
+        m.facing = dx === 0 ? m.facing : dx > 0 ? 1 : -1;
         m.vx = 0;
         m.vz = 0;
         if (m.stateFrame >= 10) {
@@ -516,7 +546,6 @@ export function stepWorld(
           enemy.state = 'KO';
           enemy.stateFrame = 0;
           enemy.currentMove = null;
-          handleRoundElimination(world,hz.ownerSlot);
         }
       }
 
@@ -524,6 +553,7 @@ export function stepWorld(
     }
   }
   world.hazardZones = remainingHazards;
+  flushRoundElimination(world);
 }
 
 /**
@@ -547,8 +577,8 @@ export function cloneWorldState(world: WorldState): WorldState {
       { ...world.teams[1], rosterIds: [...world.teams[1].rosterIds] },
     ],
     fighters: [
-      { ...world.fighters[0], ...(world.fighters[0].kun ? {kun:{...world.fighters[0].kun!}} : {}), ...(world.fighters[0].jingen ? {jingen:{...world.fighters[0].jingen!}} : {}), moveHitIds: [...world.fighters[0].moveHitIds] },
-      { ...world.fighters[1], ...(world.fighters[1].kun ? {kun:{...world.fighters[1].kun!}} : {}), ...(world.fighters[1].jingen ? {jingen:{...world.fighters[1].jingen!}} : {}), moveHitIds: [...world.fighters[1].moveHitIds] },
+      cloneFighterState(world.fighters[0]),
+      cloneFighterState(world.fighters[1]),
     ],
     projectiles: world.projectiles.map((p) => ({ ...p })),
     decoys: world.decoys.map((d) => ({ ...d })),

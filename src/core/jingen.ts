@@ -51,18 +51,18 @@ export function beginMirrorAction(f:FighterEntity, foe:FighterEntity, slot:MoveS
     } else {
       j.mirrorPaid=false;
       j.x=f.x; j.z=f.z; j.life=MIRROR_TIME;
-      j.facing=foe.x>=j.x?1:-1;
+      j.facing=foe.x===j.x?f.facing:foe.x>j.x?1:-1;
       const distance=toFp(dx && dz ? 74 : 105);
       f.x=clampInt(f.x+(dx || (dz ? 0 : f.facing))*distance,ARENA_MIN_X,ARENA_MAX_X);
       f.z=clampInt(f.z+dz*distance,ARENA_MIN_Z,ARENA_MAX_Z);
       f.invulnFrames=Math.max(10,f.invulnFrames);
     }
-    f.facing=foe.x>=f.x?1:-1;
+    f.facing=foe.x===f.x?f.facing:foe.x>f.x?1:-1;
     return;
   }
   // Snapshot the shadow's direction once per swing. A dodge can evade it.
   j.echo=j.life>0 && (isSlash(slot) || slot.startsWith('A'));
-  j.facing=foe.x>=j.x?1:-1;
+  j.facing=foe.x===j.x?j.facing:foe.x>j.x?1:-1;
   if(isSlash(slot)){
     j.stage=slot==='SKILL1'?1:slot==='SKILL1_B'?2:3;
     j.window=0;
