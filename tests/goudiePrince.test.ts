@@ -37,13 +37,19 @@ describe('狗爹（太子）（龙纹御剑）专属机制', () => {
     expect(a.prince?.swords).toBe(2);
     expect(w.projectiles.some((p) => p.kind === 'PRINCE_SWORD')).toBe(true);
     let maxAirY = 0;
+    let sawHitstun = false;
+    let sawKnockdown = false;
     for (let i = 0; i < 40; i++) {
       tick();
       if (b.y > maxAirY) maxAirY = b.y;
+      if (b.state === 'HITSTUN') sawHitstun = true;
+      if (b.state === 'KNOCKDOWN') sawKnockdown = true;
     }
     expect(b.hp).toBeLessThan(b.maxHp);
-    // 防回归：飞剑命中只应产生正常轻浮空，绝不能将对手击飞上天久久不落
-    expect(maxAirY).toBeLessThan(toFp(90));
+    // 防回归：飞剑命中地面敌人只触发硬直，绝不击飞上天，也绝不立即倒地
+    expect(maxAirY).toBe(0);
+    expect(sawHitstun).toBe(true);
+    expect(sawKnockdown).toBe(false);
     expect(b.y).toBe(0);
   });
 
@@ -106,9 +112,9 @@ describe('狗爹（太子）（龙纹御剑）专属机制', () => {
     expect(sNorm.a.prince?.empoweredCast).toBe(false);
     for (let i = 0; i < 85; i++) sNorm.tick();
     const dmgNorm = sNorm.b.maxHp - sNorm.b.hp;
-    expect(dmgNorm).toBeGreaterThan(2800);
+    expect(dmgNorm).toBe(5040);
 
-    // 强化 3 技（2 分身协同抓取 + 拔剑）
+    // 强化 3 技（2 分身协同抓取 + 拔剑，无连击衰减全额 7370）
     const sEmp = setup(130);
     sEmp.a.prince!.charge = 3;
     sEmp.tick(B.ULTIMATE);
@@ -116,7 +122,7 @@ describe('狗爹（太子）（龙纹御剑）专属机制', () => {
     expect(sEmp.a.prince?.charge).toBe(0);
     for (let i = 0; i < 95; i++) sEmp.tick();
     const dmgEmp = sEmp.b.maxHp - sEmp.b.hp;
-    expect(dmgEmp).toBeGreaterThan(dmgNorm + 600);
+    expect(dmgEmp).toBe(7370);
   });
 
   it('镜像对称、哈希校验、三代狗爹宿敌台词与 120Hz 单调曲线全部通过', () => {

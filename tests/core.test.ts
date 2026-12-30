@@ -252,6 +252,27 @@ describe('拾柒（小时候）专属战斗机制', () => {
 
     expect(spawnedDaggers).toBe(5);
   });
+
+  it('普攻支持丝滑连满三套（A1→A2→A3 × 3，共 9 连击不断连）', () => {
+    const world = createInitialWorld(SHIQI_YOUNG_CONFIG, GOUDIE_PUPPY_CONFIG);
+    const pair: [NinjaConfig, NinjaConfig] = [SHIQI_YOUNG_CONFIG, GOUDIE_PUPPY_CONFIG];
+    world.fighters[0].x = toFp(420);
+    world.fighters[1].x = toFp(480);
+
+    let seq = '';
+    let maxCombo = 0;
+    for (let t = 0; t < 460; t++) {
+      stepWorld(world, { p1: InputBit.HOLD_ATTACK, p2: InputBit.NONE }, pair);
+      for (const ev of world.events) {
+        if (ev.type === 'HIT' && ev.attackerSlot === 0) {
+          seq += world.fighters[0].currentMove?.[1] ?? '';
+          if (ev.comboCount > maxCombo) maxCombo = ev.comboCount;
+        }
+      }
+    }
+    expect(maxCombo).toBe(9);
+    expect(seq).toBe('123123123');
+  });
 });
 
 describe('狗爹（小时候）专属战斗机制', () => {
@@ -341,7 +362,7 @@ describe('狗爹（小时候）专属战斗机制', () => {
     world.fighters[1].x = toFp(980); // 空挥验证 5 段取消链
 
     const seenMoves = new Set<string>();
-    for (let f = 0; f < 110; f++) {
+    for (let f = 0; f < 160; f++) {
       const pressAttack = f % 10 === 0 ? InputBit.ATTACK : InputBit.NONE;
       stepWorld(world, { p1: pressAttack, p2: InputBit.NONE }, PAIR);
       if (world.fighters[0].currentMove) {
@@ -494,7 +515,7 @@ describe('hitstop button buffering', () => {
     tick(InputBit.ATTACK);
     expect(w.fighters[0].stateFrame).toBe(freeze);
     let chained=false;
-    for(let i=0;i<16;i++){
+    for(let i=0;i<22;i++){
       tick(tap?0:InputBit.ATTACK);
       chained ||= w.fighters[0].currentMove==='A2';
     }
@@ -749,12 +770,12 @@ describe('mobile held attack',()=>{
       const {f,step}=fight(cfg);
       const chain:string[]=[];
       const expected=(cfg===BOHE_CAT_CONFIG||cfg===XIAOHEIZI_KUN_CONFIG||cfg===NAIWA_FROG_CONFIG)?['A1','A2','A3','A4']:cfg===SHIQI_YOUNG_CONFIG?['A1','A2','A3']:['A1','A2','A3','A4','A5'];
-      for(let t=0;t<265 && chain.length<=expected.length;t++){
+      for(let t=0;t<330 && chain.length<=expected.length;t++){
         step(held);
         if(f.currentMove && !f.stateFrame)chain.push(f.currentMove);
       }
       expect(chain).toEqual([...expected,'A1']);
-      for(let i=0;i<42;i++){
+      for(let i=0;i<cfg.moves.A1.totalFrames+8;i++){
         step(InputBit.DOWN);
         expect([null,'A1']).toContain(f.currentMove);
       }
@@ -788,7 +809,7 @@ describe('mobile held attack',()=>{
     f.weaponDropped=true;step(held);
     expect(f.currentMove).toBeNull();
     f.weaponDropped=false;
-    for(let i=0;i<40;i++)step(InputBit.ATTACK);
+    for(let i=0;i<SHIQI_YOUNG_CONFIG.moves.A1.totalFrames+8;i++)step(InputBit.ATTACK);
     expect(f.currentMove).toBeNull();
   });
   it('finishes skills before resuming automatic attacks and preserves miss follow-ups',()=>{
@@ -1385,6 +1406,27 @@ describe('6 大通用秘卷、练功房与角色彩蛋台词系统', () => {
     for (let i=0; i<9; i++) stepWorld(w3, { p1: 0, p2: 0 }, pair);
     expect(w3.hazardZones.some((h) => h.kind === 'WIND_VORTEX')).toBe(true);
     expect(w3.fighters[1].speedBoostFrames).toBeGreaterThan(150);
+  });
+
+  it('移除连击伤害衰减：连续多段命中保持 100% 原始伤害，且练功房木桩默认不替身', () => {
+    const pair: [NinjaConfig, NinjaConfig] = [SHIQI_YOUNG_CONFIG, GOUDIE_PUPPY_CONFIG];
+    const w = createInitialWorld(pair[0], pair[1]);
+    w.fighters[0].x = toFp(480);
+    w.fighters[1].x = toFp(535);
+    const hitDamages: number[] = [];
+    for (let i = 0; i < 65; i++) {
+      stepWorld(w, { p1: InputBit.HOLD_ATTACK, p2: InputBit.NONE }, pair);
+      for (const e of w.events) {
+        if (e.type === 'HIT' && e.attackerSlot === 0) hitDamages.push(e.damage);
+      }
+    }
+    expect(hitDamages.slice(0, 2)).toEqual([
+      SHIQI_YOUNG_CONFIG.moves.A1.hitboxes[0].damage,
+      SHIQI_YOUNG_CONFIG.moves.A2!.hitboxes[0].damage,
+    ]);
+
+    const practice = new LocalSession('practice', pair);
+    expect(practice.getPracticeOptions().dummyMode).toBe('STAND');
   });
 
   it('练功房模式支持无限4豆、无CD、自动替身木桩与实时连招伤害统计', () => {

@@ -25,7 +25,7 @@ export const DEFAULT_PRACTICE_OPTIONS: PracticeOptions = {
   infiniteHp: true,
   infiniteChakra: true,
   noCooldown: true,
-  dummyMode: 'AUTO_SUB',
+  dummyMode: 'STAND',
 };
 
 /**

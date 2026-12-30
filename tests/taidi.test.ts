@@ -14,7 +14,7 @@ describe('泰迪动作衔接', () => {
         const [hero, foe] = world.fighters;
         foe.x = hero.x + gap * 100;
         const hits = [];
-        for (let tick = 0; tick < 190; tick++) {
+        for (let tick = 0; tick < 240; tick++) {
           stepWorld(world, { p1: InputBit.HOLD_ATTACK, p2: 0 }, pair);
           if (world.events.some(event => event.type === 'HIT')) hits.push(hero.currentMove);
         }

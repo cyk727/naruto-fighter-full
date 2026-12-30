@@ -46,12 +46,15 @@ describe('ck设计稿（御剑双形态）专属机制', () => {
     s1.tick(B.SKILL2);
     expect(s1.a.currentMove).toBe('SKILL2');
     let spawnedQi = false;
+    let sawKnockdown = false;
     for (let i = 0; i < 45; i++) {
       s1.tick();
       if (s1.w.projectiles.some((p) => p.kind === 'SWORD_QI')) spawnedQi = true;
+      if (s1.b.state === 'KNOCKDOWN') sawKnockdown = true;
     }
     expect(spawnedQi).toBe(true);
     expect(s1.b.hp).toBeLessThan(s1.b.maxHp);
+    expect(sawKnockdown).toBe(false);
 
     // 2. 御剑态：自动执行 SKILL2_B 高速远距冲锋并携带巨大剑气两段命中
     const s2 = setup(230);

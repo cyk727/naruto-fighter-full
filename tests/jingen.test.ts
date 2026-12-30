@@ -40,8 +40,7 @@ it('launches then lands all six ultimate hits',()=>{
   const {a,b,play}=duel();
   expect(play(B.ULTIMATE,110)).toBe(6);
   expect(a.chakra).toBe(0);
-  expect(b.maxHp-b.hp).toBeGreaterThanOrEqual(5000);
-  expect(b.maxHp-b.hp).toBeLessThanOrEqual(7200);
+  expect(b.maxHp-b.hp).toBe(6500);
 });
 it.each([-1,0,1])('checks strict 20 percent threshold before first damage (%i HP)',delta=>{
   const {a,b,tick}=duel();
@@ -134,7 +133,7 @@ it('allows shadow-only normal hits from the original position, without chakra ga
   tick(B.SKILL2|B.LEFT);play(0,26);
   a.x=toFp(140); a.chakra=1;
   expect(play(B.ATTACK,26)).toBe(1);
-  expect(b.maxHp-b.hp).toBe(70);
+  expect(b.maxHp-b.hp).toBe(55);
   expect(a.chakra).toBe(1);
 });
 it('does not double hits when shadow is far away',()=>{
@@ -188,7 +187,7 @@ it('普攻结束后镜影回到待机，不残留攻击标记',()=>{
 it.each([60,100,145])('勾月挑月接三段斩，距离 %i 全套回两豆',gap=>{
   const {a,tick}=duel(gap);
   a.chakra=0;
-  for(let t=0;t<97;t++)tick(B.ATTACK|B.HOLD_ATTACK);
+  for(let t=0;t<120;t++)tick(B.ATTACK|B.HOLD_ATTACK);
   expect(a.chakra).toBe(1);
   expect(a.jingen!.gainSource).toBe('勾月');
   for(let t=0;t<70;t++)tick(B.SKILL1);

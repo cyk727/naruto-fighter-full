@@ -455,11 +455,10 @@ function applyHitToDefender(
         ? false
         : hasSuperArmor(defender, defenderConfig);
 
-  // 连击伤害补正（每多 1 Hit 衰减 8%，保底 40%）+ 红眼狂暴/觉醒增伤 + 牢大双强化普攻叠加增伤
-  // 镜影分身追加斩（echoOnly）不计入连击衰减与 12-Hit 红保计数，避免分身反噬本体伤害或白送对手红保
+  // 全额伤害结算（移除连击伤害衰减；保留霸体减伤、太子护盾减伤、红眼/觉醒增伤与牢大双强化叠加增伤）
+  // 镜影分身追加斩（echoOnly）不计入红保连击计数，避免分身白送对手红保
   const echoNoScale = Boolean(payload.echoOnly);
   const nextCombo = (armored || echoNoScale) ? defender.comboCount : defender.comboCount + 1;
-  const scalePct = echoNoScale ? 100 : Math.max(40, 100 - Math.max(0, nextCombo - 1) * 8);
   const armorPct = armored ? 75 : 100;
   const princeDefPct = defender.prince && defender.prince.defenseFrames > 0 ? PRINCE_DEFENSE_TAKEN_PCT : 100;
   const berserkPct = attacker.berserkFrames > 0 ? BERSERK_DAMAGE_PCT : 100;
@@ -474,7 +473,7 @@ function applyHitToDefender(
     preDefHp * 100 < defender.maxHp * payload.executeBelowPct;
   const finalDamage = execute ? defender.hp : Math.max(
     1,
-    Math.trunc((payload.damage * scalePct * armorPct * princeDefPct * berserkPct * stackPct) / 10000000000)
+    Math.trunc((payload.damage * armorPct * princeDefPct * berserkPct * stackPct) / 100000000)
   );
 
   if(execute && attacker.jingen)attacker.jingen.executionAt=world.frame;

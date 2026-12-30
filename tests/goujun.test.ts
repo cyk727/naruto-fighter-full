@@ -18,7 +18,7 @@ describe('Goujun',()=>{
   it('cycles through all five normals while held',()=>{
     const {a,run}=duel()
     const seq=[]
-    for(let i=0;i<165 && seq.length<6;i++){
+    for(let i=0;i<220 && seq.length<6;i++){
       run(1,B.HOLD_ATTACK)
       if(a.currentMove && !a.stateFrame)seq.push(a.currentMove)
     }
@@ -94,9 +94,9 @@ describe('Goujun',()=>{
     last.x=b.x;last.z=b.z
     w.events=[]
     resolveCombatCollisions(w,cfg)
-    expect(w.events.find(e=>e.type==='HIT')).toMatchObject({chargeFacing:1,damage:1650})
+    expect(w.events.find(e=>e.type==='HIT')).toMatchObject({chargeFacing:1,damage:1240})
     expect(w.hitstopFrames).toBe(6)
-    expect(b.hp).toBe(b.maxHp-1650)
+    expect(b.hp).toBe(b.maxHp-1240)
   })
   it('can defeat an ally while its owner is invulnerable',()=>{
     const {a,b,w,cfg,run}=duel()

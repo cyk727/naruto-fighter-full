@@ -200,7 +200,7 @@ const DUMMY_LABELS: Record<PracticeDummyMode, string> = {
   GUARD_TEST: '木桩:防反测试',
   AI_LIVE: '木桩:AI实战',
 };
-const DUMMY_ORDER: PracticeDummyMode[] = ['AUTO_SUB', 'STAND', 'GUARD_TEST', 'AI_LIVE'];
+const DUMMY_ORDER: PracticeDummyMode[] = ['STAND', 'AUTO_SUB', 'GUARD_TEST', 'AI_LIVE'];
 
 function syncPracticePanel(): void {
   const inPractice = activeSession.mode === 'practice';

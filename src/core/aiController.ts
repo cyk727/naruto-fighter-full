@@ -470,7 +470,7 @@ export function computeAiInput(
       if (oppDoingUlt || ai.hp <= 5200) {
         return tapAction(ai, InputBit.SUBSTITUTE);
       }
-      if (nearRedProtection && !oppDoingUlt && ai.hp > 5800) {
+      if (nearRedProtection && !oppDoingUlt && !oppUltReady && ai.hp > 6800) {
         return InputBit.NONE;
       }
       if (trapped && (absDx < toFp(260) || oppUltReady)) {
@@ -665,9 +665,10 @@ export function computeAiInput(
           profile.proTactics && oppPrinceShield && !isPureBuffUlt && opp.hp > 4200 && ai.hp > 5200;
         const goodUltWindow = !avoidPrinceShield && (profile.proTactics
           ? isPureBuffUlt ||
-            (oppNoSub && (opp.comboDamage >= 2400 || oppNearProtection || opp.hp <= 8200 || curStep >= 2 || opp.state === 'AIRBORNE' || opp.state === 'HITSTUN')) ||
-            opp.hp <= 4200 ||
-            ai.hp <= 5800
+            (oppNoSub && (opp.comboDamage >= 2000 || oppNearProtection || opp.hp <= 8500 || curStep >= 2 || opp.state === 'AIRBORNE' || opp.state === 'HITSTUN')) ||
+            (opp.comboDamage >= 2200 && (opp.state === 'HITSTUN' || opp.state === 'AIRBORNE')) ||
+            opp.hp <= 5600 ||
+            ai.hp <= 7000
           : opp.subCooldownFrames > 60 ||
             opp.hp <= 4200 ||
             opp.state === 'HITSTUN' ||
@@ -737,9 +738,12 @@ export function computeAiInput(
             ai.skill1CooldownFrames === 0 && cw.nextMoves.includes('SKILL1') && !(ai.ck && ai.ck.swordFormFrames > 0);
           const s2Ready =
             ai.skill2CooldownFrames === 0 && cw.nextMoves.includes('SKILL2');
-          // 优先选能触发 SKILL_LINK 的起手技
+          // 优先选能触发 SKILL_LINK 的起手技（武神拾柒在对手有替身时贴脸优先霸体 2 技，避免丢刀被替身变空手）
           const chain = chains[ai.ninjaId];
-          const preferS2First = Boolean(profile.proTactics && chain && chain.to === 'SKILL1');
+          const shiqiKeepKnife = profile.proTactics && ai.ninjaId === 'shiqi_young' && !oppNoSub && s2Ready;
+          const preferS2First = Boolean(
+            shiqiKeepKnife || (profile.proTactics && chain && chain.to === 'SKILL1')
+          );
           if (preferS2First && s2Ready && !moveHasGuard(aiCfg.moves.SKILL2) && absDx <= getMoveReachFp(aiCfg.moves.SKILL2)) {
             return steerTowardX(ai.x, opp.x, toFp(8)) | tapAction(ai, InputBit.SKILL2);
           }
@@ -915,13 +919,12 @@ export function computeAiInput(
     if (ai.scrollId === 'SUPER_ARMOR' && ai.scrollCooldownFrames === 0 && absDx <= toFp(185)) {
       return faceBits | tapAction(ai, InputBit.SCROLL);
     }
-    if (aiCfg.moves.SKILL2.grantSuperArmorFrames && ai.skill2CooldownFrames === 0 && absDx <= toFp(150)) {
+    if ((aiCfg.moves.SKILL2.grantSuperArmorFrames || (moveHasSuperArmor(aiCfg.moves.SKILL2) && absDz <= toFp(36))) && ai.skill2CooldownFrames === 0 && absDx <= toFp(150)) {
       return faceBits | tapAction(ai, InputBit.SKILL2);
     }
-    // 无破霸体抓取且无自保霸体：如果近距离被对手霸体压脸，斜向拉扯拖完对手霸体时长，绝不平A硬碰硬白给！
-    if (absDx < toFp(158)) {
-      const kiteX = dx >= 0 ? InputBit.LEFT : InputBit.RIGHT;
-      return kiteX | pickSafeDodgeZ(ai.z, opp.z);
+    // 无破霸体抓取且无自保霸体：仅在对手处于长时主动霸体且我方双技能都在 CD 时短暂 Z 轴错位，绝不无脑后退丢版边！
+    if (opp.scrollArmorFrames > 25 && ai.skill1CooldownFrames > 0 && ai.skill2CooldownFrames > 0 && absDx < toFp(120)) {
+      return pickSafeDodgeZ(ai.z, opp.z);
     }
   }
 
@@ -1030,26 +1033,26 @@ export function computeAiInput(
       if (profile.proTactics) {
         const oppStillLongInvuln =
           opp.state === 'SUBSTITUTION' ||
-          opp.invulnFrames > 6 ||
+          opp.invulnFrames > 14 ||
           opp.protectionActive;
         if (oppStillLongInvuln) {
           let bits = InputBit.NONE;
-          const baitGap = toFp(178);
-          if (absDx < baitGap - toFp(20)) {
+          const baitGap = opp.state === 'KNOCKDOWN' ? toFp(118) : toFp(142);
+          if (absDx < baitGap - toFp(18)) {
             bits |= dx >= 0 ? InputBit.LEFT : InputBit.RIGHT;
-          } else if (absDx > baitGap + toFp(36)) {
+          } else if (absDx > baitGap + toFp(26)) {
             bits |= dx >= 0 ? InputBit.RIGHT : InputBit.LEFT;
           }
-          // 若对手已起身/替身能出招且正对着我，略微错开 Z 轴防吃无敌抢招
-          if (opp.state !== 'KNOCKDOWN' && absDz < toFp(38)) {
+          // 若对手已起身/替身能出招且正对着我，略微错开 Z 轴防吃无敌抢招；倒地则直接对轴压起身！
+          if (opp.state !== 'KNOCKDOWN' && absDz < toFp(28)) {
             bits |= pickSafeDodgeZ(ai.z, opp.z);
           } else if (opp.state === 'KNOCKDOWN') {
-            bits |= steerTowardZ(ai.z, opp.z, toFp(12));
+            bits |= steerTowardZ(ai.z, opp.z, toFp(10));
           }
           return bits;
         }
-        // 对手无敌只剩最后 1~6 帧：立刻对轴压近，抢下无敌消失第 1 帧！
-        return steerTowardX(ai.x, opp.x, toFp(12)) | steerTowardZ(ai.z, opp.z, toFp(8));
+        // 对手无敌只剩最后 1~14 帧：立刻对轴压近，抢下无敌消失第 1 帧！
+        return steerTowardX(ai.x, opp.x, toFp(10)) | steerTowardZ(ai.z, opp.z, toFp(8));
       }
       let bits = InputBit.NONE;
       const idealGap = toFp(150);
@@ -1162,8 +1165,9 @@ export function computeAiInput(
         (profile.proTactics
           ? isPureBuffUlt ||
             (oppNoSub && (oppRecovering || opp.bambooTrapFrames > 0 || opp.grabbedByTailFrames > 0 || absDx <= toFp(250))) ||
-            opp.hp <= 4200 ||
-            (ai.hp <= 5800 && absDx <= toFp(235))
+            (oppRecovering && absDx <= toFp(195)) ||
+            opp.hp <= 5600 ||
+            (ai.hp <= 6800 && absDx <= toFp(235))
           : Boolean(ultMove.grantBerserkFrames) ||
             oppRecovering ||
             opp.subCooldownFrames > 45 ||
@@ -1368,7 +1372,7 @@ export function computeAiInput(
         profile.ultimateChance > 0 &&
         absDx <= toFp(305) &&
         absDz <= toFp(78) &&
-        (!profile.proTactics || oppNoSub || oppRecovering || opp.hp <= 4500 || ai.hp <= 5600) &&
+        (!profile.proTactics || oppNoSub || oppRecovering || opp.state === 'HITSTUN' || opp.state === 'AIRBORNE' || opp.hp <= 5600 || ai.hp <= 6800) &&
         detRoll(world, slot, 89) < profile.ultimateChance
       ) {
         return faceBits | tapAction(ai, InputBit.ULTIMATE);
@@ -1466,7 +1470,7 @@ export function computeAiInput(
         profile.ultimateChance > 0 &&
         absDx <= toFp(325) &&
         absDz <= toFp(85) &&
-        (!profile.proTactics || oppNoSub || oppRecovering || opp.hp <= 5500 || ai.hp <= 6000) &&
+        (!profile.proTactics || oppNoSub || oppRecovering || opp.state === 'HITSTUN' || opp.state === 'AIRBORNE' || opp.hp <= 6000 || ai.hp <= 6800) &&
         detRoll(world, slot, 101) < profile.ultimateChance
       ) {
         return faceBits | tapAction(ai, InputBit.ULTIMATE);

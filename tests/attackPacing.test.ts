@@ -72,7 +72,7 @@ describe.each(listNinjas().filter(c => c.id !== 'prototype'))('$id automatic att
   it('adds eight ticks to the last normal without doubling on a miss', () => {
     const {f,tick}=duel(cfg);
     const end = cfg.moves.A5 ?? cfg.moves.A4 ?? cfg.moves.A3!;
-    for(let i=0;i<240 && f.currentMove!==end.id;i++) tick(B.HOLD_ATTACK);
+    for(let i=0;i<320 && f.currentMove!==end.id;i++) tick(B.HOLD_ATTACK);
     expect(f.currentMove).toBe(end.id);
     expect(drawingFrame(end,end.totalFrames+7)).toBe(drawingMove(end).totalFrames);
     expect(impactPush(end,end.hitboxes.at(-1)!)).toBeCloseTo(drawingMove(end).hitboxes.at(-1)!.knockbackX*1.15);
@@ -84,7 +84,7 @@ describe.each(listNinjas().filter(c => c.id !== 'prototype'))('$id automatic att
   });
   it('leaves four ticks between rounds of held attacks without blocking movement', () => {
     const {f,tick}=duel(cfg);
-    for (let i=0;i<240 && !f.autoRepeatDelay;i++) tick(B.HOLD_ATTACK);
+    for (let i=0;i<320 && !f.autoRepeatDelay;i++) tick(B.HOLD_ATTACK);
     expect(f.autoRepeatDelay).toBe(4);
     const start=f.z;
     for (let i=0;i<3;i++) {

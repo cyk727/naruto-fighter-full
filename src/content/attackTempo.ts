@@ -83,7 +83,7 @@ export function pacedAttack(source: MoveDef): MoveDef {
   const normalChain = !ult && !empowered;
   const contact = source.hitboxes[0]?.startFrame ?? 0;
   // Preserve crisp first press and skill cancels; stretch full normal combo rhythm smoothly at 60/120 Hz.
-  const scale = ult ? 1.26 : normalChain ? 1.88 : 1.19;
+  const scale = ult ? 1.26 : normalChain ? 2.24 : 1.19;
   // Preserve the cadence of dagger volleys and dog summons (including ally AI).
   const lastSpawn = source.spawnMinions?.at(-1)?.frame ?? source.projectiles?.at(-1)?.frame;
   const anchor = lastSpawn ?? (ult ? 0 : contact);
@@ -91,7 +91,7 @@ export function pacedAttack(source: MoveDef): MoveDef {
   const lastAction = Math.max(anchor, ...source.hitboxes.map(h=>h.endFrame),
     ...source.motions.map(m=>m.frame),source.steerable?.endFrame??0);
   const tail = source.totalFrames - lastAction;
-  const extra = normalChain && tail>0 ? (source.cancelWindow?.nextMoves.some(id=>/^A[1-5]$/.test(id))?4:6) : 0;
+  const extra = normalChain && tail>0 ? (source.cancelWindow?.nextMoves.some(id=>/^A[1-5]$/.test(id))?6:9) : 0;
   const at = (t:number) => t + Math.round(Math.max(0,t-anchor)*(scale-1))
     + (t>lastAction && extra ? Math.round(extra*(t-lastAction)/tail) : 0);
   const timed = <T extends {frame:number}>(v: T) => ({...v, frame:at(v.frame)});
@@ -103,17 +103,19 @@ export function pacedAttack(source: MoveDef): MoveDef {
     motions: source.motions.map(timed),
     hitboxes: source.hitboxes.map((hit,i) => ({
       ...window(hit),
-      hitstunFrames: normalChain ? hit.hitstunFrames + 18 : hit.hitstunFrames,
+      // 适配无连击衰减规则：整体下调全角色普攻段（A1~A5）伤害至 78%，突出技能与奥义博弈
+      damage: normalChain ? Math.max(1, Math.round((hit.damage * 78) / 100)) : hit.damage,
+      hitstunFrames: normalChain ? hit.hitstunFrames + 26 : hit.hitstunFrames,
       hitstopFrames: Math.max(hit.hitstopFrames, ult
         ? (i === source.hitboxes.length-1 ? 8 : 4)
         : (source.hitboxes.length > 1 ? 3 : 4)),
     })),
   };
   if (!ult && source.cancelWindow) {
-    // Launchers have a fixed catch window before the opponent lands.
-    const launch=source.hitboxes.some(h=>h.launchY>0);
-    move.autoLinkDelay = normalChain ? (launch?14:17) : 5;
-    if (normalChain) move.normalLinkDelay = 8;
+    // Launchers and knockdown hits have a fixed catch window before the opponent recovers.
+    const launch=source.hitboxes.some(h=>h.launchY>0 || h.forceKnockdown);
+    move.autoLinkDelay = normalChain ? (launch?17:22) : 5;
+    if (normalChain) move.normalLinkDelay = 12;
     move.cancelWindow = {...source.cancelWindow,endFrame:at(source.cancelWindow.endFrame)};
   }
   if (source.invulnWindow) move.invulnWindow = window(source.invulnWindow);
