@@ -11,6 +11,7 @@ import {
   toFp,
 } from './constants';
 import {
+  applyNaiwaBellyReflect,
   hasSuperArmor,
   isFighterGuarding,
   isFighterInvulnerable,
@@ -227,6 +228,7 @@ export function tickCkSword(
                 opponent.stateFrame = 16;
                 if (fighter.x !== opponent.x) opponent.facing = fighter.x > opponent.x ? 1 : -1;
               }
+              applyNaiwaBellyReflect(world, opponent, fighter, CK_ARRAY_SWORD_DMG, true);
             }
             world.events.push({
               type: 'GUARD_SUCCESS',

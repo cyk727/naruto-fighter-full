@@ -38,8 +38,8 @@ const urls:Record<string,string>={
   runCK_SWORD:'/assets/CK_SWORD_RUN.png',
   GOUDIE_ADULT:'/assets/GOUDIE_ADULT.png',
   flowGOUDIE_ADULT:'/assets/GOUDIE_ADULT_FLOW.png',
-  GOUDIE_PRINCE:'/assets/GOUDIE_ADULT.png',
-  flowGOUDIE_PRINCE:'/assets/GOUDIE_ADULT_FLOW.png',
+  GOUDIE_PRINCE:'/assets/GOUDIE_PRINCE.png?v=2',
+  flowGOUDIE_PRINCE:'/assets/GOUDIE_PRINCE_FLOW.png?v=2',
   BOHE_CAT:'/assets/BOHE_CAT.png',
   XIAOHEIZI_KUN:'/assets/XIAOHEIZI_KUN.png',
   NAIWA_FROG:'/assets/NAIWA_FROG.png',
@@ -76,7 +76,6 @@ export const isMobileDevice =
 // 始终直接使用解码后的 HTMLImageElement（严禁在移动端转存离屏 canvas，
 // 否则手机内存抖动/卡顿后离屏 canvas 纹理会被浏览器静默清空导致角色隐身！）
 function load(key:string){
-  if(key.endsWith('GOUDIE_PRINCE'))key=key.replace('GOUDIE_PRINCE','GOUDIE_ADULT')
   const cached=sheets.get(key)
   if(cached)return cached
   const img=new Image()
@@ -104,7 +103,7 @@ export function prepareActors(kinds:string[]){
     if(kind==='GOUDIE_ADULT')warmGoudieAdultVfx()
     if(kind==='GOUDIE_PRINCE')warmGoudiePrinceVfx()
     if(['GOUJUN_BEAR','NAIWA_FROG','XIAOHEIZI_KUN','TAIDI_PANDA'].includes(kind))wanted.add('skill')
-    for(const prefix of ['', 'flow', 'plus', 'run'])if(urls[prefix+kind])wanted.add(prefix+(kind==='GOUDIE_PRINCE'?'GOUDIE_ADULT':kind))
+    for(const prefix of ['', 'flow', 'plus', 'run'])if(urls[prefix+kind])wanted.add(prefix+kind)
   }
   if(kinds.includes('GOUJUN_BEAR')||kinds.includes('GOUDIE_PUPPY')||kinds.includes('WANZI_PUPPY')){
     for(const dog of ['GOUDIE_PUPPY','WAIGUA_PUPPY','WANZI_PUPPY']){

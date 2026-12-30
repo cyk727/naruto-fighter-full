@@ -69,6 +69,9 @@ export function pacedSkill(source: MoveDef): MoveDef {
     cancelWindow: source.cancelWindow && {
       ...source.cancelWindow, endFrame: source.cancelWindow.endFrame + extra,
     },
+    mealCancelWindow: source.mealCancelWindow && {
+      ...source.mealCancelWindow, endFrame: source.mealCancelWindow.endFrame + extra,
+    },
   };
   tracks.set(move, {source, poses:[0,anchor,last,last+1], ticks:[0,anchor,last+extra,last+1+extra]});
   return move;

@@ -59,11 +59,13 @@ describe('泰迪动作衔接', () => {
     expect([...poses].filter(p => p >= 32)).toHaveLength(16);
   });
 
-  it('竹林连斩每次命中都有独立姿势，投掷后空手收招', () => {
+  it('竹林连斩每次命中都有独立姿势，投掷后空手收招，且技能冷却为 7.2s / 9.8s', () => {
     const poses = panda.moves.ULTIMATE.hitboxes.map(hit =>
       sampleTaidiMotion('ULTIMATE', hit.startFrame).pose);
     expect(poses).toEqual([25, 27, 29, 12, 31]);
     expect(sampleTaidiMotion('SKILL1', 7).pose).toBe(22);
     expect(sampleTaidiMotion('SKILL1', 8).pose).toBe(23);
+    expect(panda.moves.SKILL1.cooldownFrames).toBe(Math.round(7.2 * 60));
+    expect(panda.moves.SKILL2.cooldownFrames).toBe(Math.round(9.8 * 60));
   });
 });

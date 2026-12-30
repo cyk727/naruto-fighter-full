@@ -36,8 +36,15 @@ describe('狗爹（太子）（龙纹御剑）专属机制', () => {
     tick(B.ATTACK);
     expect(a.prince?.swords).toBe(2);
     expect(w.projectiles.some((p) => p.kind === 'PRINCE_SWORD')).toBe(true);
-    for (let i = 0; i < 24; i++) tick();
+    let maxAirY = 0;
+    for (let i = 0; i < 40; i++) {
+      tick();
+      if (b.y > maxAirY) maxAirY = b.y;
+    }
     expect(b.hp).toBeLessThan(b.maxHp);
+    // 防回归：飞剑命中只应产生正常轻浮空，绝不能将对手击飞上天久久不落
+    expect(maxAirY).toBeLessThan(toFp(90));
+    expect(b.y).toBe(0);
   });
 
   it('被动蓄满 3 层强化 1 技·五剑御守：召唤 5 把御剑并开启皇室防御护盾（减伤 35%）', () => {

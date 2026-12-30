@@ -173,6 +173,63 @@ export function hasSuperArmor(fighter: FighterEntity, config: NinjaConfig): bool
   return false;
 }
 
+/**
+ * 奶蛙 1 技能「弹力大肚皮」格挡反震：
+ * 格挡成功时向攻击者反弹被格挡伤害的 50%（最低 700、最高 1400），并附带 16 帧硬直与击退（每次施放只反弹一次）。
+ */
+export function applyNaiwaBellyReflect(
+  world: WorldState,
+  defender: FighterEntity,
+  attacker: FighterEntity,
+  blockedDamage: number,
+  deferElimination = false
+): boolean {
+  if (defender.ninjaId !== 'naiwa_frog' || defender.currentMove !== 'SKILL1') return false;
+  if (attacker.state === 'KO' || attacker.invulnFrames > 0) return false;
+
+  const reflectDmg = Math.max(700, Math.min(1400, Math.trunc(blockedDamage / 2)));
+  const pushDir =
+    attacker.x === defender.x ? defender.facing : attacker.x > defender.x ? 1 : -1;
+
+  attacker.hp = Math.max(0, attacker.hp - reflectDmg);
+  attacker.vx = pushDir * toFp(7.5);
+  attacker.vz = 0;
+
+  if (attacker.hp <= 0) {
+    attacker.state = 'KO';
+    attacker.stateFrame = 0;
+    attacker.currentMove = null;
+    attacker.bufferedMove = null;
+  } else {
+    attacker.state = 'HITSTUN';
+    attacker.stateFrame = 0;
+    attacker.hitstunFrames = 16;
+    attacker.currentMove = null;
+    attacker.bufferedMove = null;
+    attacker.bufferedFacing = 0;
+    attacker.linkedSkill = false;
+  }
+
+  world.events.push({
+    type: 'HIT',
+    attackerSlot: defender.slot,
+    defenderSlot: attacker.slot,
+    x: attacker.x,
+    z: attacker.z,
+    y: attacker.y + toFp(48),
+    damage: reflectDmg,
+    comboCount: 0,
+    isAir: attacker.y > 0,
+    isUltimate: false,
+    blockedByArmor: false,
+  });
+
+  if (attacker.hp <= 0 && !deferElimination) {
+    flushRoundElimination(world);
+  }
+  return true;
+}
+
 export function isFighterGuarding(fighter: FighterEntity, config: NinjaConfig): boolean {
   if (fighter.state === 'ATTACK' && fighter.currentMove) {
     const move = config.moves[fighter.currentMove];
@@ -359,6 +416,7 @@ function applyHitToDefender(
       ? resolution.preGuarded
       : !payload.isGrab && isFighterGuarding(defender, defenderConfig);
   if (guarded) {
+    let reflected = false;
     if (!defender.moveGrantedGuardChakra) {
       world.hitstopFrames = Math.max(world.hitstopFrames, 4);
       defender.chakra = Math.min(MAX_CHAKRA, defender.chakra + 1);
@@ -368,9 +426,16 @@ function applyHitToDefender(
         defender.stateFrame=16;
         if(attacker.x!==defender.x)defender.facing=attacker.x>defender.x?1:-1;
       }
+      reflected = applyNaiwaBellyReflect(
+        world,
+        defender,
+        attacker,
+        payload.damage,
+        Boolean(resolution?.deferElimination)
+      );
     }
-    // 近身攻击者被格挡弹开一点距离
-    if (Math.abs(attacker.x - defender.x) < toFp(120)) {
+    // 近身攻击者被格挡弹开一点距离（奶蛙反弹已施加专属击退则不覆盖）
+    if (!reflected && Math.abs(attacker.x - defender.x) < toFp(120)) {
       attacker.vx = -payload.attackerFacing * toFp(6);
     }
     world.events.push({

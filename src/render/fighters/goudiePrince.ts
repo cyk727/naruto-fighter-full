@@ -9,11 +9,51 @@ import { joinStride, stridePhase } from '../stride';
 type RectPivot = readonly [sx: number, sy: number, w: number, h: number, pivot: number];
 type Rect = readonly [sx: number, sy: number, w: number, h: number];
 
-// Both versions share the clean body drawings. The crown follows each head
-// socket, including low stances where the original painted crown was detached.
-import { GDA_FRAMES as GDP_FRAMES, GDA_FLOW_FRAMES as GDP_FLOW_FRAMES } from './goudieAdult';
-export {GDP_FRAMES,GDP_FLOW_FRAMES};
-import {crown, seal, burst, wake} from './princeEffects';
+/**
+ * 狗爹（太子）独立重绘基础 16 帧（public/assets/GOUDIE_PRINCE.png，1024x1024 皇室金蓝龙袍 + 翡翠金冠 + 皇室直剑）
+ */
+export const GDP_FRAMES: readonly RectPivot[] = [
+  [42, 24, 174, 220, -4],
+  [296, 26, 173, 219, -7],
+  [538, 30, 188, 210, 0],
+  [791, 29, 198, 206, 6],
+  [36, 272, 170, 229, -4],
+  [286, 280, 212, 221, 28],
+  [541, 286, 211, 214, 18],
+  [786, 290, 228, 208, 42],
+  [44, 539, 168, 217, -2],
+  [277, 528, 171, 232, -20],
+  [546, 526, 184, 234, 8],
+  [810, 542, 143, 216, -4],
+  [32, 790, 191, 224, -1],
+  [298, 798, 176, 218, -2],
+  [526, 935, 231, 81, 12],
+  [842, 779, 134, 237, 6],
+];
+
+/**
+ * 狗爹（太子）独立重绘扩展 16 帧过渡与技能帧（public/assets/GOUDIE_PRINCE_FLOW.png，索引 16..31）
+ * 含无杂剑御剑结诀(26)、奥义冲刺抓取(28)、居合按柄蓄拔(29)、拔剑横扫终结(30)、单膝拄剑起身(31)
+ */
+export const GDP_FLOW_FRAMES: readonly RectPivot[] = [
+  [43, 24, 172, 220, -4],
+  [296, 26, 172, 218, -8],
+  [539, 31, 186, 208, 0],
+  [793, 30, 195, 204, 7],
+  [37, 273, 168, 227, -2],
+  [287, 280, 211, 220, 29],
+  [542, 286, 209, 214, 18],
+  [787, 290, 225, 207, 41],
+  [44, 540, 168, 215, -2],
+  [278, 528, 170, 231, -20],
+  [546, 527, 171, 232, 4],
+  [811, 543, 141, 214, -4],
+  [32, 806, 212, 200, 36],
+  [278, 809, 176, 203, -12],
+  [536, 808, 229, 204, 37],
+  [811, 814, 147, 195, -3],
+];
+import {seal, burst, wake} from './princeEffects';
 
 // 手绘皇室金青特效图集（GOUDIE_PRINCE_VFX.png，1024x1024 2x2 透明发光通道 PNG）
 const VFX_RECTS: readonly Rect[] = [
@@ -29,7 +69,7 @@ function getVfxImg(): HTMLImageElement | undefined {
   if (!vfxImg) {
     vfxImg = new Image();
     vfxImg.decoding = 'async';
-    vfxImg.src = '/assets/GOUDIE_PRINCE_VFX.png';
+    vfxImg.src = '/assets/GOUDIE_PRINCE_VFX.png?v=2';
   }
   return vfxImg.complete && vfxImg.naturalWidth ? vfxImg : undefined;
 }
@@ -95,7 +135,7 @@ const gdpTracks: Tracks = {
   ],
   SKILL1: [
     [0, 20, 0, 0, 0, 1],
-    [3, 10, -2, 4, -2, 1.02],
+    [3, 26, -2, 4, -2, 1.02],
     [8, 26, 0, 8, 0, 1.04],
     [14, 26, 0, 5, 0, 1.02],
     [16, 8, 0, 3, -1, 1.01],
@@ -104,7 +144,7 @@ const gdpTracks: Tracks = {
   ],
   SKILL1_B: [
     [0, 20, 0, 0, 0, 1],
-    [3, 10, -2, 6, -2, 1.03],
+    [3, 26, -2, 6, -2, 1.03],
     [8, 26, 0, 11, 0, 1.05],
     [14, 26, 0, 7, 0, 1.03],
     [18, 20, 0, 3, 0, 1.0],
@@ -430,7 +470,6 @@ export function drawGoudiePrince(
       dw,
       dh
     );
-    crown(c,pose,sx+w/2,sy+h/2,scale);
     c.restore();
   };
 

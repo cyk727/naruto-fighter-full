@@ -75,7 +75,7 @@ function tongue(c:Brush,t:number,skill:boolean,mouthX:number,mouthY:number){
   const end=skill?15:14
   const u=unit((t-4)/3)*unit((end+6-t)/6)
   if(!u)return
-  const x=29+(skill?181:118)*u
+  const x=29+(skill?241:118)*u
   const y=skill?-49:-54-24*Math.sin((t-6)*.32)
   c.save()
   c.lineCap='round'

@@ -14,7 +14,7 @@ function duel(first:number,other=0,gap=80,startHp?:number){
  for(let i=0;i<105;i++){
   stepWorld(w,{p1:i?0:first,p2:i?0:other},[cat,enemy]);
   if(b.slowFrames>peakSlow)peakSlow=b.slowFrames;
-  if(i===22)cdAfterEat=a.skill2CooldownFrames;
+  if(i===40)cdAfterEat=a.skill2CooldownFrames;
   for(const e of w.events){
     if(e.type==='HIT' && !e.attackerSlot)hits.push(e.damage);
     if(e.type==='HEAL' && !e.slot)heals.push(e.amount);
@@ -28,12 +28,30 @@ it('哈气逼退并附带震慑减速',()=>{
  expect(b.x).toBeGreaterThan(toFp(550));
  expect(peakSlow).toBeGreaterThan(0);
 });
-it('护食未触发不会空放反击，而是干饭回血且自身正常冷却',()=>{
- const {a,hits,heals,cdAfterEat}=duel(B.SKILL2,0,180,15000);
+it('护食未触发不会空放反击，而在第36帧干饭回血1400且自身正常冷却',()=>{
+ const cat=getNinjaConfig('maodie'),enemy=getNinjaConfig('shiqi_young');
+ const s2=cat.moves.SKILL2;
+ expect(s2.totalFrames).toBe(69); // 64 + 5 自动收招
+ expect(s2.cancelWindow).toMatchObject({startFrame:24,endFrame:35});
+ expect(s2.mealCancelWindow).toMatchObject({startFrame:42,endFrame:53});
+
+ const w=createInitialWorld(cat,enemy);
+ const [a,b]=w.fighters;
+ b.x=a.x+toFp(180);
+ a.hp=15000;
+ stepWorld(w,{p1:B.SKILL2,p2:0},[cat,enemy]);
+ for(let i=1;i<36;i++)stepWorld(w,{p1:0,p2:0},[cat,enemy]);
+ // 第 35 帧时尚未吃到饭
+ expect(a.hp).toBe(15000);
+ // 第 36 帧吃到饭回复 1400
+ stepWorld(w,{p1:0,p2:0},[cat,enemy]);
+ expect(a.hp).toBe(16400);
+
+ const {a:a2,hits,heals,cdAfterEat}=duel(B.SKILL2,0,180,15000);
  expect(hits).toHaveLength(0);
  expect(heals).toEqual([1400]);
- expect(a.hp).toBe(16400);
- expect(cdAfterEat).toBe(9*FIXED_FPS-22);
+ expect(a2.hp).toBe(16400);
+ expect(cdAfterEat).toBe(9*FIXED_FPS-40);
 });
 it('干饭只给一技能和奥义各减3秒，反击不减，剩余冷却不为负',()=>{
  const cat=getNinjaConfig('maodie'), enemy=getNinjaConfig('shiqi_young');
@@ -43,10 +61,41 @@ it('干饭只给一技能和奥义各减3秒，反击不减，剩余冷却不为
   b.x=a.x+toFp(65);
   a.skill1CooldownFrames=120;
   a.ultimateCooldownFrames=600;
-  for(let i=0;i<23;i++)stepWorld(w,{p1:i?0:B.SKILL2,p2:!i&&counter?B.ATTACK:0},[cat,enemy]);
+  for(let i=0;i<40;i++)stepWorld(w,{p1:i?0:B.SKILL2,p2:!i&&counter?B.ATTACK:0},[cat,enemy]);
   const elapsed=9*FIXED_FPS-a.skill2CooldownFrames+1;
   expect(a.skill1CooldownFrames).toBe(counter?120-elapsed:0);
   expect(a.ultimateCooldownFrames).toBe(600-elapsed-(counter?0:3*FIXED_FPS));
+ }
+});
+it('干饭分支需吃到饭后在第42–53帧才能取消接招，格挡反击分支仍可在第24–35帧取消',()=>{
+ const cat=getNinjaConfig('maodie'), enemy=getNinjaConfig('shiqi_young');
+ // 1. 干饭分支：第 28 帧（未到第 42 帧）按 1 技无法提前取消，到第 42 帧后可顺利取消进 1 技/平A/奥义
+ for (const [btn, nextMove] of [[B.SKILL1,'SKILL1'],[B.ATTACK,'A1'],[B.ULTIMATE,'ULTIMATE']] as const) {
+  const w=createInitialWorld(cat,enemy);
+  const [a,b]=w.fighters;
+  a.chakra=4;b.x=a.x+toFp(180);
+  stepWorld(w,{p1:B.SKILL2,p2:0},[cat,enemy]);
+  for(let i=1;i<28;i++)stepWorld(w,{p1:0,p2:0},[cat,enemy]);
+  stepWorld(w,{p1:btn,p2:0},[cat,enemy]);
+  // 未到第 42 帧，绝不能在 24-35 帧被取消
+  expect(a.currentMove).toBe('SKILL2');
+  // 推进到第 42 帧，此时吃到饭并进入 mealCancelWindow (42..53)，立刻取消成功
+  for(let i=29;i<=42 && a.currentMove==='SKILL2';i++){
+   stepWorld(w,{p1:i===42?btn:0,p2:0},[cat,enemy]);
+  }
+  expect(a.currentMove).toBe(nextMove);
+ }
+ // 2. 格挡反击分支：仍在第 24–35 帧即可取消接 1 技
+ {
+  const w=createInitialWorld(cat,enemy);
+  const [a,b]=w.fighters;
+  b.x=a.x+toFp(65);
+  stepWorld(w,{p1:B.SKILL2,p2:B.ATTACK},[cat,enemy]);
+  for(let i=0;i<30 && a.currentMove==='SKILL2';i++){
+   const want=a.stateFrame>=24?B.SKILL1:0;
+   stepWorld(w,{p1:want,p2:0},[cat,enemy]);
+  }
+  expect(a.currentMove).toBe('SKILL1');
  }
 });
 it('干饭回血不溢出，满血时不产生治疗事件',()=>{

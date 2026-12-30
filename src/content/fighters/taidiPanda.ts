@@ -218,7 +218,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
       id: 'SKILL1',
       name: '一技能·翠竹困敌',
       totalFrames: 25,
-      cooldownFrames: Math.round(6.3 * FIXED_FPS),
+      cooldownFrames: Math.round(7.2 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'BAMBOO_THROW',
       cancelWindow: {
@@ -258,7 +258,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
       id: 'SKILL2',
       name: '二技能·炸气霸体',
       totalFrames: 25,
-      cooldownFrames: Math.round(8.5 * FIXED_FPS),
+      cooldownFrames: Math.round(9.8 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'PANDA_KI_BURST',
       superArmorWindow: { startFrame: 2, endFrame: 23 },

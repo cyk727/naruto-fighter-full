@@ -209,7 +209,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
       ],
     }),
 
-    // 2技能：长舌吸奶（超远距粉红长舌拉回敌人 + 自回 520 血）
+    // 2技能：长舌吸奶（超远距粉红长舌拉回敌人 + 自回 720 血，判定前方 17–273）
     SKILL2: pacedSkill({
       id: 'SKILL2',
       name: '二技能·长舌吸奶',
@@ -228,9 +228,9 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           id: 'naiwa_tongue_pull',
           startFrame: 7,
           endFrame: 15,
-          offsetX: 115,
+          offsetX: 145,
           offsetY: 16,
-          width: 196,
+          width: 256,
           height: 60,
           zHalfWidth: 36,
           damage: 1600,
@@ -241,13 +241,13 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           hitsGrounded: true,
           breaksArmor: true,
           pullToOffsetX: 54,
-          healOnHit: 520,
+          healOnHit: 720,
           chakraGain: 1,
         },
       ],
     }),
 
-    // 3技能（奥义）：招牌捂肚魔性大笑（3 段范围音波精神轰炸 + 笑晕减速 + 自回 750 血 + 笑倒倒放彩蛋！）
+    // 3技能（奥义）：招牌捂肚魔性大笑（3 段范围音波精神轰炸 + 笑晕减速 + 每段各回 640 血，三段全中最多回 1920 + 笑倒倒放彩蛋！）
     ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·奶蛙魔性大笑',
@@ -274,7 +274,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           launchY: 6.5,
           hitsGrounded: true,
           applySlowFrames: 4 * FIXED_FPS,
-          healOnHit: 750,
+          healOnHit: 640,
           chakraGain: 0,
         },
         {
@@ -293,6 +293,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           launchY: 8.5,
           hitsGrounded: true,
           applySlowFrames: 4 * FIXED_FPS,
+          healOnHit: 640,
           chakraGain: 0,
         },
         {
@@ -311,6 +312,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           launchY: 14.0,
           hitsGrounded: true,
           applySlowFrames: 4 * FIXED_FPS,
+          healOnHit: 640,
           chakraGain: 0,
         },
       ],

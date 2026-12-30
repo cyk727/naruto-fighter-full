@@ -282,6 +282,8 @@ export interface MoveDef {
   /** Full walking speed can return before the last recovery drawing. */
   footworkEndFrame?: number;
   cancelWindow?: CancelWindow;
+  /** 耄耋 2 技能干饭分支专属取消窗口（吃到饭后方可取消，格挡反击仍走 cancelWindow） */
+  mealCancelWindow?: CancelWindow;
   invulnWindow?: FrameWindow;
   superArmorWindow?: FrameWindow;
   /** 格挡窗口（如狗狗君 2 技能用帽子格挡：免疫非抓取伤害并回豆反震） */

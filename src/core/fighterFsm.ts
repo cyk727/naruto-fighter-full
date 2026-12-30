@@ -798,7 +798,7 @@ export function stepFighterFSM(
           } else if (fighter.stateFrame === 17) {
             fighter.vx = fighter.facing * toFp(6.5);
           }
-        } else if (!fighter.moveGrantedGuardChakra && fighter.stateFrame === 18) {
+        } else if (!fighter.moveGrantedGuardChakra && fighter.stateFrame === 36) {
           const healAmt = Math.min(fighter.maxHp - fighter.hp, 1400);
           if (healAmt > 0) {
             fighter.hp += healAmt;
@@ -989,16 +989,20 @@ export function stepFighterFSM(
         }
       }
 
+      const activeCancelWindow =
+        move.mealCancelWindow && !fighter.moveGrantedGuardChakra
+          ? move.mealCancelWindow
+          : move.cancelWindow;
       const slash = fighter.jingen && isSlash(moveSlot) ? fighter.jingen : undefined;
       const missDelay = slash && !fighter.moveHitIds.length ? 5 : 0;
       const endFrame = move.totalFrames + missDelay;
-      const cancelStart = (move.cancelWindow?.startFrame ?? move.totalFrames) + missDelay;
+      const cancelStart = (activeCancelWindow?.startFrame ?? move.totalFrames) + missDelay;
       if(slash && slash.stage<3 && !slash.window && fighter.stateFrame>=cancelStart)slash.window=FOLLOW_UP;
 
       // 3. 输入缓冲与取消派生（如 1A->2A->3A->4A 或普攻取消接螺旋丸/千鸟）
       const extra = extraRecovery(move,fighter);
       const recoveryEnd = endFrame + extra;
-      if (move.cancelWindow) {
+      if (activeCancelWindow) {
         // Shift just the normal-chain window on a miss. Explicit skill cancels
         // keep their authored window, including buffered and hitstop inputs.
         const normalFrame = fighter.stateFrame - extra;
@@ -1009,17 +1013,17 @@ export function stepFighterFSM(
         // A chase pickup remains cancellable through the very last recovery tick.
         const hasBlade = fighter.linkedSkill && fighter.ninjaId==='shiqi_young' &&
           moveSlot==='SKILL2' && fighter.empoweredBasicFrames>0;
-        const inWindow = !closing && fighter.stateFrame >= cancelStart && (fighter.stateFrame <= move.cancelWindow.endFrame + missDelay || hasBlade);
-        const normalWindow = !closing && normalFrame >= move.cancelWindow.startFrame &&
-          normalFrame <= move.cancelWindow.endFrame;
+        const inWindow = !closing && fighter.stateFrame >= cancelStart && (fighter.stateFrame <= activeCancelWindow.endFrame + missDelay || hasBlade);
+        const normalWindow = !closing && normalFrame >= activeCancelWindow.startFrame &&
+          normalFrame <= activeCancelWindow.endFrame;
         const queued = pickRequestedAttack(
           fighter,
           config,
           bits,
-          move.cancelWindow.nextMoves,
+          activeCancelWindow.nextMoves,
           (inWindow && hasBlade) ||
           normalWindow && (!thrust || connected || fighter.stateFrame>activeEnd) && isNormalMoveSlot(moveSlot) &&
-          normalFrame >= Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + (move.autoLinkDelay ?? AUTO_LINK_DELAY))
+          normalFrame >= Math.min(activeCancelWindow.endFrame, activeCancelWindow.startFrame + (move.autoLinkDelay ?? AUTO_LINK_DELAY))
         );
         if (queued) {
           queueMove(fighter,queued,bits);
@@ -1037,7 +1041,7 @@ export function stepFighterFSM(
         const normalReady =
           !normalToNormal ||
           normalFrame >=
-            Math.min(move.cancelWindow.endFrame, move.cancelWindow.startFrame + (move.normalLinkDelay ?? 0));
+            Math.min(activeCancelWindow.endFrame, activeCancelWindow.startFrame + (move.normalLinkDelay ?? 0));
         if (
           fighter.bufferedMove &&
           (((normalToNormal ? normalWindow : inWindow) && normalReady) || chainWindow) &&
