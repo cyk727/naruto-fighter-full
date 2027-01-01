@@ -13,6 +13,7 @@ import {
   PROTECTION_INVULN_FRAMES,
   ROUND_TRANSITION_FRAMES,
   toFp,
+  ULTIMATE_PROTECTION_DAMAGE_THRESHOLD,
 } from './constants';
 import { boxesOverlap3D, clampInt } from './physics';
 import type {
@@ -573,13 +574,16 @@ function applyHitToDefender(
   defender.bufferedMove = null;
   defender.facing = (payload.attackerFacing * -1) as 1 | -1;
 
-  const hitProtection =
-    defender.comboDamage >= PROTECTION_DAMAGE_THRESHOLD ||
-    defender.comboCount >= PROTECTION_HIT_THRESHOLD;
+  const hitProtection = payload.isUltimate
+    ? defender.comboDamage >= ULTIMATE_PROTECTION_DAMAGE_THRESHOLD
+    : defender.comboDamage >= PROTECTION_DAMAGE_THRESHOLD ||
+      defender.comboCount >= PROTECTION_HIT_THRESHOLD;
 
-  if (hitProtection && !payload.isUltimate) {
+  if (hitProtection) {
     defender.protectionActive = true;
     defender.invulnFrames = PROTECTION_INVULN_FRAMES;
+    defender.grabbedByTailFrames = 0;
+    defender.bambooTrapFrames = 0;
     defender.chakra = Math.min(MAX_CHAKRA, defender.chakra + 1);
     defender.vx = payload.attackerFacing * toFp(7);
     if (defender.y > 0 || payload.launchY > 0) {

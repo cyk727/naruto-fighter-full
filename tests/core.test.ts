@@ -23,6 +23,7 @@ import {
   PROTECTION_DAMAGE_THRESHOLD,
   SCROLL_LIST,
   SUB_COOLDOWN_FRAMES,
+  ULTIMATE_PROTECTION_DAMAGE_THRESHOLD,
   computeAiInput,
   computeWorldHash,
   createInitialWorld,
@@ -142,6 +143,56 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(triggered).toBe(true);
     expect(world.fighters[1].protectionActive).toBe(true);
     expect(world.fighters[1].invulnFrames).toBeGreaterThan(0);
+  });
+
+  it('triggers red protection during ultimate once total combo damage reaches 140% of threshold (9240)', () => {
+    expect(PROTECTION_DAMAGE_THRESHOLD).toBe(6600);
+    expect(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD).toBe(9240);
+
+    const maodie = getNinjaConfig('maodie');
+    const pair: [NinjaConfig, NinjaConfig] = [maodie, GOUDIE_PUPPY_CONFIG];
+
+    // 裸大（总伤 ~6300 < 9240）应打满 4 段且不触发红保
+    const solo = createInitialWorld(pair[0], pair[1]);
+    solo.fighters[0].x = toFp(420);
+    solo.fighters[1].x = toFp(500);
+    solo.fighters[0].chakra = 4;
+    let soloHits = 0;
+    let soloProtected = false;
+    stepWorld(solo, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, pair);
+    for (let i = 0; i < 70; i++) {
+      stepWorld(solo, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      for (const e of solo.events) {
+        if (e.type === 'HIT' && e.defenderSlot === 1) soloHits += 1;
+        if (e.type === 'PROTECTION_TRIGGERED' && e.slot === 1) soloProtected = true;
+      }
+    }
+    expect(soloHits).toBe(4);
+    expect(soloProtected).toBe(false);
+
+    // 卡红保接大（开大前已有 6000 连击伤害）：第 3 段累计 9580 >= 9240 立刻触发红保，第 4 段（2720）被无敌挡掉
+    const comboUlt = createInitialWorld(pair[0], pair[1]);
+    comboUlt.fighters[0].x = toFp(420);
+    comboUlt.fighters[1].x = toFp(500);
+    comboUlt.fighters[0].chakra = 4;
+    comboUlt.fighters[1].comboCount = 6;
+    comboUlt.fighters[1].comboDamage = 6000;
+    comboUlt.fighters[1].state = 'HITSTUN';
+    comboUlt.fighters[1].hitstunFrames = 30;
+    let comboHits = 0;
+    let comboProtected = false;
+    stepWorld(comboUlt, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, pair);
+    for (let i = 0; i < 70; i++) {
+      stepWorld(comboUlt, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      for (const e of comboUlt.events) {
+        if (e.type === 'HIT' && e.defenderSlot === 1) comboHits += 1;
+        if (e.type === 'PROTECTION_TRIGGERED' && e.slot === 1) comboProtected = true;
+      }
+    }
+    expect(comboProtected).toBe(true);
+    expect(comboHits).toBe(3);
+    expect(comboUlt.fighters[1].comboDamage).toBeGreaterThanOrEqual(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD);
+    expect(comboUlt.fighters[1].comboDamage).toBeLessThan(6000 + 6300);
   });
 
   it('supports LockstepDriver snapshot rollback & deterministic resimulation', () => {
