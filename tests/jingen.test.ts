@@ -40,7 +40,7 @@ it('launches then lands all six ultimate hits',()=>{
   const {a,b,play}=duel();
   expect(play(B.ULTIMATE,110)).toBe(6);
   expect(a.chakra).toBe(0);
-  expect(b.maxHp-b.hp).toBe(4900);
+  expect(b.maxHp-b.hp).toBe(5100);
 });
 it.each([-1,0,1])('checks strict 20 percent threshold before first damage (%i HP)',delta=>{
   const {a,b,tick}=duel();

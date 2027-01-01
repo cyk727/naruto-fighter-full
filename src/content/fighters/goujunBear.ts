@@ -6,14 +6,14 @@ import { GOUDIE_PUPPY_CONFIG } from './goudiePuppy';
 function createDogArmyWave(): ProjectileSpawnDef[] {
   // 8 只「狗家军」小狗分 3 波铺满整个 2.5D Z 轴纵深向前冲锋！
   const specs: Array<{ frame: number; offsetX: number; offsetZ: number; speedX: number; dmg: number }> = [
-    { frame: 10, offsetX: -120, offsetZ: -78, speedX: 11.2, dmg: 780 },
-    { frame: 12, offsetX: -140, offsetZ: -26, speedX: 11.8, dmg: 820 },
-    { frame: 14, offsetX: -120, offsetZ: 26, speedX: 11.5, dmg: 820 },
-    { frame: 16, offsetX: -140, offsetZ: 78, speedX: 11.2, dmg: 780 },
-    { frame: 20, offsetX: -150, offsetZ: -52, speedX: 12.2, dmg: 880 },
-    { frame: 22, offsetX: -160, offsetZ: 0, speedX: 12.6, dmg: 960 },
-    { frame: 24, offsetX: -150, offsetZ: 52, speedX: 12.2, dmg: 880 },
-    { frame: 28, offsetX: -170, offsetZ: 12, speedX: 13.0, dmg: 1100 },
+    { frame: 10, offsetX: -120, offsetZ: -78, speedX: 11.2, dmg: 810 },
+    { frame: 12, offsetX: -140, offsetZ: -26, speedX: 11.8, dmg: 860 },
+    { frame: 14, offsetX: -120, offsetZ: 26, speedX: 11.5, dmg: 860 },
+    { frame: 16, offsetX: -140, offsetZ: 78, speedX: 11.2, dmg: 810 },
+    { frame: 20, offsetX: -150, offsetZ: -52, speedX: 12.2, dmg: 920 },
+    { frame: 22, offsetX: -160, offsetZ: 0, speedX: 12.6, dmg: 1000 },
+    { frame: 24, offsetX: -150, offsetZ: 52, speedX: 12.2, dmg: 920 },
+    { frame: 28, offsetX: -170, offsetZ: 12, speedX: 13.0, dmg: 1140 },
   ];
 
   return specs.map((s) => ({

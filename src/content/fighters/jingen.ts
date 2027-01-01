@@ -60,7 +60,7 @@ export const JINGEN_CONFIG:NinjaConfig={
       id:'ULTIMATE',name:'奥义·断月连斩',visualStyle:'MOON_REAPER',totalFrames:57,
       cooldownFrames:0,chakraCost:4,motions:[{frame:5,vx:5}],
       invulnWindow:{startFrame:0,endFrame:46},
-      hitboxes:[9,16,22,28,34,41].map((t,i)=>cut('moon'+i,t,[620,660,720,780,860,1260][i],{
+      hitboxes:[9,16,22,28,34,41].map((t,i)=>cut('moon'+i,t,[640,700,760,820,900,1280][i],{
         offsetX:78,width:216,height:176,zHalfWidth:68,hitstopFrames:i===5?8:3,
         launchY:i===0?9:i===5?0:5,pullToOffsetX:i===5?undefined:68,
         hitsGrounded:true,forceKnockdown:i===5,knockbackX:i===5?11:0.5,

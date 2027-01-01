@@ -326,7 +326,7 @@ export const CK_SWORD_CONFIG: NinjaConfig = {
           width: 168,
           height: 220,
           zHalfWidth: 68,
-          damage: 5800,
+          damage: 6000,
           hitstunFrames: 44,
           hitstopFrames: 10,
           knockbackX: 11.5,

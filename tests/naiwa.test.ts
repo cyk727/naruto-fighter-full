@@ -79,7 +79,7 @@ describe('Naiwa',()=>{
       expect(b.state).toBe('HITSTUN')
       expect(b.hitstunFrames).toBeGreaterThan(0)
     }
-    // 2. 高伤招式（ck 太虚巨剑 5800 -> 反弹上限 1400）
+    // 2. 高伤招式（ck 太虚巨剑 6000 -> 反弹上限 1400）
     {
       const w=createInitialWorld(frog,ck)
       const [a,b]=w.fighters

@@ -112,9 +112,9 @@ describe('狗爹（太子）（龙纹御剑）专属机制', () => {
     expect(sNorm.a.prince?.empoweredCast).toBe(false);
     for (let i = 0; i < 85; i++) sNorm.tick();
     const dmgNorm = sNorm.b.maxHp - sNorm.b.hp;
-    expect(dmgNorm).toBe(4600);
+    expect(dmgNorm).toBe(4800);
 
-    // 强化 3 技（2 分身协同抓取 + 拔剑，无连击衰减全额 6200）
+    // 强化 3 技（2 分身协同抓取 + 拔剑，无连击衰减全额 6450）
     const sEmp = setup(130);
     sEmp.a.prince!.charge = 3;
     sEmp.tick(B.ULTIMATE);
@@ -122,7 +122,7 @@ describe('狗爹（太子）（龙纹御剑）专属机制', () => {
     expect(sEmp.a.prince?.charge).toBe(0);
     for (let i = 0; i < 95; i++) sEmp.tick();
     const dmgEmp = sEmp.b.maxHp - sEmp.b.hp;
-    expect(dmgEmp).toBe(6200);
+    expect(dmgEmp).toBe(6450);
   });
 
   it('镜像对称、哈希校验、三代狗爹宿敌台词与 120Hz 单调曲线全部通过', () => {

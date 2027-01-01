@@ -66,7 +66,7 @@ it('铁山靠落空不会触发命中羽毛',()=>{
 });
 it('暴扣终结向下砸地，命中计数和胜利帧正确',()=>{
   const {a,b,w,tick}=arena(100);
-  a.chakra=4;b.hp=4800;tick(B.ULTIMATE);
+  a.chakra=4;b.hp=5000;tick(B.ULTIMATE);
   for(let i=0;i<95 && b.state!=='KO';i++)tick();
   expect(b.state).toBe('KO');
   expect(b.comboCount).toBe(4);
