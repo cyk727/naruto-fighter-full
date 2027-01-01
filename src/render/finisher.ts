@@ -233,8 +233,8 @@ export function finisher(c:C,w:WorldState,slot:PlayerSlot,cfg:NinjaConfig,cam:nu
 }
 
 export function cutIn(c:C,cfg:NinjaConfig,rawT:number,slot:PlayerSlot){
-  if(rawT>=56)return
-  const t=rawT*(31/56)
+  if(rawT>=42)return
+  const t=rawT*(31/42)
   const e=ease((t+1)/7),exit=clamp((t-19)/12)**2,color=palette[cfg.id]??'#ffeeac'
   c.save()
   c.translate(slot?960:0,86-98*exit);c.scale(slot?-1:1,1)

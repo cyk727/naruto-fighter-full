@@ -10,6 +10,7 @@ import {
   PROTECTION_INVULN_FRAMES,
   PROTECTION_OVERFLOW_DAMAGE_PCT,
   toFp,
+  ULTIMATE_KO_CHAKRA_GAIN,
   YELLOW_PROTECTION_DAMAGE_THRESHOLD,
 } from './constants';
 import {
@@ -250,6 +251,7 @@ export function tickCkSword(
               const overflow = Math.max(0, rawDmg - room);
               dmg = Math.max(1, room + Math.trunc((overflow * PROTECTION_OVERFLOW_DAMAGE_PCT) / 100));
             }
+            const prevHp = opponent.hp;
             opponent.hp = Math.max(0, opponent.hp - dmg);
             world.events.push({
               type: 'HIT',
@@ -266,6 +268,9 @@ export function tickCkSword(
             });
 
             if (opponent.hp <= 0) {
+              if (prevHp > 0) {
+                fighter.chakra = Math.min(MAX_CHAKRA, fighter.chakra + ULTIMATE_KO_CHAKRA_GAIN);
+              }
               opponent.state = 'KO';
               opponent.stateFrame = 0;
               opponent.currentMove = null;

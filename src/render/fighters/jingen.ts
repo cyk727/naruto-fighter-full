@@ -373,14 +373,14 @@ function drawJingenUltimate(
   }
 
   const stage=waypoints[Math.min(i,waypoints.length-1)][3];
-  // 按慢放奥义节奏舒展挥镰动作（避免瞬切僵直）
-  const animAge=age*0.56;
+  // 贴合自然 2.3x 断月节奏舒展挥镰，节奏连贯不僵硬
+  const animAge=age*0.72;
   const p=scythePose(stage,animAge);
-  const drawId=t<first-8 ? 24 : (isFinal && age<-3 ? 25 : (isFinal && age>16 ? 1 : swingDrawing(stage,animAge)));
+  const drawId=t<first-6 ? 24 : (isFinal && age<-3 ? 25 : (isFinal && age>14 ? 1 : swingDrawing(stage,animAge)));
 
   // 终结段蓄力光环（第 5 刀与第 6 刀之间高空聚月）
-  if(isFinal && age<2 && age>-20){
-    const cu=smooth((age+20)/20);
+  if(isFinal && age<2 && age>-14){
+    const cu=smooth((age+14)/14);
     c.save();
     c.globalCompositeOperation='lighter';
     c.translate(bodyX,-bodyLift-58);
@@ -400,11 +400,11 @@ function drawJingenUltimate(
   }
 
   // 3. 镜影分身同步夹击（在目标对侧以冰青半透明残影协同挥镰！）
-  if(t>=first-4 && t<=last+22){
+  if(t>=first-4 && t<=last+18){
     const ghostX=2*cx-bodyX;
     const ghostLift=bodyLift+(isFinal?0:((i%2?-8:8)));
     const ghostFace=-bodyFace;
-    const ghostFade=t>last+8 ? smooth((last+22-t)/14) : 1;
+    const ghostFade=t>last+6 ? smooth((last+18-t)/12) : 1;
     c.save();
     c.translate(ghostX,-ghostLift);
     c.scale(ghostFace,1);
@@ -418,7 +418,7 @@ function drawJingenUltimate(
   c.save();
   c.translate(bodyX,-bodyLift);
   c.scale(bodyFace,1);
-  if(t>=first-4 && t<=last+18){
+  if(t>=first-4 && t<=last+16){
     c.save();
     c.globalCompositeOperation='lighter';
     const aura=c.createRadialGradient(0,-48,6,0,-48,54);
@@ -432,11 +432,11 @@ function drawJingenUltimate(
   drawJingenSprite(c,sheet,flow,basic,drawId,p.extend*6,Math.max(0,p.lift)*.7+rise,p.lean*.19,1+Math.min(0,p.lift)*.005);
   c.restore();
 
-  // 5. 多层残月刀芒与断月终结大十字斩（每段持续 14~22 帧，绝不闪断！）
+  // 5. 多层残月刀芒与断月终结大十字斩（每段持续 12~20 帧，流畅自然不闪断）
   for(let k=0;k<hits.length;k++){
     const ka=t-hits[k].startFrame;
     const fin=k===hits.length-1;
-    const span=fin?24:14;
+    const span=fin?20:12;
     if(ka<-3 || ka>span)continue;
     const u=clamp((ka+3)/(span+3));
     const fade=Math.sin(Math.pow(u,0.65)*Math.PI);

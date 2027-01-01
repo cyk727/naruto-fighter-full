@@ -350,6 +350,6 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }, 2.0),
+    }, 1.55),
   },
 };

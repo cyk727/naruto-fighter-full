@@ -7,6 +7,7 @@ import {
   BERSERK_DAMAGE_PCT,
   EMPOWERED_STACK_BONUS_PCT,
   GROUND_GRAB_PROTECTION_WEIGHT_PCT,
+  JINGEN_EXECUTE_EXTRA_CHAKRA_GAIN,
   KNOCKDOWN_BASE_FRAMES,
   MAX_CHAKRA,
   PROTECTION_DAMAGE_THRESHOLD,
@@ -15,6 +16,7 @@ import {
   PROTECTION_OVERFLOW_DAMAGE_PCT,
   ROUND_TRANSITION_FRAMES,
   toFp,
+  ULTIMATE_KO_CHAKRA_GAIN,
   ULTIMATE_PROTECTION_DAMAGE_THRESHOLD,
   YELLOW_PROTECTION_DAMAGE_PCT,
   YELLOW_PROTECTION_DAMAGE_THRESHOLD,
@@ -592,6 +594,14 @@ function applyHitToDefender(
   });
 
   if (defender.hp <= 0) {
+    if (before > 0 && payload.isUltimate) {
+      const koGain =
+        ULTIMATE_KO_CHAKRA_GAIN + (execute ? JINGEN_EXECUTE_EXTRA_CHAKRA_GAIN : 0);
+      attacker.chakra = Math.min(MAX_CHAKRA, attacker.chakra + koGain);
+      if (execute && attacker.jingen) {
+        attacker.jingen.executeBonusHeal = true;
+      }
+    }
     defender.state = 'KO';
     defender.stateFrame = 0;
     defender.currentMove = null;

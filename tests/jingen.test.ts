@@ -260,7 +260,7 @@ it('格挡不计入三段斩回豆，满豆时也不会存下奖励',()=>{
 
 it('换影和回豆状态参与回滚校验',()=>{
   const {w}=duel();
-  for(const key of ['bodyHit','hooked','mirrorPaid','slashPaid'] as const){
+  for(const key of ['bodyHit','hooked','mirrorPaid','slashPaid','executeBonusHeal'] as const){
     const other=cloneWorldState(w);
     other.fighters[0].jingen![key]=true;
     expect(computeWorldHash(other)).not.toBe(computeWorldHash(w));
@@ -268,6 +268,68 @@ it('换影和回豆状态参与回滚校验',()=>{
   const other=cloneWorldState(w);
   other.fighters[0].jingen!.swapFrames=1;
   expect(computeWorldHash(other)).not.toBe(computeWorldHash(w));
+});
+
+it('奥义击杀返还 1 豆，金根斩杀额外再获 1 豆且下回合额外回复 5% 血量',()=>{
+  const shiqi=getNinjaConfig('shiqi_young');
+  const ally2=getNinjaConfig('goujun_bear');
+  const ally3=getNinjaConfig('goudie_puppy');
+
+  // 1. 通用角色大招击杀：返还 1 豆并带入 3v3 下一回合，下回合仅按常规 15% 回血
+  {
+    const team1=[shiqi,ally2,ally3];
+    const team2=[ally3,ally2,shiqi];
+    const w=createInitialWorld(team1,team2);
+    const [a,b]=w.fighters;
+    a.x=toFp(400);b.x=toFp(490);
+    a.chakra=4;
+    a.hp=10000;
+    b.hp=2400;
+    stepWorld(w,{p1:B.ULTIMATE,p2:0},[shiqi,ally3]);
+    for(let i=0;i<140 && w.roundTransitionFrames===0;i++){
+      stepWorld(w,{p1:0,p2:0},[shiqi,ally3]);
+    }
+    expect(w.fighters[1].state).toBe('KO');
+    expect(w.fighters[0].chakra).toBe(1);
+    expect(w.roundTransitionFrames).toBeGreaterThan(0);
+    // 推进至下一回合：保留 1 豆，血量回复 15%（10000 + 20000*15% = 13000）
+    for(let i=0;i<100 && w.roundNumber===1;i++){
+      stepWorld(w,{p1:0,p2:0},[shiqi,ally3]);
+    }
+    expect(w.roundNumber).toBe(2);
+    expect(w.fighters[0].chakra).toBe(1);
+    expect(w.fighters[0].hp).toBe(10000+Math.trunc((shiqi.maxHp*15)/100));
+  }
+
+  // 2. 金根 <20% 血量奥义斩杀：共获 2 豆（大招击杀 1 豆 + 斩杀额外 1 豆），下回合额外多回 5%（共 20%）并清零标记
+  {
+    const team1=[j,ally2,ally3];
+    const team2=[ally3,ally2,shiqi];
+    const w=createInitialWorld(team1,team2);
+    const [a,b]=w.fighters;
+    a.x=toFp(400);b.x=toFp(486);
+    a.chakra=4;
+    a.hp=10000;
+    b.hp=Math.trunc(b.maxHp*0.18);
+    stepWorld(w,{p1:B.ULTIMATE,p2:0},[j,ally3]);
+    for(let i=0;i<160 && w.roundTransitionFrames===0;i++){
+      stepWorld(w,{p1:0,p2:0},[j,ally3]);
+    }
+    expect(w.fighters[1].state).toBe('KO');
+    expect(w.fighters[0].jingen!.executionAt).toBeGreaterThanOrEqual(0);
+    expect(w.fighters[0].jingen!.executeBonusHeal).toBe(true);
+    // 大招击杀 +1 豆 + 斩杀额外 +1 豆 = 2 豆
+    expect(w.fighters[0].chakra).toBe(2);
+    for(let i=0;i<100 && w.roundNumber===1;i++){
+      stepWorld(w,{p1:0,p2:0},[j,ally3]);
+    }
+    expect(w.roundNumber).toBe(2);
+    expect(w.fighters[0].chakra).toBe(2);
+    // 常规 15% + 斩杀额外 5% = 20% 回复
+    expect(w.fighters[0].hp).toBe(10000+Math.trunc((j.maxHp*20)/100));
+    // 进入新回合后额外回血标记清零，不会重复生效
+    expect(w.fighters[0].jingen!.executeBonusHeal).toBe(false);
+  }
 });
 
 it('镜影分身追加斩不计入连击衰减与红保计数',()=>{

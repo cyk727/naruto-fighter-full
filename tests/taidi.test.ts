@@ -38,7 +38,7 @@ describe('泰迪动作衔接', () => {
           if (event.type === 'HIT') hits.push([tick, event.heavyContact]);
         }
       }
-      expect(hits, target.id).toEqual([[32,false],[68,false],[104,false],[143,false],[188,true]]);
+      expect(hits, target.id).toEqual([[23,false],[50,false],[76,false],[104,false],[138,true]]);
       expect(hero.currentMove).toBeNull();
     }
   });

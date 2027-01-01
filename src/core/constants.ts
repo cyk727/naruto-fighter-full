@@ -43,6 +43,9 @@ export const ULTIMATE_COOLDOWN_FRAMES = 20 * FIXED_FPS;
 export const ROUND_TIME_FRAMES = 60 * FIXED_FPS; // 每小局 60 秒决斗场倒计时
 export const ROUND_TRANSITION_FRAMES = 90; // 3v3 换人过渡演出 1.5 秒（90 帧）
 export const ROUND_WIN_HEAL_PCT = 15; // 3v3 胜方存活角色进入下一小局时回复 15% 最大血量
+export const ULTIMATE_KO_CHAKRA_GAIN = 1; // 全角色使用大招击杀对手时奖励 1 颗奥义豆
+export const JINGEN_EXECUTE_EXTRA_CHAKRA_GAIN = 1; // 金根大招触发斩杀额外再奖 1 颗奥义豆（合计 2 颗）
+export const JINGEN_EXECUTE_BONUS_HEAL_PCT = 5; // 金根大招触发斩杀后，下一回合额外多回复 5% 最大血量（总回血 20%）
 
 export const SUB_COOLDOWN_FRAMES = 15 * FIXED_FPS; // 替身术 15 秒 CD (900 帧)
 export const SUB_CHAKRA_COST = 1; // 替身术消耗 1 颗奥义豆（无豆不可替身）

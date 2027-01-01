@@ -400,6 +400,6 @@ export const BOHE_CAT_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }, 3.1),
+    }, 2.15),
   },
 };

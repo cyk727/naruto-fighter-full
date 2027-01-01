@@ -1422,6 +1422,8 @@ describe('7 档原创段位确定性 AI 强度与战术校验', () => {
       GOUDIE_PUPPY_CONFIG,
       WANZI_PUPPY_CONFIG,
       GOUJUN_BEAR_CONFIG,
+      XIAOHEIZI_KUN_CONFIG,
+      getNinjaConfig('ck_sword'),
     ];
     let mythicWins = 0;
     let demonWins = 0;

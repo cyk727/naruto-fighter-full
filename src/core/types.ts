@@ -414,7 +414,7 @@ export interface FighterEntity {
   kun?: {caught:number; idle:number; fire:number; good:number; feathers:number; low:number; victory:number; dunk:number; rimX:number; rimZ:number};
   jingen?: {
     x:number; z:number; facing:Facing; life:number; echo:boolean;
-    stage:number; window:number; executionAt:number;
+    stage:number; window:number; executionAt:number; executeBonusHeal:boolean;
     bodyHit:boolean; hooked:boolean; slashPaid:boolean; mirrorPaid:boolean;
     swapFrames:number; gainAt:number; gainSource:'勾月'|'三斩'|'双镰'|'';
   };

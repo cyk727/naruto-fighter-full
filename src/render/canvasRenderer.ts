@@ -343,7 +343,7 @@ export class CanvasRenderer {
     this.drawEmoteBubbles(ctx, world, camX);
 
     ctx.restore();
-    if(age<56)cutIn(ctx,configs[slot],age,slot);
+    if(age<42)cutIn(ctx,configs[slot],age,slot);
 
     // 5. 顶部 HUD、实测帧率徽标与底部同步信息
     renderHud(ctx, world, configs, status, w, h, liveFps);

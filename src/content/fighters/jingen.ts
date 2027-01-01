@@ -66,6 +66,6 @@ export const JINGEN_CONFIG:NinjaConfig={
         hitsGrounded:true,forceKnockdown:i===5,knockbackX:i===5?11:0.5,
         executeBelowPct:i===0?20:undefined,breaksArmor:true
       }))
-    }, 3.4)
+    }, 2.3)
   }
 };

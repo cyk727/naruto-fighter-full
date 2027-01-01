@@ -312,7 +312,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           hitstunFrames: 32,
           hitstopFrames: 3,
           knockbackX: 2,
-          launchY: 16.5,
+          launchY: 15.5,
           hitsGrounded: true,
           chakraGain: 0,
         },
@@ -326,6 +326,6 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }, 3.1),
+    }, 2.15),
   },
 };

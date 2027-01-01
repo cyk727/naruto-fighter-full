@@ -11,6 +11,7 @@ import {
   GROUND_WEAPON_LIFETIME_FRAMES,
   GROUND_WEAPON_PICKUP_X_FP,
   GROUND_WEAPON_PICKUP_Z_FP,
+  JINGEN_EXECUTE_BONUS_HEAL_PCT,
   OPENING_FRAMES,
   ROUND_TIME_FRAMES,
   ROUND_WIN_HEAL_PCT,
@@ -68,7 +69,7 @@ function createFighter(
     moveGrantedGuardChakra: false,
     linkedSkill: false,
     ...(config.id==='xiaoheizi_kun' ? {kun:{caught:-1000,idle:0,fire:-1000,good:-1000,feathers:-1000,low:-1000,victory:-1000,dunk:-1000,rimX:0,rimZ:0}} : {}),
-    ...(config.id==='jingen' ? {jingen:{x:0,z:0,facing,life:0,echo:false,stage:0,window:0,executionAt:-1,
+    ...(config.id==='jingen' ? {jingen:{x:0,z:0,facing,life:0,echo:false,stage:0,window:0,executionAt:-1,executeBonusHeal:false,
       bodyHit:false,hooked:false,slashPaid:false,mirrorPaid:false,swapFrames:0,gainAt:-1000,gainSource:''}} : {}),
     ...(config.id==='ck_sword' ? {ck:createCkState()} : {}),
     ...(config.id==='goudie_adult' ? {goudieAdult:{ultCenterX:toFp(startXPx),ultCenterZ:toFp(startZPx)}} : {}),
@@ -195,7 +196,8 @@ function advanceNextTeamRound(
     if (survived) {
       const current = world.fighters[slot];
       const currentCfg = resolveConfig ? resolveConfig(current.ninjaId) : configs[slot];
-      const healAmount = Math.trunc((current.maxHp * ROUND_WIN_HEAL_PCT) / 100);
+      const bonusHealPct = current.jingen?.executeBonusHeal ? JINGEN_EXECUTE_BONUS_HEAL_PCT : 0;
+      const healAmount = Math.trunc((current.maxHp * (ROUND_WIN_HEAL_PCT + bonusHealPct)) / 100);
       const nextHp = Math.min(current.maxHp, Math.max(1, current.hp) + healAmount);
       const savedChakra = current.chakra;
       const fresh = createFighter(slot, currentCfg, startX, 125, facing, team.scrollId);
@@ -656,7 +658,7 @@ export function computeWorldHash(world: WorldState): number {
     if(f.jingen){
       const j=f.jingen;
       mix(j.x);mix(j.z);mix(j.life);mix(j.facing);mix(j.echo?1:0);
-      mix(j.stage);mix(j.window);mix(j.executionAt);
+      mix(j.stage);mix(j.window);mix(j.executionAt);mix(+j.executeBonusHeal);
       mix(+j.bodyHit);mix(+j.hooked);mix(+j.slashPaid);mix(+j.mirrorPaid);mix(j.swapFrames);
       for(const id of f.moveHitIds)for(const ch of id)mix(ch.charCodeAt(0));
     }

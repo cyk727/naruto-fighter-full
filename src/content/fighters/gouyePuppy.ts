@@ -261,6 +261,6 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }, 2.5),
+    }, 1.85),
   },
 };

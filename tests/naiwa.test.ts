@@ -85,7 +85,7 @@ describe('Naiwa',()=>{
       const [a,b]=w.fighters
       a.x=toFp(420);b.x=toFp(535);b.chakra=4
       stepWorld(w,{p1:0,p2:B.ULTIMATE},[frog,ck])
-      for(let i=0;i<60;i++)stepWorld(w,{p1:0,p2:0},[frog,ck])
+      for(let i=0;i<42;i++)stepWorld(w,{p1:0,p2:0},[frog,ck])
       stepWorld(w,{p1:B.SKILL1,p2:0},[frog,ck])
       for(let i=0;i<20;i++)stepWorld(w,{p1:0,p2:0},[frog,ck])
       expect(b.maxHp-b.hp).toBe(1400)

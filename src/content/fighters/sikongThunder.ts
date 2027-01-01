@@ -354,6 +354,6 @@ export const SIKONG_THUNDER_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }, 2.9),
+    }, 2.05),
   },
 };

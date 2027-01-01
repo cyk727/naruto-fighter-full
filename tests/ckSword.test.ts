@@ -204,4 +204,29 @@ describe('ck设计稿（御剑双形态）专属机制', () => {
     // 确认真正播放了扩展过渡图集（索引 >= 16）中的过渡帧
     expect([...usedPoses].filter((p) => p >= 16).length).toBeGreaterThanOrEqual(10);
   });
+
+  it('御剑态奥义「四剑诛仙阵」击杀敌人返还 1 颗奥义豆', () => {
+    const pair: [typeof ck, typeof foe] = [ck, foe];
+    const world = createInitialWorld(...pair);
+    const [a, b] = world.fighters;
+    a.x = toFp(400);
+    b.x = toFp(500);
+    a.chakra = 4;
+    // 先开 1 技能进入御剑态
+    stepWorld(world, { p1: B.SKILL1, p2: 0 }, pair);
+    for (let i = 0; i < 16; i++) {
+      stepWorld(world, { p1: 0, p2: 0 }, pair);
+    }
+    expect(a.ck!.swordFormFrames).toBeGreaterThan(0);
+    a.chakra = 4;
+    b.hp = 600;
+    // 瞬发四剑诛仙阵，消耗 4 豆 -> 0 豆，剑阵击杀后返还 1 豆
+    stepWorld(world, { p1: B.ULTIMATE, p2: 0 }, pair);
+    expect(a.chakra).toBe(0);
+    for (let i = 0; i < 40 && b.state !== 'KO'; i++) {
+      stepWorld(world, { p1: 0, p2: 0 }, pair);
+    }
+    expect(b.state).toBe('KO');
+    expect(a.chakra).toBe(1);
+  });
 });

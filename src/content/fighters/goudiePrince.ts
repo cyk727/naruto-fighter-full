@@ -563,6 +563,6 @@ export const GOUDIE_PRINCE_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }, 2.9),
+    }, 2.05),
   },
 };
