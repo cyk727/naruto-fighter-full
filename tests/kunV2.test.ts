@@ -53,7 +53,7 @@ it('镜像对局不能召回对手的球，快照隔离',()=>{
 it('大招先挑空再向下暴扣',()=>{
   const {w,a,b,tick}=arena(100);
   a.chakra=4;tick(B.ULTIMATE);
-  for(let i=0;i<95 && a.kun!.dunk<0;i++)tick();
+  for(let i=0;i<140 && a.kun!.dunk<0;i++)tick();
   expect(a.kun!.dunk).toBe(w.frame);
   expect(b.vy).toBeLessThan(0);
   expect(a.chakra).toBe(0);
@@ -67,7 +67,7 @@ it('铁山靠落空不会触发命中羽毛',()=>{
 it('暴扣终结向下砸地，命中计数和胜利帧正确',()=>{
   const {a,b,w,tick}=arena(100);
   a.chakra=4;b.hp=5000;tick(B.ULTIMATE);
-  for(let i=0;i<95 && b.state!=='KO';i++)tick();
+  for(let i=0;i<140 && b.state!=='KO';i++)tick();
   expect(b.state).toBe('KO');
   expect(b.comboCount).toBe(4);
   expect(b.vy).toBeLessThan(0);

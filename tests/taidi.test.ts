@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { drawingFrame } from '../src/content/attackTempo';
 import { TAIDI_PANDA_CONFIG as panda } from '../src/content/fighters/taidiPanda';
 import { listNinjas } from '../src/content/registry';
 import { createInitialWorld, stepWorld } from '../src/core/simulation';
@@ -31,13 +32,13 @@ describe('泰迪动作衔接', () => {
       hero.chakra = 4;
       foe.x = hero.x + 10000;
       const hits = [];
-      for (let tick = 0; tick < 120; tick++) {
+      for (let tick = 0; tick < 170; tick++) {
         stepWorld(world, { p1: tick === 0 ? InputBit.ULTIMATE : 0, p2: 0 }, pair);
         for (const event of world.events) {
           if (event.type === 'HIT') hits.push([tick, event.heavyContact]);
         }
       }
-      expect(hits, target.id).toEqual([[14,false],[31,false],[49,false],[68,false],[91,true]]);
+      expect(hits, target.id).toEqual([[20,false],[44,false],[69,false],[95,false],[125,true]]);
       expect(hero.currentMove).toBeNull();
     }
   });
@@ -61,7 +62,7 @@ describe('泰迪动作衔接', () => {
 
   it('竹林连斩每次命中都有独立姿势，投掷后空手收招，且技能冷却为 7.2s / 9.8s', () => {
     const poses = panda.moves.ULTIMATE.hitboxes.map(hit =>
-      sampleTaidiMotion('ULTIMATE', hit.startFrame).pose);
+      sampleTaidiMotion('ULTIMATE', drawingFrame(panda.moves.ULTIMATE, hit.startFrame)).pose);
     expect(poses).toEqual([25, 27, 29, 12, 31]);
     expect(sampleTaidiMotion('SKILL1', 7).pose).toBe(22);
     expect(sampleTaidiMotion('SKILL1', 8).pose).toBe(23);

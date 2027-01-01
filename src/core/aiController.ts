@@ -253,7 +253,8 @@ function getMoveReachFp(move: MoveDef | undefined): number {
     if (projReach > maxReach) maxReach = projReach;
   }
   if (move.steerable) {
-    const steerReach = move.steerable.speedX * 16 + 70;
+    const steerTicks = move.steerable.endFrame - move.steerable.startFrame + 1;
+    const steerReach = Math.min(260, move.steerable.speedX * Math.max(16, steerTicks * 0.27) + 70);
     if (steerReach > maxReach) maxReach = steerReach;
   }
   if (move.motions.length > 0) {

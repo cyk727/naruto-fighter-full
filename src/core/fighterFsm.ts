@@ -771,14 +771,21 @@ export function stepFighterFSM(
         break;
       }
 
-      // 1. 施放招式自带的位移脉冲
+      // 1. 施放招式自带的位移脉冲（抓取起手类奥义一旦成功锁敌后停止继续前冲，避免穿身打空后续斩击）
+      const grabLocked =
+        moveSlot === 'ULTIMATE' &&
+        move.hitboxes.some((h) => h.isGrab && fighter.moveHitIds.includes(h.id));
       for (const m of move.motions) {
         if (m.frame === fighter.stateFrame) {
+          if (grabLocked && m.vx > 0) continue;
           fighter.vx = fighter.facing * toFp(m.vx);
           if (m.vy !== undefined) {
             fighter.vy = toFp(m.vy);
           }
         }
+      }
+      if (grabLocked && fighter.vx * fighter.facing > 0) {
+        fighter.vx = Math.trunc(fighter.vx / 2);
       }
 
       if(fighter.jingen && isSlash(moveSlot)){
@@ -1149,7 +1156,7 @@ export function stepFighterFSM(
     fighter.goudieAdult &&
     fighter.state === 'ATTACK' &&
     fighter.currentMove === 'ULTIMATE' &&
-    fighter.stateFrame === 42
+    fighter.stateFrame === config.moves.ULTIMATE.hitboxes.at(-1)?.startFrame
   ) {
     fighter.x = clampInt(
       fighter.goudieAdult.ultCenterX - fighter.facing * toFp(96),

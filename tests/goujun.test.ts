@@ -62,7 +62,7 @@ describe('Goujun',()=>{
   it('spawns eight runners and three allies, with deterministic pursuit and expiry',()=>{
     const {a,b,w,cfg,run}=duel()
     a.chakra=4
-    run(1,B.ULTIMATE);run(35)
+    run(1,B.ULTIMATE);run(70)
     expect(a.chakra).toBe(0)
     expect(w.projectiles).toHaveLength(8)
     expect(w.minions).toHaveLength(3)
@@ -86,7 +86,7 @@ describe('Goujun',()=>{
   it('keeps charge impacts aligned with the runner after the caster turns',()=>{
     const {a,b,w,cfg,run}=duel()
     a.chakra=4
-    run(1,B.ULTIMATE);run(30)
+    run(1,B.ULTIMATE);run(60)
     expect(w.projectiles.map(p=>p.hitstopFrames)).toEqual([3,3,3,3,4,4,4,6])
     const last=w.projectiles.at(-1)!
     w.projectiles=[last]
@@ -100,7 +100,7 @@ describe('Goujun',()=>{
   })
   it('can defeat an ally while its owner is invulnerable',()=>{
     const {a,b,w,cfg,run}=duel()
-    a.chakra=4;run(1,B.ULTIMATE);run(35)
+    a.chakra=4;run(1,B.ULTIMATE);run(70)
     const ally=w.minions[0]
     ally.hp=1;ally.x=b.x-toFp(40);ally.z=b.z
     b.state='ATTACK';b.currentMove='A1';b.stateFrame=dog.moves.A1.hitboxes[0].startFrame

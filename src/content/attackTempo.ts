@@ -77,19 +77,23 @@ export function pacedSkill(source: MoveDef): MoveDef {
   return move;
 }
 
-export function pacedAttack(source: MoveDef): MoveDef {
+export function pacedAttack(source: MoveDef, customUltScale?: number): MoveDef {
   const ult = source.id === 'ULTIMATE';
   const empowered = source.id === 'A_EMPOWERED';
   const normalChain = !ult && !empowered;
   const contact = source.hitboxes[0]?.startFrame ?? 0;
   // Preserve crisp first press and skill cancels; stretch full normal combo rhythm smoothly at 60/120 Hz.
-  const scale = ult ? 1.26 : normalChain ? 2.24 : 1.19;
-  // Preserve the cadence of dagger volleys and dog summons (including ally AI).
-  const lastSpawn = source.spawnMinions?.at(-1)?.frame ?? source.projectiles?.at(-1)?.frame;
+  // Extend ULTIMATE duration uniformly (~1.88x authored frames) so damage unfolds dramatically rather than bursting instantly.
+  const scale = ult ? (customUltScale ?? 1.88) : normalChain ? 2.24 : 1.19;
+  // Preserve normal-chain spawn cadence; allow ULTIMATE projectile/summon volleys to stretch uniformly from frame 0.
+  const lastSpawn = ult
+    ? undefined
+    : (source.spawnMinions?.at(-1)?.frame ?? source.projectiles?.at(-1)?.frame);
   const anchor = lastSpawn ?? (ult ? 0 : contact);
   // Stretch the exit only. Never move a contact, delayed echo or jump impulse.
   const lastAction = Math.max(anchor, ...source.hitboxes.map(h=>h.endFrame),
-    ...source.motions.map(m=>m.frame),source.steerable?.endFrame??0);
+    ...source.motions.map(m=>m.frame),source.steerable?.endFrame??0,
+    ...(source.projectiles?.map(p=>p.frame)??[]), ...(source.spawnMinions?.map(m=>m.frame)??[]));
   const tail = source.totalFrames - lastAction;
   const extra = normalChain && tail>0 ? (source.cancelWindow?.nextMoves.some(id=>/^A[1-5]$/.test(id))?6:9) : 0;
   const at = (t:number) => t + Math.round(Math.max(0,t-anchor)*(scale-1))
@@ -97,6 +101,7 @@ export function pacedAttack(source: MoveDef): MoveDef {
   const timed = <T extends {frame:number}>(v: T) => ({...v, frame:at(v.frame)});
   const window = <T extends {startFrame:number;endFrame:number}>(v:T) =>
     ({...v,startFrame:at(v.startFrame),endFrame:at(v.endFrame)});
+  const ultHitstunMult = Math.max(1, scale / 1.26);
   const move: MoveDef = {
     ...source,
     totalFrames: at(source.totalFrames),
@@ -105,9 +110,13 @@ export function pacedAttack(source: MoveDef): MoveDef {
       ...window(hit),
       // 适配无连击衰减规则：整体下调全角色普攻段（A1~A5）伤害至 78%，突出技能与奥义博弈
       damage: normalChain ? Math.max(1, Math.round((hit.damage * 78) / 100)) : hit.damage,
-      hitstunFrames: normalChain ? hit.hitstunFrames + 26 : hit.hitstunFrames,
+      hitstunFrames: normalChain
+        ? hit.hitstunFrames + 26
+        : ult
+          ? Math.round(hit.hitstunFrames * ultHitstunMult)
+          : hit.hitstunFrames,
       hitstopFrames: Math.max(hit.hitstopFrames, ult
-        ? (i === source.hitboxes.length-1 ? 8 : 4)
+        ? (i === source.hitboxes.length-1 ? 11 : 6)
         : (source.hitboxes.length > 1 ? 3 : 4)),
     })),
   };
@@ -131,7 +140,8 @@ export function pacedAttack(source: MoveDef): MoveDef {
   if (source.spawnHazard) move.spawnHazard = timed(source.spawnHazard);
   // Only anchor contact boundaries. Interpolating every rounded tick causes alternating speeds.
   const poses = [...new Set([0, anchor, ...(extra?[lastAction]:[]), ...source.hitboxes.map(h=>h.startFrame),
-    ...source.motions.map(m=>m.frame), source.spawnHazard?.frame ?? 0,
+    ...source.motions.map(m=>m.frame), ...(source.projectiles?.map(p=>p.frame)??[]),
+    ...(source.spawnMinions?.map(m=>m.frame)??[]), source.spawnHazard?.frame ?? 0,
     source.totalFrames-1, source.totalFrames])].sort((a,b)=>a-b);
   tracks.set(move,{source,ticks:poses.map(at),poses});
   return move;

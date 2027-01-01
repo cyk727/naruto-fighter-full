@@ -291,7 +291,7 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
     }),
 
     // 3技能（奥义）：竹林连斩（在大片翠绿竹林中高速穿梭斩击敌人，终结巨型十字斩）
-    ULTIMATE: {
+    ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·竹林连斩',
       totalFrames: 89,
@@ -398,6 +398,6 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    },
+    }, 1.42),
   },
 };

@@ -33,7 +33,7 @@ describe('薄荷与小黑子的动作衔接', () => {
     world.fighters[0].chakra=4;
     world.fighters[1].x=world.fighters[0].x+toFp(distance);
     const accents:boolean[]=[];
-    for(let i=0;i<96;i++){
+    for(let i=0;i<150;i++){
       stepWorld(world,{p1:i?InputBit.NONE:bit,p2:InputBit.NONE},pair);
       for(const event of world.events) if(event.type==='HIT') accents.push(!!event.heavyContact);
     }

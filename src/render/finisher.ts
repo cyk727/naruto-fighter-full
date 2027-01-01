@@ -27,8 +27,9 @@ function paw(c:C,x:number,y:number,s:number){
 }
 
 // Cinematic accents run on the simulation clock. They never stop control or move hitboxes.
-export function finisher(c:C,w:WorldState,slot:PlayerSlot,cfg:NinjaConfig,cam:number,t:number){
+export function finisher(c:C,w:WorldState,slot:PlayerSlot,cfg:NinjaConfig,cam:number,rawT:number){
   const f=w.fighters[slot],id=cfg.id,color=palette[id]??'#ffeeac'
+  const t=rawT*(44/75)
   const p=t/44
   c.save()
   c.globalAlpha=.62*clamp((44-t)/12)
@@ -148,8 +149,9 @@ export function finisher(c:C,w:WorldState,slot:PlayerSlot,cfg:NinjaConfig,cam:nu
   c.restore()
 }
 
-export function cutIn(c:C,cfg:NinjaConfig,t:number,slot:PlayerSlot){
-  if(t>=31)return
+export function cutIn(c:C,cfg:NinjaConfig,rawT:number,slot:PlayerSlot){
+  if(rawT>=44)return
+  const t=rawT*(31/44)
   const e=ease((t+1)/7),exit=clamp((t-19)/12)**2,color=palette[cfg.id]??'#ffeeac'
   c.save()
   c.translate(slot?960:0,86-98*exit);c.scale(slot?-1:1,1)

@@ -99,17 +99,17 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
     ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·召唤冰柱',
-      totalFrames: 60,
+      totalFrames: 62,
       cooldownFrames: 0,
       chakraCost: 4,
       visualStyle: 'ICE_PILLAR',
-      invulnWindow: { startFrame: 0, endFrame: 48 },
+      invulnWindow: { startFrame: 0, endFrame: 50 },
       motions: [],
       hitboxes: [
         {
           id: 'waigua_ice_pillar_drop',
           startFrame: 14,
-          endFrame: 26,
+          endFrame: 24,
           offsetX: 88,
           offsetY: 0,
           width: 185,
@@ -126,8 +126,8 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
         },
         {
           id: 'waigua_ice_pillar_shatter',
-          startFrame: 28,
-          endFrame: 42,
+          startFrame: 32,
+          endFrame: 44,
           offsetX: 88,
           offsetY: 0,
           width: 242,

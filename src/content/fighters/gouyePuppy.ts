@@ -209,13 +209,13 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
     ULTIMATE: pacedAttack({
       id: 'ULTIMATE',
       name: '三技能·裂地轰击',
-      totalFrames: 58,
+      totalFrames: 60,
       cooldownFrames: 0,
       chakraCost: 4,
       visualStyle: 'RIFT_BLAST',
-      invulnWindow: { startFrame: 0, endFrame: 48 },
+      invulnWindow: { startFrame: 0, endFrame: 50 },
       spawnHazard: {
-        frame: 44,
+        frame: 46,
         kind: 'GROUND_CRACK',
         offsetX: 115,
         width: 115,
@@ -229,7 +229,7 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
         {
           id: 'gouye_ult_ring1',
           startFrame: 12,
-          endFrame: 24,
+          endFrame: 22,
           offsetX: 105,
           offsetY: 0,
           width: 170,
@@ -245,8 +245,8 @@ export const GOUYE_PUPPY_CONFIG: NinjaConfig = {
         },
         {
           id: 'gouye_ult_ring2',
-          startFrame: 26,
-          endFrame: 40,
+          startFrame: 30,
+          endFrame: 42,
           offsetX: 135,
           offsetY: 0,
           width: 210,

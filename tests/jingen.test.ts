@@ -64,7 +64,7 @@ it('respects guard before checking execute',()=>{
   const w=createInitialWorld(j,bear);
   const [a,b]=w.fighters;
   a.chakra=4;b.hp=2000;b.x=a.x+toFp(80);
-  for(let i=0;i<14;i++)stepWorld(w,{p1:i?0:B.ULTIMATE,p2:i?0:B.SKILL2},[j,bear]);
+  for(let i=0;i<20;i++)stepWorld(w,{p1:i?0:B.ULTIMATE,p2:i?0:B.SKILL2},[j,bear]);
   expect(a.moveHitIds).toContain('jg_moon0');
   expect(b.hp).toBe(2000);
 });
@@ -165,7 +165,7 @@ it('cancels the launcher into an ultimate without resetting the slash cooldown',
   tick(B.ULTIMATE);
   expect(a.currentMove).toBe('ULTIMATE');
   expect(a.skill1CooldownFrames).toBe(420);
-  for(let i=0;i<14;i++)tick();
+  for(let i=0;i<20;i++)tick();
   expect(a.moveHitIds).toContain('jg_moon0');
 });
 it('镜影留场时开大不产生虚假的同步挥镰',()=>{

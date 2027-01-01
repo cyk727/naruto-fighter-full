@@ -69,7 +69,7 @@ describe('狗爹（成年）（苍狼刀影）专属机制', () => {
     expect(a.chakra).toBe(0);
     // 圆心锁定在敌方位置（以敌人为中心画圈）
     expect(a.goudieAdult?.ultCenterX).toBe(targetStartX);
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 160; i++) {
       tick();
       ultHits += w.events.filter((e) => e.type === 'HIT' && e.attackerSlot === 0 && e.isUltimate).length;
     }

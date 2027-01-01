@@ -210,8 +210,8 @@ export class CanvasRenderer {
     paintStage(ctx,this.stageId,camX,renderTime);
 
     const slot=this.camera.ultimateCasterSlot;
-    const age=44-this.camera.ultimateFlashFrames;
-    if(age<44)finisher(ctx,world,slot,configs[slot],camX,age);
+    const age=75-this.camera.ultimateFlashFrames;
+    if(age<75)finisher(ctx,world,slot,configs[slot],camX,age);
 
     for(const zone of world.hazardZones){
       if(zone.kind==='WIND_VORTEX'){
@@ -339,7 +339,7 @@ export class CanvasRenderer {
     this.drawEmoteBubbles(ctx, world, camX);
 
     ctx.restore();
-    if(age<31)cutIn(ctx,configs[slot],age,slot);
+    if(age<44)cutIn(ctx,configs[slot],age,slot);
 
     // 5. 顶部 HUD、实测帧率徽标与底部同步信息
     renderHud(ctx, world, configs, status, w, h, liveFps);
@@ -590,7 +590,7 @@ export class CanvasRenderer {
       if (move?.visualStyle === 'BAMBOO_FOREST_SLASH') {
         ctx.save();
         ctx.translate(0, altitude);
-        drawBambooGrove(ctx, Math.max(0, f.stateFrame - 1 + interp));
+        drawBambooGrove(ctx, drawingFrame(move, Math.max(0, f.stateFrame - 1 + interp)));
         ctx.restore();
       }
       drawActor(ctx, cfg.appearance, worldFrame, f, move, interp, ballAway);
@@ -1046,14 +1046,14 @@ export class CanvasRenderer {
         ctx.restore();
       }
     } else if (style === 'BERSERK_ROAR') {
-      // 3技能：猩红狂暴怒吼爆发（手绘赤金爆裂 + 冲天气浪 + 地面裂震环）
-      const u = Math.min(1, frame / 26);
-      const fade = Math.max(0, 1 - u * 0.85);
+      // 3技能：猩红狂暴怒吼爆发（蓄力后一次性手绘赤金爆裂 + 冲天气浪 + 地面裂震环）
+      const u = Math.min(1, Math.max(0, (frame - 8) / 26));
+      const fade = frame < 8 ? (frame / 8) * 0.5 : Math.max(0, 1 - u * 0.85);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      fx(ctx, 1, 10, -44, 150 + u * 130, 150 + u * 130, fade * 0.95, u * 0.35);
-      fx(ctx, 12, 10, -52, 128 + u * 44, 140 + u * 48, fade * 0.72, 0);
-      const r = 34 + u * 132;
+      fx(ctx, 1, 10, -44, 150 + u * 135, 150 + u * 135, fade * 0.95, u * 0.35);
+      fx(ctx, 12, 10, -52, 128 + u * 48, 140 + u * 52, fade * 0.72, 0);
+      const r = 34 + u * 136;
       const g = ctx.createRadialGradient(10, -38, 12, 10, -38, r);
       g.addColorStop(0, 'rgba(254, 202, 202, 0.32)');
       g.addColorStop(0.55, 'rgba(239, 68, 68, 0.28)');
@@ -1065,7 +1065,7 @@ export class CanvasRenderer {
       ctx.strokeStyle = `rgba(252, 165, 165, ${(fade * 0.9).toFixed(2)})`;
       ctx.lineWidth = 4.5 * (1 - u * 0.55);
       ctx.beginPath();
-      ctx.ellipse(10, -2, 42 + u * 124, 14 + u * 36, 0, 0, Math.PI * 2);
+      ctx.ellipse(10, -2, 42 + u * 128, 14 + u * 38, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     } else if (style === 'RASENGAN') {
