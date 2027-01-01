@@ -471,10 +471,10 @@ export function computeAiInput(
 
     if (profile.proTactics) {
       // 绝世武神替身经济学：
-      // 1) 奥义/残血/强控贴脸必秒交！
-      // 2) 仅剩 1 下就触发免费红保且血量安全(>5800)时，刻意忍住吃红保省下 15 秒替身！
-      // 3) 正常连段满 2 击或单次受击 >= 900 时果断秒交替身，抢占 38 帧无敌绕背先手！
-      if (oppDoingUlt || ai.hp <= 5200) {
+      // 1) 奥义/极残血/强控贴脸必秒交！
+      // 2) 仅剩 1 下就触发免费红保且血量安全(>6800)时，刻意忍住吃红保省下 15 秒替身！
+      // 3) 正常连段满 2 击或单次重击 >= 1800 时果断秒交替身，绝不对单段轻蹭乱交 15 秒替身！
+      if (oppDoingUlt || ai.hp <= 3600) {
         return tapAction(ai, InputBit.SUBSTITUTE);
       }
       if (nearRedProtection && !oppDoingUlt && !oppUltReady && ai.hp > 6800) {
@@ -483,7 +483,7 @@ export function computeAiInput(
       if (trapped && (absDx < toFp(260) || oppUltReady)) {
         return tapAction(ai, InputBit.SUBSTITUTE);
       }
-      if (ai.comboCount >= 2 || ai.comboDamage >= 900) {
+      if (ai.comboCount >= 2 || ai.comboDamage >= 1800) {
         return tapAction(ai, InputBit.SUBSTITUTE);
       }
       return InputBit.NONE;
@@ -670,7 +670,7 @@ export function computeAiInput(
         const ultWouldTruncateWastefully =
           profile.proTactics &&
           ultMultiHit &&
-          opp.hp > 5200 &&
+          opp.hp > 4600 &&
           ULTIMATE_PROTECTION_DAMAGE_THRESHOLD - opp.protectionDamage < 2800;
         const ultSweetSpot =
           oppNoSub &&
@@ -694,8 +694,8 @@ export function computeAiInput(
             oppInYellowCashout ||
             (oppNoSub && (opp.comboDamage >= 2000 || oppNearProtection || opp.hp <= 8500 || curStep >= 2 || opp.state === 'AIRBORNE' || opp.state === 'HITSTUN')) ||
             (opp.comboDamage >= 2200 && (opp.state === 'HITSTUN' || opp.state === 'AIRBORNE')) ||
-            opp.hp <= 5600 ||
-            ai.hp <= 7000
+            opp.hp <= 4600 ||
+            ai.hp <= 6200
           : opp.subCooldownFrames > 60 ||
             opp.hp <= 4200 ||
             opp.state === 'HITSTUN' ||
@@ -1058,19 +1058,27 @@ export function computeAiInput(
     // 无敌剩余 >6 帧时错开 Z 轴并拉开至 170px 诱骗对手无敌起手挥空，无敌剩余 <=6 帧瞬间回正抢先手！
     if (oppInvuln || opp.protectionActive) {
       if (profile.proTactics) {
+        const oppMove = opp.currentMove ? oppCfg.moves[opp.currentMove] : undefined;
+        const oppBurrowing = opp.state === 'ATTACK' && oppMove?.visualStyle === 'BURROW_HIDE';
         const oppStillLongInvuln =
           opp.state === 'SUBSTITUTION' ||
-          opp.invulnFrames > 14 ||
+          opp.invulnFrames > 5 ||
+          oppBurrowing ||
           opp.protectionActive;
         if (oppStillLongInvuln) {
           let bits = InputBit.NONE;
-          const baitGap = opp.state === 'KNOCKDOWN' ? toFp(118) : toFp(142);
+          const baitGap =
+            oppBurrowing
+              ? toFp(165)
+              : opp.state === 'KNOCKDOWN'
+                ? toFp(118)
+                : toFp(142);
           if (absDx < baitGap - toFp(18)) {
             bits |= dx >= 0 ? InputBit.LEFT : InputBit.RIGHT;
           } else if (absDx > baitGap + toFp(26)) {
             bits |= dx >= 0 ? InputBit.RIGHT : InputBit.LEFT;
           }
-          // 若对手已起身/替身能出招且正对着我，略微错开 Z 轴防吃无敌抢招；倒地则直接对轴压起身！
+          // 若对手已起身/替身/无敌招能出招且正对着我，略微错开 Z 轴防吃无敌抢招；倒地则直接对轴压起身！
           if (opp.state !== 'KNOCKDOWN' && absDz < toFp(28)) {
             bits |= pickSafeDodgeZ(ai.z, opp.z);
           } else if (opp.state === 'KNOCKDOWN') {
@@ -1166,18 +1174,21 @@ export function computeAiInput(
       (wideAlignedZ || Boolean(ultMove.grantBerserkFrames))
     ) {
       const ultReach = ultMove.grantBerserkFrames
-        ? toFp(420)
+        ? profile.proTactics && ultMove.hitboxes.length > 0
+          ? Math.max(toFp(135), getMoveReachFp(ultMove))
+          : toFp(420)
         : aiCfg.id === 'jingen' && profile.proTactics
           ? toFp(182)
           : ckNormalUlt
             ? toFp(182)
             : Math.max(toFp(185), getMoveReachFp(ultMove));
-      // 武神绝不在对手手握替身时裸丢伤害奥义（仅纯变身如狗爹红眼、对手无替身、或斩杀线硬灌）！
+      // 武神绝不在对手手握替身时裸丢伤害奥义（仅纯变身/红眼霸体如狗爹、持久召唤大军如狗狗君、对手无替身、或斩杀线硬灌）！
       const isPureBuffUlt =
         Boolean(ultMove.grantBerserkFrames) &&
         (Boolean(ultMove.grantSuperArmorFrames) ||
           (ultMove.hitboxes.length === 0 &&
             !(ultMove.projectiles && ultMove.projectiles.length > 0)));
+      const hasPersistentSummons = Boolean(ultMove.spawnMinions && ultMove.spawnMinions.length > 0);
       const ckSafeNormalWindow =
         !ckNormalUlt ||
         oppRecovering ||
@@ -1192,16 +1203,17 @@ export function computeAiInput(
         !avoidPrinceShield &&
         (profile.proTactics
           ? isPureBuffUlt ||
+            (hasPersistentSummons && absDx <= toFp(265)) ||
             (oppNoSub && (oppRecovering || opp.bambooTrapFrames > 0 || opp.grabbedByTailFrames > 0 || absDx <= toFp(250))) ||
             (oppRecovering && absDx <= toFp(195)) ||
-            opp.hp <= 5600 ||
-            (ai.hp <= 6800 && absDx <= toFp(235))
+            opp.hp <= 4600 ||
+            (ai.hp <= 6000 && absDx <= toFp(235))
           : Boolean(ultMove.grantBerserkFrames) ||
             oppRecovering ||
             opp.subCooldownFrames > 45 ||
             opp.chakra < SUB_CHAKRA_COST ||
-            opp.hp <= 4600 ||
-            ai.hp <= 4800 ||
+            opp.hp <= 4000 ||
+            ai.hp <= 4400 ||
             profile.rank <= 2);
 
       if (
@@ -1400,7 +1412,7 @@ export function computeAiInput(
         profile.ultimateChance > 0 &&
         absDx <= toFp(305) &&
         absDz <= toFp(78) &&
-        (!profile.proTactics || oppNoSub || oppRecovering || opp.state === 'HITSTUN' || opp.state === 'AIRBORNE' || opp.hp <= 5600 || ai.hp <= 6800) &&
+        (!profile.proTactics || oppNoSub || oppRecovering || opp.state === 'HITSTUN' || opp.state === 'AIRBORNE' || opp.hp <= 4600 || ai.hp <= 6000) &&
         detRoll(world, slot, 89) < profile.ultimateChance
       ) {
         return faceBits | tapAction(ai, InputBit.ULTIMATE);
@@ -1430,7 +1442,7 @@ export function computeAiInput(
       const p = ai.prince;
       const empowered = (p?.charge ?? 0) >= 3;
       const swords = p?.swords ?? 0;
-      const ultSafe = !profile.proTactics || oppNoSub || oppRecovering || opp.hp <= 4800 || ai.hp <= 5600;
+      const ultSafe = !profile.proTactics || oppNoSub || oppRecovering || opp.hp <= (empowered ? 5800 : 4400) || ai.hp <= 5600;
       if (
         aiUltReady &&
         profile.ultimateChance > 0 &&
@@ -1498,7 +1510,7 @@ export function computeAiInput(
         profile.ultimateChance > 0 &&
         absDx <= toFp(325) &&
         absDz <= toFp(85) &&
-        (!profile.proTactics || oppNoSub || oppRecovering || opp.state === 'HITSTUN' || opp.state === 'AIRBORNE' || opp.hp <= 6000 || ai.hp <= 6800) &&
+        (!profile.proTactics || oppNoSub || oppRecovering || opp.state === 'HITSTUN' || opp.state === 'AIRBORNE' || opp.hp <= 5000 || ai.hp <= 6000) &&
         detRoll(world, slot, 101) < profile.ultimateChance
       ) {
         return faceBits | tapAction(ai, InputBit.ULTIMATE);

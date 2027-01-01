@@ -43,7 +43,7 @@ export const MAODIE_CONFIG:NinjaConfig={
    cooldownFrames:0,chakraCost:4,
    motions:[{frame:4,vx:5.0},{frame:15,vx:4.5},{frame:25,vx:4.5},{frame:39,vx:8.0}],
    invulnWindow:{startFrame:0,endFrame:54},
-   hitboxes:[9,19,29,45].map((t,i)=>hit('ult'+i,t,[1040,1180,1360,2720][i],{
+   hitboxes:[9,19,29,45].map((t,i)=>hit('ult'+i,t,[880,1000,1140,2280][i],{
      endFrame:t+(i===3?5:4),offsetX:i===3?92:90,width:i===3?248:228,height:i===3?152:142,
      zHalfWidth:i===3?90:82,knockbackX:i===3?12.5:0,launchY:i===3?10.5:0,
      pullToOffsetX:i===3?undefined:76,forceKnockdown:i===3,hitsGrounded:true,

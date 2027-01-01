@@ -163,7 +163,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     const maodie = getNinjaConfig('maodie');
     const pair: [NinjaConfig, NinjaConfig] = [maodie, GOUDIE_PUPPY_CONFIG];
 
-    // 裸大（总伤 ~6300 < 10080）应打满 4 段且不触发红保
+    // 裸大（总伤 5300 < 10080）应打满 4 段且不触发红保
     const solo = createInitialWorld(pair[0], pair[1]);
     solo.fighters[0].x = toFp(420);
     solo.fighters[1].x = toFp(500);
@@ -181,14 +181,14 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(soloHits).toBe(4);
     expect(soloProtected).toBe(false);
 
-    // 卡红保接大（开大前已有 6800 保护值）：第 3 段累计跨过 10080 立刻触发红保，第 4 段（2720）被无敌挡掉
+    // 卡红保接大（开大前已有 7100 保护值）：第 3 段累计跨过 10080（7100+880+1000+1140=10120）立刻触发红保，第 4 段（2280）被无敌挡掉
     const comboUlt = createInitialWorld(pair[0], pair[1]);
     comboUlt.fighters[0].x = toFp(420);
     comboUlt.fighters[1].x = toFp(500);
     comboUlt.fighters[0].chakra = 4;
     comboUlt.fighters[1].comboCount = 6;
-    comboUlt.fighters[1].comboDamage = 6800;
-    comboUlt.fighters[1].protectionDamage = 6800;
+    comboUlt.fighters[1].comboDamage = 7100;
+    comboUlt.fighters[1].protectionDamage = 7100;
     comboUlt.fighters[1].state = 'HITSTUN';
     comboUlt.fighters[1].hitstunFrames = 30;
     let comboHits = 0;
@@ -204,7 +204,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(comboProtected).toBe(true);
     expect(comboHits).toBe(3);
     expect(comboUlt.fighters[1].protectionDamage).toBeGreaterThanOrEqual(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD);
-    expect(comboUlt.fighters[1].comboDamage).toBeLessThan(6800 + 6300);
+    expect(comboUlt.fighters[1].comboDamage).toBeLessThan(7100 + 5300);
   });
 
   it('applies yellow protection (4600): 10% non-ult mitigation, ult ignores it, extra gravity & no ground bounce', () => {
@@ -229,7 +229,7 @@ describe('2.5D Deterministic Fighting Core', () => {
       Math.trunc((2277 * YELLOW_PROTECTION_DAMAGE_PCT) / 100)
     );
 
-    // 2) 奥义无视黄保减伤（首段保持满伤 1040）
+    // 2) 奥义无视黄保减伤（首段保持满伤 880）
     const ultWorld = createInitialWorld(pair[0], pair[1]);
     ultWorld.fighters[0].x = toFp(420);
     ultWorld.fighters[1].x = toFp(500);
@@ -250,7 +250,7 @@ describe('2.5D Deterministic Fighting Core', () => {
         }
       }
     }
-    expect(firstUltHitDamage).toBe(1040);
+    expect(firstUltHitDamage).toBe(880);
 
     // 3) 黄保加重浮空重力 & 落地取消弹地直接倒地
     const normalFall = createInitialWorld(pair[0], pair[1]);
@@ -320,7 +320,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(yellowEvents).toBe(1);
     expect(yellowEventWorld.fighters[1].protectionDamage).toBe(4200 + 2277);
 
-    // 3) 单段高伤大招（CK 剑太虚巨剑 6600）在 6800 保护值接大时，超出 10080 的 3320 溢出伤害折半（3280 + 1660 = 4940）
+    // 3) 单段高伤大招（CK 剑太虚巨剑 5800）在 6800 保护值接大时，超出 10080 的 2520 溢出伤害折半（3280 + 1260 = 4540）
     const ckPair: [NinjaConfig, NinjaConfig] = [ck, GOUDIE_PUPPY_CONFIG];
     const ckWorld = createInitialWorld(ckPair[0], ckPair[1]);
     ckWorld.fighters[0].x = toFp(420);
@@ -341,7 +341,7 @@ describe('2.5D Deterministic Fighting Core', () => {
       }
     }
     const expectedRoom = ULTIMATE_PROTECTION_DAMAGE_THRESHOLD - 6800; // 3280
-    const expectedOverflow = 6600 - expectedRoom; // 3320
+    const expectedOverflow = 5800 - expectedRoom; // 2520
     const expectedDmg = expectedRoom + Math.trunc((expectedOverflow * PROTECTION_OVERFLOW_DAMAGE_PCT) / 100);
     expect(ckTriggeredRed).toBe(true);
     expect(hpBeforeCkUlt - ckWorld.fighters[1].hp).toBe(expectedDmg);
@@ -1075,7 +1075,7 @@ describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 �
     }
   });
 
-  it('伤害性大招维持高爆发（≥25%），加成性大招（狗爹/牢大）直伤克制并补强觉醒增益，牢大支持双强化普攻叠加增伤', () => {
+  it('伤害性大招以26%(5200)为基准按范围与效果分档（4400~5800），加成性大招（狗爹/牢大）直伤克制并补强觉醒增益，牢大支持双强化普攻叠加增伤', () => {
     const target = GOUDIE_PUPPY_CONFIG; // 20000 基准木桩
     const damageUlts: Array<[NinjaConfig, number, number]> = [
       [SHIQI_YOUNG_CONFIG, 150, 90],
@@ -1100,8 +1100,8 @@ describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 �
         stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
       }
       const dealt = target.maxHp - w.fighters[1].hp;
-      expect(dealt, `${cfg.name} 伤害性大招实际伤害=${dealt}`).toBeGreaterThanOrEqual(5000);
-      expect(dealt, `${cfg.name} 伤害性大招实际伤害=${dealt}`).toBeLessThanOrEqual(7200);
+      expect(dealt, `${cfg.name} 伤害性大招实际伤害=${dealt}`).toBeGreaterThanOrEqual(4400);
+      expect(dealt, `${cfg.name} 伤害性大招实际伤害=${dealt}`).toBeLessThanOrEqual(5800);
     }
 
     // 加成性大招：狗爹（红眼狂暴 11s + 初始霸体 3.5s）与牢大（雷霆觉醒 8.5s + 大招强化普攻 8.5s）
@@ -1121,9 +1121,9 @@ describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 �
         stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
       }
       const dealt = target.maxHp - w.fighters[1].hp;
-      // 加成性大招直伤克制（低于 5000），战力重心放在高额觉醒加成
+      // 加成性大招直伤克制（低于 4400），战力重心放在高额觉醒加成
       expect(dealt, `${cfg.name} 加成性大招直伤=${dealt}`).toBeGreaterThanOrEqual(2500);
-      expect(dealt, `${cfg.name} 加成性大招直伤=${dealt}`).toBeLessThan(5000);
+      expect(dealt, `${cfg.name} 加成性大招直伤=${dealt}`).toBeLessThan(4400);
     }
 
     // 牢大专属：大招赋予的持续强化普攻 + 技能赋予的强化普攻可叠加触发「双雷强化A」(+45% 额外伤害)
@@ -1787,7 +1787,7 @@ describe('泰迪（竹林熊猫）翠竹困敌、炸气霸体与竹林连斩机�
     expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 1000);
   });
 
-  it('3技能·竹林连斩在大片竹林中完成5段连斩，单套奥义总伤 >= 27% 基准血量（5400）', () => {
+  it('3技能·竹林连斩在大片竹林中完成5段连斩，单套奥义总伤 >= 26% 基准血量（5200）', () => {
     const world = createInitialWorld(TAIDI_PANDA_CONFIG, SHIQI_YOUNG_CONFIG);
     world.fighters[0].x = toFp(460);
     world.fighters[1].x = toFp(560);
@@ -1801,7 +1801,7 @@ describe('泰迪（竹林熊猫）翠竹困敌、炸气霸体与竹林连斩机�
     }
 
     const dealt = SHIQI_YOUNG_CONFIG.maxHp - world.fighters[1].hp;
-    expect(dealt).toBeGreaterThanOrEqual(5400);
+    expect(dealt).toBeGreaterThanOrEqual(5200);
     expect(world.fighters[1].x).toBeGreaterThan(toFp(620));
   });
 });

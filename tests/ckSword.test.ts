@@ -85,7 +85,7 @@ describe('ck设计稿（御剑双形态）专属机制', () => {
       tick();
       if (b.maxHp - b.hp > maxHit) maxHit = b.maxHp - b.hp;
     }
-    expect(maxHit).toBeGreaterThanOrEqual(6000);
+    expect(maxHit).toBeGreaterThanOrEqual(5600);
 
     // 走出落点范围可轻松躲掉太虚巨剑
     const dodge = setup(115);
