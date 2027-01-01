@@ -154,16 +154,16 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(world.fighters[1].invulnFrames).toBeGreaterThan(0);
   });
 
-  it('triggers red protection during ultimate once total combo damage reaches 140% of threshold (10920)', () => {
-    expect(PROTECTION_DAMAGE_THRESHOLD).toBe(7800);
+  it('triggers red protection during ultimate once total combo damage reaches 140% of threshold (10080)', () => {
+    expect(PROTECTION_DAMAGE_THRESHOLD).toBe(7200);
     expect(PROTECTION_HIT_THRESHOLD).toBe(17);
-    expect(YELLOW_PROTECTION_DAMAGE_THRESHOLD).toBe(5200);
-    expect(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD).toBe(10920);
+    expect(YELLOW_PROTECTION_DAMAGE_THRESHOLD).toBe(4600);
+    expect(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD).toBe(10080);
 
     const maodie = getNinjaConfig('maodie');
     const pair: [NinjaConfig, NinjaConfig] = [maodie, GOUDIE_PUPPY_CONFIG];
 
-    // 裸大（总伤 ~6300 < 10920）应打满 4 段且不触发红保
+    // 裸大（总伤 ~6300 < 10080）应打满 4 段且不触发红保
     const solo = createInitialWorld(pair[0], pair[1]);
     solo.fighters[0].x = toFp(420);
     solo.fighters[1].x = toFp(500);
@@ -181,14 +181,14 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(soloHits).toBe(4);
     expect(soloProtected).toBe(false);
 
-    // 卡红保接大（开大前已有 7500 保护值）：第 3 段累计跨过 10920 立刻触发红保，第 4 段（2720）被无敌挡掉
+    // 卡红保接大（开大前已有 6800 保护值）：第 3 段累计跨过 10080 立刻触发红保，第 4 段（2720）被无敌挡掉
     const comboUlt = createInitialWorld(pair[0], pair[1]);
     comboUlt.fighters[0].x = toFp(420);
     comboUlt.fighters[1].x = toFp(500);
     comboUlt.fighters[0].chakra = 4;
     comboUlt.fighters[1].comboCount = 6;
-    comboUlt.fighters[1].comboDamage = 7500;
-    comboUlt.fighters[1].protectionDamage = 7500;
+    comboUlt.fighters[1].comboDamage = 6800;
+    comboUlt.fighters[1].protectionDamage = 6800;
     comboUlt.fighters[1].state = 'HITSTUN';
     comboUlt.fighters[1].hitstunFrames = 30;
     let comboHits = 0;
@@ -204,10 +204,10 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(comboProtected).toBe(true);
     expect(comboHits).toBe(3);
     expect(comboUlt.fighters[1].protectionDamage).toBeGreaterThanOrEqual(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD);
-    expect(comboUlt.fighters[1].comboDamage).toBeLessThan(7500 + 6300);
+    expect(comboUlt.fighters[1].comboDamage).toBeLessThan(6800 + 6300);
   });
 
-  it('applies yellow protection (5200): 10% non-ult mitigation, ult ignores it, extra gravity & no ground bounce', () => {
+  it('applies yellow protection (4600): 10% non-ult mitigation, ult ignores it, extra gravity & no ground bounce', () => {
     const maodie = getNinjaConfig('maodie');
     const pair: [NinjaConfig, NinjaConfig] = [maodie, GOUDIE_PUPPY_CONFIG];
 
@@ -302,13 +302,13 @@ describe('2.5D Deterministic Fighting Core', () => {
       Math.trunc((expectedA1 * GROUND_GRAB_PROTECTION_WEIGHT_PCT) / 100)
     );
 
-    // 2) 跨过 5200 黄保阈值时触发 YELLOW_PROTECTION_TRIGGERED 事件（供场上飘字使用）
+    // 2) 跨过 4600 黄保阈值时触发 YELLOW_PROTECTION_TRIGGERED 事件（供场上飘字使用）
     const yellowEventWorld = createInitialWorld(groundPair[0], groundPair[1]);
     yellowEventWorld.fighters[0].x = toFp(420);
     yellowEventWorld.fighters[1].x = toFp(500);
     yellowEventWorld.fighters[1].comboCount = 3;
-    yellowEventWorld.fighters[1].comboDamage = 4800;
-    yellowEventWorld.fighters[1].protectionDamage = 4800;
+    yellowEventWorld.fighters[1].comboDamage = 4200;
+    yellowEventWorld.fighters[1].protectionDamage = 4200;
     yellowEventWorld.fighters[1].state = 'HITSTUN';
     yellowEventWorld.fighters[1].hitstunFrames = 30;
     let yellowEvents = 0;
@@ -318,17 +318,17 @@ describe('2.5D Deterministic Fighting Core', () => {
       yellowEvents += yellowEventWorld.events.filter((e) => e.type === 'YELLOW_PROTECTION_TRIGGERED').length;
     }
     expect(yellowEvents).toBe(1);
-    expect(yellowEventWorld.fighters[1].protectionDamage).toBe(4800 + 2277);
+    expect(yellowEventWorld.fighters[1].protectionDamage).toBe(4200 + 2277);
 
-    // 3) 单段高伤大招（CK 剑太虚巨剑 6600）在 7500 保护值接大时，超出 10920 的 3180 溢出伤害折半（3420 + 1590 = 5010）
+    // 3) 单段高伤大招（CK 剑太虚巨剑 6600）在 6800 保护值接大时，超出 10080 的 3320 溢出伤害折半（3280 + 1660 = 4940）
     const ckPair: [NinjaConfig, NinjaConfig] = [ck, GOUDIE_PUPPY_CONFIG];
     const ckWorld = createInitialWorld(ckPair[0], ckPair[1]);
     ckWorld.fighters[0].x = toFp(420);
     ckWorld.fighters[1].x = toFp(520);
     ckWorld.fighters[0].chakra = 4;
     ckWorld.fighters[1].comboCount = 6;
-    ckWorld.fighters[1].comboDamage = 7500;
-    ckWorld.fighters[1].protectionDamage = 7500;
+    ckWorld.fighters[1].comboDamage = 6800;
+    ckWorld.fighters[1].protectionDamage = 6800;
     ckWorld.fighters[1].state = 'HITSTUN';
     ckWorld.fighters[1].hitstunFrames = 45;
     const hpBeforeCkUlt = ckWorld.fighters[1].hp;
@@ -340,8 +340,8 @@ describe('2.5D Deterministic Fighting Core', () => {
         ckTriggeredRed = true;
       }
     }
-    const expectedRoom = ULTIMATE_PROTECTION_DAMAGE_THRESHOLD - 7500; // 3420
-    const expectedOverflow = 6600 - expectedRoom; // 3180
+    const expectedRoom = ULTIMATE_PROTECTION_DAMAGE_THRESHOLD - 6800; // 3280
+    const expectedOverflow = 6600 - expectedRoom; // 3320
     const expectedDmg = expectedRoom + Math.trunc((expectedOverflow * PROTECTION_OVERFLOW_DAMAGE_PCT) / 100);
     expect(ckTriggeredRed).toBe(true);
     expect(hpBeforeCkUlt - ckWorld.fighters[1].hp).toBe(expectedDmg);

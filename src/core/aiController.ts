@@ -459,6 +459,7 @@ export function computeAiInput(
   // ================= 1. 受击替身决策（分档智能交替身 + 扣 1 豆替身经济学） =================
   if (
     (ai.state === 'HITSTUN' || ai.state === 'AIRBORNE') &&
+    !ai.protectionActive &&
     ai.subCooldownFrames === 0 &&
     ai.chakra >= SUB_CHAKRA_COST
   ) {
@@ -665,7 +666,7 @@ export function computeAiInput(
         const ultHitboxes = aiCfg.moves.ULTIMATE.hitboxes;
         const ultMultiHit = ultHitboxes.length >= 3;
         const ultTotalDmg = ultHitboxes.reduce((sum, hb) => sum + hb.damage, 0);
-        // 多段大招在 10920 大招红保体系下：优先在甜点窗早接吃满全部段数，仅当剩余大招红保空间极小(<2800)且斩不掉时才省豆
+        // 多段大招在 10080 大招红保体系下：优先在甜点窗早接吃满全部段数，仅当剩余大招红保空间极小(<2800)且斩不掉时才省豆
         const ultWouldTruncateWastefully =
           profile.proTactics &&
           ultMultiHit &&
@@ -681,7 +682,7 @@ export function computeAiInput(
           (Boolean(aiCfg.moves.ULTIMATE.grantSuperArmorFrames) ||
             (ultHitboxes.length === 0 &&
               !(aiCfg.moves.ULTIMATE.projectiles && aiCfg.moves.ULTIMATE.projectiles.length > 0)));
-        // 对手无替身且刚进黄保(5200+)：普攻/小技能吃 10% 减伤且下坠变沉，立刻切无视黄保减伤的奥义兑现满额爆发
+        // 对手无替身且刚进黄保(4600+)：普攻/小技能吃 10% 减伤且下坠变沉，立刻切无视黄保减伤的奥义兑现满额爆发
         const oppInYellowCashout =
           oppNoSub && opp.protectionDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD;
         // 卡红保满伤奥义：对手无替身且处于黄保前后的大招甜点窗口（或斩杀线）立刻秒接满伤奥义；避免白砸太子33%减伤护盾与高保护吞尾段！
