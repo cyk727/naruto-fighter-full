@@ -8,7 +8,9 @@ import {
   MAX_CHAKRA,
   PROTECTION_DAMAGE_THRESHOLD,
   PROTECTION_INVULN_FRAMES,
+  PROTECTION_OVERFLOW_DAMAGE_PCT,
   toFp,
+  YELLOW_PROTECTION_DAMAGE_THRESHOLD,
 } from './constants';
 import {
   applyNaiwaBellyReflect,
@@ -239,7 +241,15 @@ export function tickCkSword(
             });
           } else {
             const armored = hasSuperArmor(opponent, opponentCfg);
-            const dmg = armored ? Math.trunc((CK_ARRAY_SWORD_DMG * 75) / 100) : CK_ARRAY_SWORD_DMG;
+            const rawDmg = armored ? Math.trunc((CK_ARRAY_SWORD_DMG * 75) / 100) : CK_ARRAY_SWORD_DMG;
+            const prevProt = opponent.protectionDamage;
+            const crossesProt = !armored && prevProt + rawDmg >= PROTECTION_DAMAGE_THRESHOLD;
+            let dmg = rawDmg;
+            if (crossesProt) {
+              const room = Math.max(0, PROTECTION_DAMAGE_THRESHOLD - prevProt);
+              const overflow = Math.max(0, rawDmg - room);
+              dmg = Math.max(1, room + Math.trunc((overflow * PROTECTION_OVERFLOW_DAMAGE_PCT) / 100));
+            }
             opponent.hp = Math.max(0, opponent.hp - dmg);
             world.events.push({
               type: 'HIT',
@@ -266,9 +276,12 @@ export function tickCkSword(
 
             if (!armored) {
               opponent.comboDamage += dmg;
-              if (opponent.comboDamage >= PROTECTION_DAMAGE_THRESHOLD) {
+              opponent.protectionDamage += dmg;
+              if (crossesProt || opponent.protectionDamage >= PROTECTION_DAMAGE_THRESHOLD) {
                 opponent.protectionActive = true;
                 opponent.invulnFrames = PROTECTION_INVULN_FRAMES;
+                opponent.grabbedByTailFrames = 0;
+                opponent.bambooTrapFrames = 0;
                 opponent.chakra = Math.min(MAX_CHAKRA, opponent.chakra + 1);
                 opponent.currentMove = null;
                 opponent.bufferedMove = null;
@@ -290,14 +303,28 @@ export function tickCkSword(
                   z: opponent.z,
                   y: opponent.y + toFp(60),
                 });
-              } else if (opponent.state === 'IDLE' || opponent.state === 'MOVE' || (opponent.state === 'ATTACK' && opponent.currentMove !== 'ULTIMATE')) {
-                opponent.state = 'HITSTUN';
-                opponent.stateFrame = 0;
-                opponent.hitstunFrames = 12;
-                opponent.currentMove = null;
-                opponent.bufferedMove = null;
-                opponent.vx = (opponent.x >= ck.arrayX ? -1 : 1) * toFp(2.0);
-                opponent.vz = 0;
+              } else {
+                if (
+                  prevProt < YELLOW_PROTECTION_DAMAGE_THRESHOLD &&
+                  opponent.protectionDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD
+                ) {
+                  world.events.push({
+                    type: 'YELLOW_PROTECTION_TRIGGERED',
+                    slot: opponent.slot,
+                    x: opponent.x,
+                    z: opponent.z,
+                    y: opponent.y + toFp(60),
+                  });
+                }
+                if (opponent.state === 'IDLE' || opponent.state === 'MOVE' || (opponent.state === 'ATTACK' && opponent.currentMove !== 'ULTIMATE')) {
+                  opponent.state = 'HITSTUN';
+                  opponent.stateFrame = 0;
+                  opponent.hitstunFrames = 12;
+                  opponent.currentMove = null;
+                  opponent.bufferedMove = null;
+                  opponent.vx = (opponent.x >= ck.arrayX ? -1 : 1) * toFp(2.0);
+                  opponent.vz = 0;
+                }
               }
             }
           }

@@ -3,6 +3,7 @@ import {
   FIXED_FPS,
   MAX_CHAKRA,
   OPENING_FRAMES,
+  PROTECTION_DAMAGE_THRESHOLD,
   RED_PROTECTION_WARN_DAMAGE_THRESHOLD,
   SUB_CHAKRA_COST,
   YELLOW_PROTECTION_DAMAGE_THRESHOLD,
@@ -174,9 +175,9 @@ function drawPlayerBar(
 
   const isThunderAwaken = config.id === 'sikong_thunder' && fighter.berserkFrames > 0;
   const isRedProt =
-    fighter.protectionActive || fighter.comboDamage >= RED_PROTECTION_WARN_DAMAGE_THRESHOLD;
+    fighter.protectionActive || fighter.protectionDamage >= RED_PROTECTION_WARN_DAMAGE_THRESHOLD;
   const isYellowProt =
-    !isRedProt && fighter.comboDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD;
+    !isRedProt && fighter.protectionDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD;
 
   // 火影式头像框黄保/红保闪烁预警光圈（零 shadowBlur，120Hz 轻量绘制）
   if (isRedProt || isYellowProt) {
@@ -269,6 +270,31 @@ function drawPlayerBar(
   ctx.fillText(hpText, hpTextX + 1, y + 15);
   ctx.fillStyle = '#ffffff';
   ctx.fillText(hpText, hpTextX, y + 14);
+
+  // 血条下方细保护进度条（白 → 黄保 5400 → 临红 7100 → 红保 8400）
+  if (fighter.protectionActive || fighter.protectionDamage > 0) {
+    const protY = y + barH + 3;
+    const protH = 3;
+    const protRatio = fighter.protectionActive
+      ? 1
+      : Math.min(1, fighter.protectionDamage / PROTECTION_DAMAGE_THRESHOLD);
+    const protFillW = Math.round(barW * protRatio);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fillRect(barX, protY, barW, protH);
+    ctx.fillStyle = isRedProt ? '#ef4444' : isYellowProt ? '#facc15' : '#e2e8f0';
+    if (side === 'left') {
+      ctx.fillRect(barX, protY, protFillW, protH);
+    } else {
+      ctx.fillRect(barX + (barW - protFillW), protY, protFillW, protH);
+    }
+    const yellowTickRatio = YELLOW_PROTECTION_DAMAGE_THRESHOLD / PROTECTION_DAMAGE_THRESHOLD;
+    const tickX =
+      side === 'left'
+        ? barX + Math.round(barW * yellowTickRatio)
+        : barX + barW - Math.round(barW * yellowTickRatio);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.75)';
+    ctx.fillRect(tickX, protY - 1, 1, protH + 2);
+  }
 
   // 4 颗奥义豆（查克拉豆）
   const beanY = y + barH + 14;
@@ -486,7 +512,7 @@ export function renderHud(
       130,
       p2Combo,
       world.fighters[1].protectionActive,
-      world.fighters[1].comboDamage,
+      world.fighters[1].protectionDamage,
       'left'
     );
   }
@@ -498,7 +524,7 @@ export function renderHud(
       130,
       p1Combo,
       world.fighters[0].protectionActive,
-      world.fighters[0].comboDamage,
+      world.fighters[0].protectionDamage,
       'right'
     );
   }

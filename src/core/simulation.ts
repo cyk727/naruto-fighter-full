@@ -100,6 +100,7 @@ function createFighter(
     slowFrames: 0,
     comboCount: 0,
     comboDamage: 0,
+    protectionDamage: 0,
     airHitsTaken: 0,
     prevInputBits: 0,
     stopPresses: 0,
@@ -678,6 +679,7 @@ export function computeWorldHash(world: WorldState): number {
     mix(f.bufferedFacing);
     mix(f.comboCount);
     mix(f.comboDamage);
+    mix(f.protectionDamage);
     mix(f.invulnFrames);
     mix(f.subCooldownFrames);
     mix(f.skill1CooldownFrames);

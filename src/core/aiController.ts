@@ -9,6 +9,8 @@ import {
   PROTECTION_HIT_THRESHOLD,
   SUB_CHAKRA_COST,
   toFp,
+  ULTIMATE_PROTECTION_DAMAGE_THRESHOLD,
+  YELLOW_PROTECTION_DAMAGE_THRESHOLD,
 } from './constants';
 import { chains, readyLink } from './skillChains';
 import type {
@@ -425,11 +427,12 @@ export function computeAiInput(
     return InputBit.NONE;
   }
 
-  const baseProfile = getAiDifficultyMeta(difficulty);
+  const profile = getAiDifficultyMeta(difficulty);
   const ai = world.fighters[slot];
-  const profile = baseProfile.rank === 3 && (ai.ninjaId === 'naiwa_frog' || ai.ninjaId === 'maodie')
-    ? { ...baseProfile, characterMastery: true }
-    : baseProfile;
+  // 拆离“基础角色专属出招”与“Lv.4+ 全局高阶通用反应”，避免 Lv.3 奶蛙/耄耋全局反应偏高半档
+  const basicKitMastery =
+    profile.characterMastery ||
+    (profile.rank >= 3 && (ai.ninjaId === 'naiwa_frog' || ai.ninjaId === 'maodie'));
   const opp = world.fighters[slot === 0 ? 1 : 0];
   const aiCfg = configs[slot];
   const oppCfg = configs[slot === 0 ? 1 : 0];
@@ -462,7 +465,7 @@ export function computeAiInput(
     const oppDoingUlt = opp.state === 'ATTACK' && opp.currentMove === 'ULTIMATE';
     const trapped = ai.bambooTrapFrames > 0 || ai.grabbedByTailFrames > 0;
     const nearRedProtection =
-      ai.comboDamage >= PROTECTION_DAMAGE_THRESHOLD - 750 ||
+      ai.protectionDamage >= PROTECTION_DAMAGE_THRESHOLD - 750 ||
       ai.comboCount >= PROTECTION_HIT_THRESHOLD - 1;
 
     if (profile.proTactics) {
@@ -657,17 +660,32 @@ export function computeAiInput(
           (!ckNormalLongWindup || opp.state === 'HITSTUN' || opp.state === 'AIRBORNE' || opp.bambooTrapFrames > 0);
         const oppNoSub = opp.subCooldownFrames > 35 || opp.chakra < SUB_CHAKRA_COST;
         const oppNearProtection =
-          opp.comboDamage >= PROTECTION_DAMAGE_THRESHOLD - 1800 ||
+          opp.protectionDamage >= PROTECTION_DAMAGE_THRESHOLD - 1800 ||
           opp.comboCount >= PROTECTION_HIT_THRESHOLD - 2;
+        const ultHitboxes = aiCfg.moves.ULTIMATE.hitboxes;
+        const ultMultiHit = ultHitboxes.length >= 3;
+        const ultTotalDmg = ultHitboxes.reduce((sum, hb) => sum + hb.damage, 0);
+        // 多段大招在 11760 大招红保体系下：避免在保护值过高且斩杀不了时浪费 4 豆吞尾段；优先在 4200~6000 甜点窗口完整灌满
+        const ultWouldTruncateWastefully =
+          profile.proTactics &&
+          ultMultiHit &&
+          opp.hp > 5200 &&
+          opp.protectionDamage + ultTotalDmg > ULTIMATE_PROTECTION_DAMAGE_THRESHOLD + 1200;
+        const ultSweetSpot =
+          oppNoSub &&
+          ultMultiHit &&
+          opp.protectionDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD - 1200 &&
+          opp.protectionDamage + ultTotalDmg <= ULTIMATE_PROTECTION_DAMAGE_THRESHOLD + 600;
         const isPureBuffUlt =
           Boolean(aiCfg.moves.ULTIMATE.grantBerserkFrames) &&
-          aiCfg.moves.ULTIMATE.hitboxes.length === 0 &&
+          ultHitboxes.length === 0 &&
           !(aiCfg.moves.ULTIMATE.projectiles && aiCfg.moves.ULTIMATE.projectiles.length > 0);
-        // 卡红保满伤奥义：对手无替身且连击伤害已到 2400+（或进入红保前夕 / 斩杀线）立刻秒接满伤奥义；避免白砸太子33%减伤护盾！
+        // 卡红保满伤奥义：对手无替身且处于黄保前后的大招甜点窗口（或斩杀线）立刻秒接满伤奥义；避免白砸太子33%减伤护盾与高保护吞尾段！
         const avoidPrinceShield =
           profile.proTactics && oppPrinceShield && !isPureBuffUlt && opp.hp > 4200 && ai.hp > 5200;
-        const goodUltWindow = !avoidPrinceShield && (profile.proTactics
+        const goodUltWindow = !avoidPrinceShield && !ultWouldTruncateWastefully && (profile.proTactics
           ? isPureBuffUlt ||
+            ultSweetSpot ||
             (oppNoSub && (opp.comboDamage >= 2000 || oppNearProtection || opp.hp <= 8500 || curStep >= 2 || opp.state === 'AIRBORNE' || opp.state === 'HITSTUN')) ||
             (opp.comboDamage >= 2200 && (opp.state === 'HITSTUN' || opp.state === 'AIRBORNE')) ||
             opp.hp <= 5600 ||
@@ -1002,7 +1020,7 @@ export function computeAiInput(
     }
 
     // 7.3 霸主+：面对敌方狗狗君驻场 AI 小狗逼近，奶蛙可直接弹肚皮反震召唤者，其余角色主动扫掉或绕开
-    if (profile.smartCounterplay || (profile.characterMastery && ai.ninjaId === 'naiwa_frog')) {
+    if (profile.smartCounterplay || (basicKitMastery && ai.ninjaId === 'naiwa_frog')) {
       const closeMinion = world.minions.find(
         (m) =>
           m.ownerSlot !== slot &&
@@ -1011,7 +1029,7 @@ export function computeAiInput(
       );
       if (closeMinion) {
         if (
-          profile.characterMastery &&
+          basicKitMastery &&
           ai.ninjaId === 'naiwa_frog' &&
           ai.skill1CooldownFrames === 0
         ) {
@@ -1207,7 +1225,7 @@ export function computeAiInput(
     }
 
     // 9.3 奶蛙新版专属博弈：273px 超远长舌吸奶(720回血+破霸体) + 三段魔性大笑回1920血 + 近身大肚皮爆发
-    if (profile.characterMastery && aiCfg.appearance === 'NAIWA_FROG' && !oppGuarding) {
+    if (basicKitMastery && aiCfg.appearance === 'NAIWA_FROG' && !oppGuarding) {
       if (
         aiUltReady &&
         profile.ultimateChance > 0 &&
@@ -1237,7 +1255,7 @@ export function computeAiInput(
     }
 
     // 9.31 耄耋新版专属博弈：仅在真正安全的远距/远端击倒时低头干饭回 1400 血并减 3 秒 1 技/奥义 CD（吃完第42帧立即取消）
-    if (profile.characterMastery && aiCfg.id === 'maodie') {
+    if (basicKitMastery && aiCfg.id === 'maodie') {
       const needsMeal =
         ai.hp <= ai.maxHp - 2600 ||
         (ai.ultimateCooldownFrames >= 180 && ai.chakra >= 3 && ai.hp <= ai.maxHp - 1200);

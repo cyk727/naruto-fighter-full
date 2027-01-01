@@ -66,7 +66,9 @@ export const PROTECTION_DAMAGE_THRESHOLD = 8400; // 单套连击累计掉血 840
 export const ULTIMATE_PROTECTION_DAMAGE_THRESHOLD = Math.trunc(
   (PROTECTION_DAMAGE_THRESHOLD * 140) / 100
 );
-export const PROTECTION_HIT_THRESHOLD = 15; // 单套连击达到 15 Hit 触发红保
+export const PROTECTION_OVERFLOW_DAMAGE_PCT = 50; // 触发红保/大招红保那一击，超出阈值的溢出伤害按 50% 折算
+export const GROUND_GRAB_PROTECTION_WEIGHT_PCT = 70; // 平地僵直/抓取命中按 70% 计入保护值（实际扣血仍 100%）
+export const PROTECTION_HIT_THRESHOLD = 18; // 单套连击达到 18 Hit 触发红保（匹配 8400 红保）
 export const PROTECTION_INVULN_FRAMES = 84; // 保护落地无敌帧
 
 /** 地面掉落武器（如拾柒掷出的短刀）机制常量 */

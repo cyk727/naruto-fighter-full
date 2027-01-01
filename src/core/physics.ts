@@ -52,7 +52,7 @@ export function stepFighterPhysics(fighter: FighterEntity): void {
   // 垂直浮空物理
   if (fighter.y > 0 || fighter.vy !== 0) {
     const yellowProtected =
-      !fighter.protectionActive && fighter.comboDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD;
+      !fighter.protectionActive && fighter.protectionDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD;
     let gravity = GRAVITY_FP;
     if (fighter.state === 'AIRBORNE') {
       gravity = fighter.protectionActive

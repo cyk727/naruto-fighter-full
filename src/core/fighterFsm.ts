@@ -398,6 +398,7 @@ function tryTriggerSubstitution(
   fighter.protectionActive = false;
   fighter.comboCount = 0;
   fighter.comboDamage = 0;
+  fighter.protectionDamage = 0;
   fighter.airHitsTaken = 0;
 
   world.events.push({
@@ -487,6 +488,7 @@ function pickRequestedAttack(
 function resetComboTracking(fighter: FighterEntity): void {
   fighter.comboCount = 0;
   fighter.comboDamage = 0;
+  fighter.protectionDamage = 0;
   fighter.airHitsTaken = 0;
   fighter.protectionActive = false;
 }

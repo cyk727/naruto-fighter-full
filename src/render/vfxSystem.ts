@@ -240,6 +240,20 @@ export class VfxSystem {
           break;
         }
 
+        case 'YELLOW_PROTECTION_TRIGGERED': {
+          this.texts.push({
+            x: fromFp(ev.x),
+            z: fromFp(ev.z),
+            y: fromFp(ev.y) + 26,
+            text: '黄保!',
+            color: '#facc15',
+            life: 36,
+            maxLife: 36,
+            scale: 1.12,
+          });
+          break;
+        }
+
         case 'PROTECTION_TRIGGERED': {
           this.texts.push({
             x: fromFp(ev.x),

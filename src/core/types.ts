@@ -460,6 +460,8 @@ export interface FighterEntity {
   /** 当前承受的连击统计 */
   comboCount: number;
   comboDamage: number;
+  /** 保护值累计（平地僵直/抓取按 70% 计入，浮空/奥义按 100% 计入） */
+  protectionDamage: number;
   airHitsTaken: number;
   prevInputBits: number;
   stopPresses: number;
@@ -595,6 +597,13 @@ export type GameEvent =
       fromZ: number;
       toX: number;
       toZ: number;
+    }
+  | {
+      type: 'YELLOW_PROTECTION_TRIGGERED';
+      slot: PlayerSlot;
+      x: number;
+      z: number;
+      y: number;
     }
   | {
       type: 'PROTECTION_TRIGGERED';

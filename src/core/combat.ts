@@ -6,11 +6,13 @@ import {
   ARENA_MIN_X,
   BERSERK_DAMAGE_PCT,
   EMPOWERED_STACK_BONUS_PCT,
+  GROUND_GRAB_PROTECTION_WEIGHT_PCT,
   KNOCKDOWN_BASE_FRAMES,
   MAX_CHAKRA,
   PROTECTION_DAMAGE_THRESHOLD,
   PROTECTION_HIT_THRESHOLD,
   PROTECTION_INVULN_FRAMES,
+  PROTECTION_OVERFLOW_DAMAGE_PCT,
   ROUND_TRANSITION_FRAMES,
   toFp,
   ULTIMATE_PROTECTION_DAMAGE_THRESHOLD,
@@ -467,7 +469,7 @@ function applyHitToDefender(
     !armored &&
     !payload.isUltimate &&
     !echoNoScale &&
-    defender.comboDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD
+    defender.protectionDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD
       ? YELLOW_PROTECTION_DAMAGE_PCT
       : 100;
   const princeDefPct = defender.prince && defender.prince.defenseFrames > 0 ? PRINCE_DEFENSE_TAKEN_PCT : 100;
@@ -481,12 +483,40 @@ function applyHitToDefender(
   const preAtkHp = resolution?.preAttackerHp ?? attacker.hp;
   const execute = payload.executeBelowPct !== undefined &&
     preDefHp * 100 < defender.maxHp * payload.executeBelowPct;
-  const finalDamage = execute ? defender.hp : Math.max(
-    1,
-    Math.trunc(
-      (payload.damage * armorPct * yellowDefPct * princeDefPct * berserkPct * stackPct) / 10000000000
-    )
-  );
+  const rawDamage = execute
+    ? defender.hp
+    : Math.max(
+        1,
+        Math.trunc(
+          (payload.damage * armorPct * yellowDefPct * princeDefPct * berserkPct * stackPct) / 10000000000
+        )
+      );
+
+  // 平地僵直/抓取命中按 70% 计入保护值（实际扣血仍 100%）；浮空/击飞/奥义按 100% 计入
+  const isGroundOrGrab =
+    !payload.isUltimate &&
+    (payload.isGrab ||
+      defender.grabbedByTailFrames > 0 ||
+      (defender.y === 0 && payload.launchY <= 0 && !payload.forceKnockdown));
+  const protWeightPct = isGroundOrGrab ? GROUND_GRAB_PROTECTION_WEIGHT_PCT : 100;
+  const protThreshold = payload.isUltimate
+    ? ULTIMATE_PROTECTION_DAMAGE_THRESHOLD
+    : PROTECTION_DAMAGE_THRESHOLD;
+  const prevProt = defender.protectionDamage;
+  const rawProtGain = Math.trunc((rawDamage * protWeightPct) / 100);
+  const crossesDamageProt = !armored && !echoNoScale && prevProt + rawProtGain >= protThreshold;
+
+  // 触发红保/大招红保那一击，超出阈值的溢出伤害按 50% 折算，消除单段大招与多段大招穿保不公
+  let finalDamage = rawDamage;
+  if (!execute && crossesDamageProt) {
+    const protRoom = Math.max(0, protThreshold - prevProt);
+    const roomDamage = Math.min(rawDamage, Math.trunc((protRoom * 100) / protWeightPct));
+    const overflowDamage = rawDamage - roomDamage;
+    finalDamage = Math.max(
+      1,
+      roomDamage + Math.trunc((overflowDamage * PROTECTION_OVERFLOW_DAMAGE_PCT) / 100)
+    );
+  }
 
   if(execute && attacker.jingen)attacker.jingen.executionAt=world.frame;
   const before=defender.hp;
@@ -581,13 +611,17 @@ function applyHitToDefender(
   // 更新连击计数与防无限连保护检查
   defender.comboCount = nextCombo;
   defender.comboDamage += finalDamage;
+  if (!echoNoScale) {
+    defender.protectionDamage += Math.trunc((finalDamage * protWeightPct) / 100);
+  }
   defender.currentMove = null;
   defender.bufferedMove = null;
   defender.facing = (payload.attackerFacing * -1) as 1 | -1;
 
   const hitProtection = payload.isUltimate
-    ? defender.comboDamage >= ULTIMATE_PROTECTION_DAMAGE_THRESHOLD
-    : defender.comboDamage >= PROTECTION_DAMAGE_THRESHOLD ||
+    ? crossesDamageProt || defender.protectionDamage >= ULTIMATE_PROTECTION_DAMAGE_THRESHOLD
+    : crossesDamageProt ||
+      defender.protectionDamage >= PROTECTION_DAMAGE_THRESHOLD ||
       defender.comboCount >= PROTECTION_HIT_THRESHOLD;
 
   if (hitProtection) {
@@ -615,6 +649,19 @@ function applyHitToDefender(
       y: defender.y + toFp(60),
     });
     return;
+  }
+
+  if (
+    prevProt < YELLOW_PROTECTION_DAMAGE_THRESHOLD &&
+    defender.protectionDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD
+  ) {
+    world.events.push({
+      type: 'YELLOW_PROTECTION_TRIGGERED',
+      slot: defender.slot,
+      x: defender.x,
+      z: defender.z,
+      y: defender.y + toFp(60),
+    });
   }
 
   // 正常受击：尾巴抓取缠绕 / 击飞浮空 / 倒地 / 平地硬直

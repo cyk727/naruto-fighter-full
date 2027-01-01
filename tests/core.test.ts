@@ -21,7 +21,10 @@ import { WANZI_PUPPY_CONFIG } from '../src/content/fighters/wanziPuppy';
 import {
   AI_DIFFICULTY_LIST,
   GRAVITY_FP,
+  GROUND_GRAB_PROTECTION_WEIGHT_PCT,
   PROTECTION_DAMAGE_THRESHOLD,
+  PROTECTION_HIT_THRESHOLD,
+  PROTECTION_OVERFLOW_DAMAGE_PCT,
   SCROLL_LIST,
   SUB_COOLDOWN_FRAMES,
   ULTIMATE_PROTECTION_DAMAGE_THRESHOLD,
@@ -133,6 +136,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     world.fighters[1].x = toFp(540);
     world.fighters[1].comboCount = 6;
     world.fighters[1].comboDamage = PROTECTION_DAMAGE_THRESHOLD - 200;
+    world.fighters[1].protectionDamage = PROTECTION_DAMAGE_THRESHOLD - 200;
     world.fighters[1].state = 'HITSTUN';
     world.fighters[1].hitstunFrames = 30;
 
@@ -152,6 +156,7 @@ describe('2.5D Deterministic Fighting Core', () => {
 
   it('triggers red protection during ultimate once total combo damage reaches 140% of threshold (11760)', () => {
     expect(PROTECTION_DAMAGE_THRESHOLD).toBe(8400);
+    expect(PROTECTION_HIT_THRESHOLD).toBe(18);
     expect(YELLOW_PROTECTION_DAMAGE_THRESHOLD).toBe(5400);
     expect(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD).toBe(11760);
 
@@ -176,13 +181,14 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(soloHits).toBe(4);
     expect(soloProtected).toBe(false);
 
-    // 卡红保接大（开大前已有 8200 连击伤害）：第 3 段累计 11780 >= 11760 立刻触发红保，第 4 段（2720）被无敌挡掉
+    // 卡红保接大（开大前已有 8200 保护值）：第 3 段累计跨过 11760 立刻触发红保，第 4 段（2720）被无敌挡掉
     const comboUlt = createInitialWorld(pair[0], pair[1]);
     comboUlt.fighters[0].x = toFp(420);
     comboUlt.fighters[1].x = toFp(500);
     comboUlt.fighters[0].chakra = 4;
     comboUlt.fighters[1].comboCount = 6;
     comboUlt.fighters[1].comboDamage = 8200;
+    comboUlt.fighters[1].protectionDamage = 8200;
     comboUlt.fighters[1].state = 'HITSTUN';
     comboUlt.fighters[1].hitstunFrames = 30;
     let comboHits = 0;
@@ -197,7 +203,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     }
     expect(comboProtected).toBe(true);
     expect(comboHits).toBe(3);
-    expect(comboUlt.fighters[1].comboDamage).toBeGreaterThanOrEqual(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD);
+    expect(comboUlt.fighters[1].protectionDamage).toBeGreaterThanOrEqual(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD);
     expect(comboUlt.fighters[1].comboDamage).toBeLessThan(8200 + 6300);
   });
 
@@ -211,6 +217,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     skillWorld.fighters[1].x = toFp(500);
     skillWorld.fighters[1].comboCount = 4;
     skillWorld.fighters[1].comboDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
+    skillWorld.fighters[1].protectionDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
     skillWorld.fighters[1].state = 'HITSTUN';
     skillWorld.fighters[1].hitstunFrames = 30;
     const hpBeforeSkill = skillWorld.fighters[1].hp;
@@ -229,6 +236,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     ultWorld.fighters[0].chakra = 4;
     ultWorld.fighters[1].comboCount = 4;
     ultWorld.fighters[1].comboDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
+    ultWorld.fighters[1].protectionDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
     ultWorld.fighters[1].state = 'HITSTUN';
     ultWorld.fighters[1].hitstunFrames = 30;
     let firstUltHitDamage = 0;
@@ -254,6 +262,7 @@ describe('2.5D Deterministic Fighting Core', () => {
       w.fighters[1].airHitsTaken = 0;
     }
     yellowFall.fighters[1].comboDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
+    yellowFall.fighters[1].protectionDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
     stepFighterPhysics(normalFall.fighters[1]);
     stepFighterPhysics(yellowFall.fighters[1]);
     expect(normalFall.fighters[1].vy).toBe(-GRAVITY_FP);
@@ -270,6 +279,72 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(normalFall.fighters[1].vy).toBeGreaterThan(0);
     expect(yellowFall.fighters[1].state).toBe('KNOCKDOWN');
     expect(yellowFall.fighters[1].vy).toBe(0);
+  });
+
+  it('applies 70% ground protection weight, emits YELLOW_PROTECTION_TRIGGERED, and halves red/ult overflow damage', () => {
+    const maodie = getNinjaConfig('maodie');
+    const ck = getNinjaConfig('ck_sword');
+
+    // 1) 平地非浮空普攻：实际扣血与 comboDamage 为 100%，保护值仅按 70% 计入
+    const groundPair: [NinjaConfig, NinjaConfig] = [maodie, GOUDIE_PUPPY_CONFIG];
+    const groundWorld = createInitialWorld(groundPair[0], groundPair[1]);
+    groundWorld.fighters[0].x = toFp(420);
+    groundWorld.fighters[1].x = toFp(470);
+    const startHp = groundWorld.fighters[1].hp;
+    const expectedA1 = maodie.moves.A1.hitboxes[0].damage;
+    stepWorld(groundWorld, { p1: InputBit.ATTACK, p2: InputBit.NONE }, groundPair);
+    for (let i = 0; i < 12; i++) {
+      stepWorld(groundWorld, { p1: InputBit.NONE, p2: InputBit.NONE }, groundPair);
+    }
+    expect(startHp - groundWorld.fighters[1].hp).toBe(expectedA1);
+    expect(groundWorld.fighters[1].comboDamage).toBe(expectedA1);
+    expect(groundWorld.fighters[1].protectionDamage).toBe(
+      Math.trunc((expectedA1 * GROUND_GRAB_PROTECTION_WEIGHT_PCT) / 100)
+    );
+
+    // 2) 跨过 5400 黄保阈值时触发 YELLOW_PROTECTION_TRIGGERED 事件（供场上飘字使用）
+    const yellowEventWorld = createInitialWorld(groundPair[0], groundPair[1]);
+    yellowEventWorld.fighters[0].x = toFp(420);
+    yellowEventWorld.fighters[1].x = toFp(500);
+    yellowEventWorld.fighters[1].comboCount = 3;
+    yellowEventWorld.fighters[1].comboDamage = 5000;
+    yellowEventWorld.fighters[1].protectionDamage = 5000;
+    yellowEventWorld.fighters[1].state = 'HITSTUN';
+    yellowEventWorld.fighters[1].hitstunFrames = 30;
+    let yellowEvents = 0;
+    stepWorld(yellowEventWorld, { p1: InputBit.SKILL1, p2: InputBit.NONE }, groundPair);
+    for (let i = 0; i < 20; i++) {
+      stepWorld(yellowEventWorld, { p1: InputBit.NONE, p2: InputBit.NONE }, groundPair);
+      yellowEvents += yellowEventWorld.events.filter((e) => e.type === 'YELLOW_PROTECTION_TRIGGERED').length;
+    }
+    expect(yellowEvents).toBe(1);
+    expect(yellowEventWorld.fighters[1].protectionDamage).toBe(5000 + 2277);
+
+    // 3) 单段高伤大招（CK 剑太虚巨剑 6600）在 8000 保护值接大时，超出 11760 的 2840 溢出伤害折半（3760 + 1420 = 5180）
+    const ckPair: [NinjaConfig, NinjaConfig] = [ck, GOUDIE_PUPPY_CONFIG];
+    const ckWorld = createInitialWorld(ckPair[0], ckPair[1]);
+    ckWorld.fighters[0].x = toFp(420);
+    ckWorld.fighters[1].x = toFp(520);
+    ckWorld.fighters[0].chakra = 4;
+    ckWorld.fighters[1].comboCount = 6;
+    ckWorld.fighters[1].comboDamage = 8000;
+    ckWorld.fighters[1].protectionDamage = 8000;
+    ckWorld.fighters[1].state = 'HITSTUN';
+    ckWorld.fighters[1].hitstunFrames = 45;
+    const hpBeforeCkUlt = ckWorld.fighters[1].hp;
+    let ckTriggeredRed = false;
+    stepWorld(ckWorld, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, ckPair);
+    for (let i = 0; i < 45; i++) {
+      stepWorld(ckWorld, { p1: InputBit.NONE, p2: InputBit.NONE }, ckPair);
+      if (ckWorld.events.some((e) => e.type === 'PROTECTION_TRIGGERED' && e.slot === 1)) {
+        ckTriggeredRed = true;
+      }
+    }
+    const expectedRoom = ULTIMATE_PROTECTION_DAMAGE_THRESHOLD - 8000; // 3760
+    const expectedOverflow = 6600 - expectedRoom; // 2840
+    const expectedDmg = expectedRoom + Math.trunc((expectedOverflow * PROTECTION_OVERFLOW_DAMAGE_PCT) / 100);
+    expect(ckTriggeredRed).toBe(true);
+    expect(hpBeforeCkUlt - ckWorld.fighters[1].hp).toBe(expectedDmg);
   });
 
   it('supports LockstepDriver snapshot rollback & deterministic resimulation', () => {
