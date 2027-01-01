@@ -425,8 +425,11 @@ export function computeAiInput(
     return InputBit.NONE;
   }
 
-  const profile = getAiDifficultyMeta(difficulty);
+  const baseProfile = getAiDifficultyMeta(difficulty);
   const ai = world.fighters[slot];
+  const profile = baseProfile.rank === 3 && (ai.ninjaId === 'naiwa_frog' || ai.ninjaId === 'maodie')
+    ? { ...baseProfile, characterMastery: true }
+    : baseProfile;
   const opp = world.fighters[slot === 0 ? 1 : 0];
   const aiCfg = configs[slot];
   const oppCfg = configs[slot === 0 ? 1 : 0];

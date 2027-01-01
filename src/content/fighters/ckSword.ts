@@ -24,7 +24,7 @@ export const CK_SWORD_CONFIG: NinjaConfig = {
   primaryColor: '#2c4276',
   accentColor: '#38bdf8',
   headbandColor: '#d4af37',
-  maxHp: 20000,
+  maxHp: 21200,
   moveSpeedX: 6.05,
   moveSpeedZ: 4.12,
   hurtbox: {

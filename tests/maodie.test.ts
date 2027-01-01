@@ -24,7 +24,7 @@ function duel(first:number,other=0,gap=80,startHp?:number){
 }
 it('哈气逼退并附带震慑减速',()=>{
  const {b,hits,peakSlow}=duel(B.SKILL1);
- expect(hits).toEqual([1980]);
+ expect(hits).toEqual([2277]);
  expect(b.x).toBeGreaterThan(toFp(550));
  expect(peakSlow).toBeGreaterThan(0);
 });
@@ -111,7 +111,7 @@ it('格挡后仅反击一次且不受伤',()=>{
  expect(getNinjaConfig('maodie').moves.SKILL2.cooldownFrames).toBe(9*FIXED_FPS);
  expect(a.skill2CooldownFrames).toBeGreaterThan(6*FIXED_FPS);
  expect(heals).toHaveLength(0);
- expect(hits).toEqual([2380]);
+ expect(hits).toEqual([2737]);
 });
 it('三哈一重拍消耗四豆且末击最重',()=>{const {a,hits}=duel(B.ULTIMATE);expect(a.chakra).toBe(0);expect(hits).toHaveLength(4);expect(hits[3]).toBe(Math.max(...hits));});
 it('远处不会隔空拍中',()=>expect(duel(B.ULTIMATE,0,400).hits).toHaveLength(0));

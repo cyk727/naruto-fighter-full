@@ -863,12 +863,12 @@ describe('10 角色实战平衡调优与速查卡完整性', () => {
 });
 
 describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 车轮生存战', () => {
-  it('全部正式角色均处于 19200~21000（基准 20000）特色血量档位', () => {
+  it('全部正式角色均处于 19200~22000（基准 20000）特色血量档位', () => {
     const fighters = listNinjas().filter((c) => c.id !== 'prototype');
     expect(fighters.length).toBe(17);
     for (const cfg of fighters) {
       expect(cfg.maxHp).toBeGreaterThanOrEqual(19200);
-      expect(cfg.maxHp).toBeLessThanOrEqual(21000);
+      expect(cfg.maxHp).toBeLessThanOrEqual(22000);
     }
   });
 

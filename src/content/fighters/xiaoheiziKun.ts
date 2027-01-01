@@ -20,7 +20,7 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
   primaryColor: '#facc15',
   accentColor: '#f97316',
   headbandColor: '#94a3b8',
-  maxHp: 20400, // 灵活运球+铁山靠突进战士
+  maxHp: 21000, // 灵活运球+铁山靠突进战士
   moveSpeedX: 5.9,
   moveSpeedZ: 3.9,
   hurtbox: {

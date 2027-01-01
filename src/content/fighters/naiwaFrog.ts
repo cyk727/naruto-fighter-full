@@ -217,6 +217,7 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
       cooldownFrames: Math.round(7.5 * FIXED_FPS),
       chakraCost: 0,
       visualStyle: 'TONGUE_PULL',
+      superArmorWindow: { startFrame: 5, endFrame: 12 },
       cancelWindow: {
         startFrame: 20,
         endFrame: 30,

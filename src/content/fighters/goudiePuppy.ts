@@ -20,7 +20,7 @@ export const GOUDIE_PUPPY_CONFIG: NinjaConfig = {
   primaryColor: '#64748b',
   accentColor: '#ef4444',
   headbandColor: '#cbd5e1',
-  maxHp: 20200,
+  maxHp: 20800,
   moveSpeedX: 5.95,
   moveSpeedZ: 4.0,
   hurtbox: {

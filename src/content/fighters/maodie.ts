@@ -13,14 +13,14 @@ function normal(i:0|1|2|3){
  return pacedAttack({id,name:['试探拍','亮爪','挑下巴','圆头飞扑'][i],visualStyle:'MINT_CLAW',totalFrames:i===3?25:18,
  cooldownFrames:0,chakraCost:0,motions:[{frame:3,vx:[4.2,4.0,4.0,5.2][i]}],
  cancelWindow:{startFrame:10,endFrame:17,nextMoves:next},
- hitboxes:[hit(id,i===3?7:5,[360,420,490,760][i],{launchY:i===3?13.2:i===2?9:0,
+ hitboxes:[hit(id,i===3?7:5,[404,470,549,851][i],{launchY:i===3?13.2:i===2?9:0,
  knockbackX:i===3?6.4:1.6,hitstopFrames:i===3?6:3,hitsGrounded:true})]});
 }
 export const MAODIE_CONFIG:NinjaConfig={
  id:'maodie',name:'耄耋',title:'圆头恶霸',appearance:'MAODIE',
  portraitUrl:'/assets/MAODIE.png',portraitCrop:{x:.074,y:.274,size:.144},
  primaryColor:'#f7a638',accentColor:'#ffefd5',headbandColor:'#93471a',
- maxHp:21000,moveSpeedX:6.3,moveSpeedZ:4.3,hurtbox:{width:54,height:78,zHalfWidth:24},
+ maxHp:22000,moveSpeedX:6.3,moveSpeedZ:4.3,hurtbox:{width:54,height:78,zHalfWidth:24},
  moves:{
   A1:normal(0),A2:normal(1),A3:normal(2),A4:normal(3),
   SKILL1:pacedSkill({id:'SKILL1',name:'一技能·哈气警告',visualStyle:'CLAW_FLURRY',totalFrames:28,
@@ -28,7 +28,7 @@ export const MAODIE_CONFIG:NinjaConfig={
    superArmorWindow:{startFrame:2,endFrame:14},
    cancelWindow:{startFrame:16,endFrame:26,nextMoves:['A1','SKILL2','ULTIMATE']},
    motions:[{frame:2,vx:7.5},{frame:5,vx:4.5},{frame:13,vx:-1.8}],
-   hitboxes:[hit('hiss',8,1980,{endFrame:12,width:198,offsetX:95,height:103,zHalfWidth:60,hitstunFrames:30,
+   hitboxes:[hit('hiss',8,2277,{endFrame:12,width:198,offsetX:95,height:103,zHalfWidth:60,hitstunFrames:30,
     hitstopFrames:5,launchY:7.4,knockbackX:5.8,chakraGain:1,hitsGrounded:true,
     applySlowFrames:Math.round(2.0*FIXED_FPS)})]}),
   SKILL2:pacedSkill({id:'SKILL2',name:'二技能·这碗我的',visualStyle:'MINT_CLAW',totalFrames:64,
@@ -37,7 +37,7 @@ export const MAODIE_CONFIG:NinjaConfig={
    superArmorWindow:{startFrame:16,endFrame:25},
    cancelWindow:{startFrame:24,endFrame:30,nextMoves:['SKILL1','A1','ULTIMATE']},
    mealCancelWindow:{startFrame:42,endFrame:48,nextMoves:['SKILL1','A1','ULTIMATE']},
-   hitboxes:[hit('counter',19,2380,{endFrame:23,width:174,offsetX:78,height:104,zHalfWidth:52,
+   hitboxes:[hit('counter',19,2737,{endFrame:23,width:174,offsetX:78,height:104,zHalfWidth:52,
     launchY:7.5,hitstunFrames:34,knockbackX:3.0,hitstopFrames:6,hitsGrounded:true})]}),
   ULTIMATE:pacedAttack({id:'ULTIMATE',name:'奥义·三哈一重拍',visualStyle:'CLAW_FLURRY',totalFrames:64,
    cooldownFrames:0,chakraCost:4,
