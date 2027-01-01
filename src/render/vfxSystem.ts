@@ -40,6 +40,17 @@ interface ScrollBurst {
   color: string;
 }
 
+interface ShockRing {
+  x: number;
+  z: number;
+  y: number;
+  maxRadius: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  flat?: boolean;
+}
+
 /**
  * 纯表现层视觉特效系统（只消费 core 发射的 GameEvent，绝不反向影响逻辑）
  */
@@ -47,6 +58,7 @@ export class VfxSystem {
   private particles: Particle[] = [];
   private texts: FloatingText[] = [];
   private scrollBursts: ScrollBurst[] = [];
+  private rings: ShockRing[] = [];
 
   public ingestEvents(
     events: GameEvent[],
@@ -75,10 +87,17 @@ export class VfxSystem {
               y: 52,
               vx: Math.cos(ang) * spd,
               vy: Math.sin(ang) * spd + 1.2,
+              art: !isSheathe && i % 3 === 0 ? 17 : undefined,
               size: isArray ? 5.5 : 4.2,
               color: isSheathe ? '#e2e8f0' : i % 2 === 0 ? '#38bdf8' : '#fde047',
               life: isSheathe ? 18 : 24,
               maxLife: isSheathe ? 18 : 24,
+            });
+          }
+          if (!isSheathe) {
+            this.rings.push({
+              x: cx, z: cz, y: 12, maxRadius: isArray ? 132 : 88,
+              color: isArray ? '#38bdf8' : '#fde047', life: 18, maxLife: 18, flat: true,
             });
           }
           this.texts.push({
@@ -105,12 +124,17 @@ export class VfxSystem {
               y: 56,
               vx: Math.cos(ang) * 4.6,
               vy: Math.sin(ang) * 4.6 + 1.4,
+              art: i % 3 === 0 ? 17 : undefined,
               size: 4.8,
               color: i % 2 === 0 ? '#facc15' : '#34d399',
               life: 24,
               maxLife: 24,
             });
           }
+          this.rings.push({
+            x: px, z: pz, y: 14, maxRadius: ev.kind === 'ULT' ? 128 : 92,
+            color: ev.kind === 'ULT' ? '#fde047' : '#34d399', life: 18, maxLife: 18, flat: true,
+          });
           const label =
             ev.kind === 'READY'
               ? '龙纹蓄满 · 下招强化!'
@@ -144,12 +168,17 @@ export class VfxSystem {
               y: hy - 20 + (i % 3) * 10,
               vx: Math.cos(angle) * 1.4,
               vy: 2.2 + (i % 3) * 0.9,
+              art: i % 2 === 0 ? 17 : undefined,
               size: 4.5,
               color: i % 2 === 0 ? '#86efac' : '#fde047',
               life: 26,
               maxLife: 26,
             });
           }
+          this.rings.push({
+            x: hx, z: hz, y: 6, maxRadius: 72,
+            color: '#86efac', life: 18, maxLife: 18, flat: true,
+          });
           this.texts.push({
             x:hx,z:hz,y:hy+66,
             text:'+'+ev.amount,color:'#90ffae',life:42,maxLife:42,scale:1.15,
@@ -170,12 +199,17 @@ export class VfxSystem {
               y: gy,
               vx: Math.cos(angle) * 4.2,
               vy: Math.sin(angle) * 4.2,
+              art: i % 2 === 0 ? 17 : undefined,
               size: 4.5,
               color: i % 2 === 0 ? '#fde047' : '#fffbeb',
               life: 16,
               maxLife: 16,
             });
           }
+          this.rings.push({
+            x: gx, z: gz, y: gy, maxRadius: 74,
+            color: '#fde047', life: 14, maxLife: 14,
+          });
           this.texts.push({
             x: gx,
             z: gz,
@@ -205,7 +239,8 @@ export class VfxSystem {
               y,
               vx: Math.cos(angle) * speed,
               vy: Math.sin(angle) * speed,
-              art:17,size: ev.isUltimate ? 6 : 4,
+              art: i % 2 === 0 ? 17 : undefined,
+              size: ev.isUltimate ? 6 : 4,
               color,
               life: 18,
               maxLife: 18,
@@ -241,10 +276,17 @@ export class VfxSystem {
         }
 
         case 'YELLOW_PROTECTION_TRIGGERED': {
+          const yx = fromFp(ev.x);
+          const yz = fromFp(ev.z);
+          const yy = fromFp(ev.y);
+          this.rings.push({
+            x: yx, z: yz, y: yy + 10, maxRadius: 76,
+            color: '#facc15', life: 16, maxLife: 16,
+          });
           this.texts.push({
-            x: fromFp(ev.x),
-            z: fromFp(ev.z),
-            y: fromFp(ev.y) + 26,
+            x: yx,
+            z: yz,
+            y: yy + 26,
             text: '黄保!',
             color: '#facc15',
             life: 36,
@@ -255,10 +297,17 @@ export class VfxSystem {
         }
 
         case 'PROTECTION_TRIGGERED': {
+          const rx = fromFp(ev.x);
+          const rz = fromFp(ev.z);
+          const ry = fromFp(ev.y);
+          this.rings.push({
+            x: rx, z: rz, y: ry + 12, maxRadius: 108,
+            color: '#ef4444', life: 20, maxLife: 20,
+          });
           this.texts.push({
-            x: fromFp(ev.x),
-            z: fromFp(ev.z),
-            y: fromFp(ev.y) + 30,
+            x: rx,
+            z: rz,
+            y: ry + 30,
             text: '红保保护!',
             color: '#f87171',
             life: 44,
@@ -295,6 +344,7 @@ export class VfxSystem {
               y: 32,
               vx: Math.cos(angle) * 3.8,
               vy: Math.sin(angle) * 3.8 + 1.2,
+              art: ev.empowered && i % 2 === 0 ? 17 : undefined,
               size: 5,
               color: ev.empowered ? '#facc15' : '#94a3b8',
               life: 20,
@@ -342,14 +392,19 @@ export class VfxSystem {
               y: 36,
               vx: Math.cos(angle) * speed,
               vy: Math.sin(angle) * speed + 1.5,
+              art: i % 3 === 0 ? 17 : undefined,
               size: 6 + Math.random() * 4,
               color: isThunder
                 ? (i % 2 === 0 ? '#38bdf8' : '#e0f2fe')
-                : (i % 2 === 0 ? '#ef4444' : '#7f1d1d'),
+                : (i % 2 === 0 ? '#ef4444' : '#fca5a5'),
               life: 28,
               maxLife: 28,
             });
           }
+          this.rings.push({
+            x, z, y: 12, maxRadius: 126,
+            color: isThunder ? '#38bdf8' : '#ef4444', life: 22, maxLife: 22, flat: true,
+          });
           this.texts.push({
             x,
             z,
@@ -387,12 +442,16 @@ export class VfxSystem {
               y: 34,
               vx: Math.cos(angle) * 4.5,
               vy: Math.sin(angle) * 4.5 + 1,
+              art: i % 3 === 0 ? 17 : undefined,
               size: 5,
               color,
               life: 22,
               maxLife: 22,
             });
           }
+          this.rings.push({
+            x, z, y: 24, maxRadius: 86, color, life: 18, maxLife: 18, flat: true,
+          });
           this.texts.push({
             x,
             z,
@@ -428,6 +487,7 @@ export class VfxSystem {
               y: 34,
               vx: Math.cos(angle) * spd,
               vy: Math.sin(angle) * spd + 1.2,
+              art: i % 3 === 0 ? 17 : undefined,
               size: 5.5,
               color: def.color,
               life: 22,
@@ -453,6 +513,9 @@ export class VfxSystem {
     }
     if (this.particles.length > MAX_PARTICLES) {
       this.particles.splice(0, this.particles.length - MAX_PARTICLES);
+    }
+    if (this.rings.length > 16) {
+      this.rings.splice(0, this.rings.length - 16);
     }
   }
 
@@ -504,6 +567,14 @@ export class VfxSystem {
       if (b.life > 0) this.scrollBursts[bw++] = b;
     }
     this.scrollBursts.length = bw;
+
+    let rw = 0;
+    for (let i = 0; i < this.rings.length; i++) {
+      const r = this.rings[i];
+      r.life -= 1;
+      if (r.life > 0) this.rings[rw++] = r;
+    }
+    this.rings.length = rw;
   }
 
   public render(
@@ -523,7 +594,6 @@ export class VfxSystem {
       ctx.globalAlpha = alpha;
       if(scrollArt(ctx,b.scrollId,sx,sy,progress)){ctx.restore();continue;}
       if (b.scrollId === 'LIGHTNING_STRIKE') {
-        // 雷电击：双叉青白主雷柱 + 地面雷电焦环冲击波
         ctx.globalCompositeOperation = 'lighter';
         ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 11 * alpha + 2;
@@ -536,16 +606,6 @@ export class VfxSystem {
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 4 * alpha + 1;
         ctx.stroke();
-        // 分叉支雷
-        ctx.strokeStyle = '#7dd3fc';
-        ctx.lineWidth = 2.5 * alpha;
-        ctx.beginPath();
-        ctx.moveTo(sx + 12, sy - 190);
-        ctx.lineTo(sx + 46, sy - 135);
-        ctx.moveTo(sx - 11, sy - 100);
-        ctx.lineTo(sx - 44, sy - 58);
-        ctx.stroke();
-        // 地面雷爆双环
         const r = 24 + progress * 92;
         ctx.strokeStyle = '#bae6fd';
         ctx.lineWidth = 3.5 * alpha;
@@ -553,7 +613,6 @@ export class VfxSystem {
         ctx.ellipse(sx, sy, r, r * 0.34, 0, 0, Math.PI * 2);
         ctx.stroke();
       } else if (b.scrollId === 'FROST_SNOW') {
-        // 冻雪：旋转六芒冰晶阵 + 寒雾扩散环
         ctx.globalCompositeOperation = 'lighter';
         const r = 34 + progress * 102;
         ctx.fillStyle = 'rgba(103, 232, 249, 0.32)';
@@ -563,19 +622,6 @@ export class VfxSystem {
         ctx.strokeStyle = '#e0f2fe';
         ctx.lineWidth = 3;
         ctx.stroke();
-        ctx.save();
-        ctx.translate(sx, sy - 26);
-        ctx.rotate(progress * 2.2);
-        ctx.strokeStyle = '#a5f3fc';
-        ctx.lineWidth = 2.5;
-        for (let k = 0; k < 6; k++) {
-          ctx.rotate(Math.PI / 3);
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(r * 0.72, 0);
-          ctx.stroke();
-        }
-        ctx.restore();
       } else if (b.scrollId === 'CYCLONE' || b.scrollId === 'CHAKRA_SURGE' || b.scrollId === 'SUPER_ARMOR') {
         ctx.globalCompositeOperation = 'lighter';
         const r = 28 + progress * 116;
@@ -584,18 +630,54 @@ export class VfxSystem {
         ctx.beginPath();
         ctx.ellipse(sx, sy - 18, r, r * 0.34, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.2 * alpha;
-        ctx.beginPath();
-        ctx.ellipse(sx, sy - 38, r * 0.72, r * 0.25, 0, progress * 4, progress * 4 + Math.PI * 1.4);
-        ctx.stroke();
         if (b.scrollId === 'CHAKRA_SURGE' || b.scrollId === 'SUPER_ARMOR') {
-          ctx.fillStyle = b.scrollId === 'CHAKRA_SURGE' ? 'rgba(250, 204, 21, 0.28)' : 'rgba(245, 158, 11, 0.22)';
-          ctx.fillRect(sx - 28 * alpha, sy - 230, 56 * alpha, 230);
+          const beamW = 36 * alpha;
+          const beamGrad = ctx.createLinearGradient(sx - beamW, sy, sx + beamW, sy);
+          beamGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
+          beamGrad.addColorStop(0.5, b.scrollId === 'CHAKRA_SURGE' ? 'rgba(250, 204, 21, 0.42)' : 'rgba(245, 158, 11, 0.34)');
+          beamGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = beamGrad;
+          ctx.fillRect(sx - beamW, sy - 230, beamW * 2, 230);
         }
       }
       ctx.restore();
     }
+
+    // 扩散冲击波光环（格挡 / 黄保 / 红保 / 觉醒 / 强化）
+    if (this.rings.length > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const r of this.rings) {
+        const life = Math.min(r.maxLife, r.life + back);
+        const u = Math.max(0, 1 - life / r.maxLife);
+        const alpha = (1 - u) * (1 - u * 0.45);
+        const rad = 16 + r.maxRadius * Math.sqrt(u);
+        const sx = r.x - cameraX;
+        const sy = groundBaseY + r.z - r.y;
+        ctx.globalAlpha = alpha * 0.88;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = Math.max(1.2, 4.2 * (1 - u));
+        ctx.beginPath();
+        if (r.flat) {
+          ctx.ellipse(sx, sy, rad, rad * 0.32, 0, 0, Math.PI * 2);
+        } else {
+          ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = alpha * 0.65;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(0.8, 1.8 * (1 - u));
+        ctx.beginPath();
+        if (r.flat) {
+          ctx.ellipse(sx, sy, rad * 0.78, rad * 0.24, 0, 0, Math.PI * 2);
+        } else {
+          ctx.arc(sx, sy, rad * 0.78, 0, Math.PI * 2);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     if (this.particles.length > 0) {
       ctx.save();
       for (const p of this.particles) {
@@ -605,15 +687,38 @@ export class VfxSystem {
         if (r <= 0.4) continue;
         const px = p.x - p.vx * back;
         const py = p.y - p.vy * back;
+        const sx = px - cameraX;
+        const sy = groundBaseY + p.z - py;
         ctx.globalAlpha = alpha;
-        if(p.art!==undefined){
-          const size=p.art===3?p.size*(3.4+2*(1-alpha)):r*3;
-          if(fx(ctx,p.art,px-cameraX,groundBaseY+p.z-py,size,size,.8,p.vx*.19))continue;
+        if (p.art !== undefined) {
+          const size = p.art === 3 ? p.size * (3.4 + 2 * (1 - alpha)) : r * 3.4;
+          if (fx(ctx, p.art, sx, sy, size, size, p.art === 3 ? 0.85 : 0.92, p.vx * 0.19)) continue;
         }
+        // 高光速度拉丝星芒粒子（告别生硬单色圆点/像素点）
+        const speed = Math.hypot(p.vx, p.vy);
+        const ang = Math.atan2(-p.vy, p.vx);
+        const len = Math.max(r * 2.1, speed * 2.6 * alpha);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.translate(sx, sy);
+        ctx.rotate(ang);
         ctx.fillStyle = p.color;
         ctx.beginPath();
-        ctx.arc(px - cameraX, groundBaseY + p.z - py, r, 0, Math.PI * 2);
+        ctx.moveTo(-len * 0.8, 0);
+        ctx.lineTo(0, -r * 0.72);
+        ctx.lineTo(len * 0.55, 0);
+        ctx.lineTo(0, r * 0.72);
+        ctx.closePath();
         ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-len * 0.4, 0);
+        ctx.lineTo(0, -r * 0.34);
+        ctx.lineTo(len * 0.3, 0);
+        ctx.lineTo(0, r * 0.34);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -621,19 +726,20 @@ export class VfxSystem {
     if (this.texts.length > 0) {
       ctx.save();
       ctx.textAlign = 'center';
-      ctx.lineWidth = 4.5;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.94)';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4.6;
+      ctx.strokeStyle = 'rgba(6, 12, 26, 0.95)';
       for (const t of this.texts) {
         const life = Math.min(t.maxLife, t.life + back);
         const age = Math.max(0, t.maxLife - life);
-        const pop = age < 5 ? 1 + 0.45 * (1 - age / 5) : 1;
+        const pop = age < 5 ? 1 + 0.42 * (1 - age / 5) : 1;
         const alpha = Math.min(1, (life / t.maxLife) * 1.45);
         ctx.globalAlpha = alpha;
         ctx.font = `900 ${Math.round(18 * t.scale * pop)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
         const sx = t.x - cameraX;
         const sy = groundBaseY + t.z - (t.y - 1.1 * back);
         if (isMobileDevice) {
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx.fillStyle = 'rgba(6, 12, 26, 0.92)';
           ctx.fillText(t.text, sx + 1.5, sy + 1.5);
         } else {
           ctx.strokeText(t.text, sx, sy);

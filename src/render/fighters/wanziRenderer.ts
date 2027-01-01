@@ -1,3 +1,4 @@
+import { fx } from '../arenaArt';
 import { drawActor } from '../actors';
 import { fromFp } from '../../core/constants';
 import type { ProjectileEntity } from '../../core/types';
@@ -8,11 +9,16 @@ export function drawWanziMoveVisual(
   frame: number
 ): boolean {
   if (style === 'PUSH_SNOWBALL') {
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
-    ctx.lineWidth = 4;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    fx(ctx, 16, 36, -28, 28, 28, 0.85, frame * 0.2);
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.9)';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(28, -24, 22, -0.9, 0.9);
+    ctx.arc(28, -24, 24, -0.9, 0.9);
     ctx.stroke();
+    ctx.restore();
     return true;
   }
 
@@ -30,79 +36,101 @@ export function drawWanziMoveVisual(
 
       ctx.save();
       ctx.translate(gX, gY + 19);
-      ctx.scale(.6, .6);
+      ctx.scale(0.6, 0.6);
       drawActor(ctx, 'GOUDIE_PUPPY', frame);
       ctx.restore();
       ctx.save();
       ctx.translate(wX, wY + 19);
-      ctx.scale(-.6, .6);
+      ctx.scale(-0.6, 0.6);
       drawActor(ctx, 'WAIGUA_PUPPY', frame);
       ctx.restore();
-      ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
-      ctx.fillStyle = '#fde68a';
+
+      ctx.save();
+      ctx.font = '900 12px "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#071326';
+      ctx.strokeText('狗爹!', gX, gY - 30);
+      ctx.fillStyle = '#fde68a';
       ctx.fillText('狗爹!', gX, gY - 30);
+      ctx.strokeText('歪瓜!', wX, wY - 30);
       ctx.fillStyle = '#bae6fd';
       ctx.fillText('歪瓜!', wX, wY - 30);
+      ctx.restore();
       return true;
     }
 
     if (frame <= 54) {
-      // 14~54 帧：经典动漫乱斗大烟尘团（打成一团！）
-      const wobble = Math.sin(frame * 0.9) * 6;
-      const cloudR = frame > 46 ? 68 - (frame - 46) * 5 : 64 + Math.sin(frame * 0.7) * 8;
+      // 14~54 帧：手绘动漫乱斗大烟尘团 + 闪爆星芒 + 漫画冲击字！
+      const wobble = Math.sin(frame * 0.9) * 5;
+      const scale = frame > 46 ? Math.max(0.15, (55 - frame) / 9) : 1 + Math.sin(frame * 0.65) * 0.08;
+      const alpha = frame > 46 ? Math.max(0, (55 - frame) / 9) : 1;
 
       ctx.save();
       ctx.translate(cx + wobble * 0.5, cy);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha *= alpha;
 
-      // 蓬松多层烟尘球
-      ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 3;
-      const lobes = 8;
-      ctx.beginPath();
-      for (let i = 0; i < lobes; i++) {
-        const angle = (Math.PI * 2 * i) / lobes + frame * 0.14;
-        const r = cloudR * (0.78 + ((i + frame) % 3) * 0.12);
-        const lx = Math.cos(angle) * (cloudR * 0.42);
-        const ly = Math.sin(angle) * (cloudR * 0.36);
-        ctx.moveTo(lx + r * 0.55, ly);
-        ctx.arc(lx, ly, r * 0.55, 0, Math.PI * 2);
+      // 地面扬尘气浪环
+      fx(ctx, 14, 0, 40, 178, 52, 0.72, 0);
+
+      // 多层手绘蓬松动漫烟尘球（effects.webp #3）
+      let usedArt = false;
+      for (let i = 0; i < 4; i++) {
+        const ang = frame * 0.14 + (i * Math.PI) / 2;
+        const ox = Math.cos(ang) * 26;
+        const oy = Math.sin(ang) * 18;
+        if (fx(ctx, 3, ox, oy, 118, 110, 0.88, ang * 0.4)) usedArt = true;
       }
-      ctx.fill();
-      ctx.stroke();
-
-      // 乱飞的漫画速度旋涡线
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 2.5;
-      for (let i = 0; i < 3; i++) {
-        const a = frame * 0.35 + i * 2.1;
+      if (!usedArt) {
+        const cloudG = ctx.createRadialGradient(-12, -16, 12, 0, 0, 74);
+        cloudG.addColorStop(0, '#ffffff');
+        cloudG.addColorStop(0.7, '#e2e8f0');
+        cloudG.addColorStop(1, '#94a3b8');
+        ctx.fillStyle = cloudG;
         ctx.beginPath();
-        ctx.arc(0, 0, 26 + i * 14, a, a + 1.4);
-        ctx.stroke();
-      }
-
-      // 从烟尘团里乱蹦出来的哈士奇耳朵、爪子与撞击金星
-      for (let i = 0; i < 3; i++) {
-        const a = frame * 0.45 + i * 2.05;
-        const px = Math.cos(a) * (cloudR * 0.78);
-        const py = Math.sin(a) * (cloudR * 0.65);
-        ctx.fillStyle = i === 0 ? '#facc15' : i === 1 ? '#f97316' : '#38bdf8';
-        ctx.beginPath();
-        ctx.arc(px, py, 8, 0, Math.PI * 2);
+        ctx.arc(0, 0, 68, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 漫画拟声字轮播
+      // 乱斗闪爆火光与碰撞星芒（effects.webp #0 / #1 / #17）
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) {
+        const a = frame * 0.42 + i * 2.09;
+        const px = Math.cos(a) * 52;
+        const py = Math.sin(a) * 40;
+        fx(ctx, i === 0 ? 1 : 0, px, py, 56, 56, 0.85, a);
+        fx(ctx, 17, -px * 0.9, -py * 0.9, 34, 34, 0.9, -a);
+      }
+      // 高速漫画旋涡风弧
+      ctx.strokeStyle = 'rgba(255, 251, 235, 0.78)';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const a = frame * 0.35 + i * 2.1;
+        ctx.beginPath();
+        ctx.arc(0, 0, 32 + i * 16, a, a + 1.35);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 立体漫画拟声字轮播
       const words = ['砰!!', '啪!!', '汪!!', '打成一团!'];
       const word = words[Math.floor(frame / 5) % words.length];
-      ctx.font = '900 22px "Microsoft YaHei", sans-serif';
+      ctx.font = 'italic 900 24px "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#0f172a';
-      ctx.strokeText(word, 0, 6);
-      ctx.fillStyle = frame % 6 < 3 ? '#facc15' : '#fb923c';
-      ctx.fillText(word, 0, 6);
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#090f20';
+      ctx.strokeText(word, 0, 8);
+      const wg = ctx.createLinearGradient(0, -14, 0, 14);
+      wg.addColorStop(0, '#fffbeb');
+      wg.addColorStop(0.5, '#fde047');
+      wg.addColorStop(1, '#f97316');
+      ctx.fillStyle = wg;
+      ctx.fillText(word, 0, 8);
 
       ctx.restore();
     }

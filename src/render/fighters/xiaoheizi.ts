@@ -1,3 +1,4 @@
+import { fx } from '../arenaArt';
 import { fromFp } from '../../core/constants';
 import type { ProjectileEntity } from '../../core/types';
 /**
@@ -57,32 +58,41 @@ export function drawXiaoheiziMoveVisual(
   if (style === 'IRON_SHOULDER') {
     if (frame >= 5 && frame <= 18) {
       ctx.save();
-      ctx.globalAlpha *= Math.min(1,(frame-5)/2,(18-frame)/4);
-      // 铁山靠金橙色冲击锥与音爆圆环
-      const grad = ctx.createLinearGradient(0, -44, 84, -44);
-      grad.addColorStop(0, 'rgba(250, 204, 21, 0.05)');
-      grad.addColorStop(0.5, 'rgba(249, 115, 22, 0.55)');
-      grad.addColorStop(1, 'rgba(254, 240, 138, 0.92)');
+      const fade = Math.min(1, (frame - 5) / 2, (18 - frame) / 4);
+      ctx.globalAlpha *= fade;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      // 曲线金橙音爆冲击锥
+      const grad = ctx.createLinearGradient(0, -44, 92, -44);
+      grad.addColorStop(0, 'rgba(250, 204, 21, 0)');
+      grad.addColorStop(0.55, 'rgba(249, 115, 22, 0.56)');
+      grad.addColorStop(1, 'rgba(254, 240, 138, 0.94)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(8, -76);
-      ctx.lineTo(82, -46);
-      ctx.lineTo(8, -14);
+      ctx.moveTo(4, -78);
+      ctx.quadraticCurveTo(54, -70, 92, -46);
+      ctx.quadraticCurveTo(54, -22, 4, -14);
       ctx.closePath();
       ctx.fill();
 
+      const ringR = 16 + (frame - 5) * 2.4;
       ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 3;
-      const ringR = 14 + (frame - 5) * 2.2;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.ellipse(46, -46, ringR * 0.45, ringR, 0, 0, Math.PI * 2);
+      ctx.ellipse(48, -46, ringR * 0.42, ringR, 0, 0, Math.PI * 2);
       ctx.stroke();
+      fx(ctx, 1, 66, -46, 62, 62, fade * 0.72, frame * 0.15);
+      ctx.restore();
 
-      ctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
+      ctx.font = 'italic 900 15px "Microsoft YaHei", sans-serif';
+      ctx.translate(45, -86);
+      ctx.scale(facing, 1);
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 3.8;
+      ctx.strokeStyle = '#1e1005';
+      ctx.strokeText('铁山靠!', 0, 0);
       ctx.fillStyle = '#fef08a';
-      ctx.translate(43,-84);
-      ctx.scale(facing,1);
-      ctx.textAlign='center';
       ctx.fillText('铁山靠!', 0, 0);
       ctx.restore();
     }
@@ -91,15 +101,17 @@ export function drawXiaoheiziMoveVisual(
 
   if (style === 'BASKETBALL_THROW') {
     if (frame >= 7 && frame <= 14) {
+      const p = (frame - 7) / 7;
       ctx.save();
-      ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
-      ctx.lineWidth = 3;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha *= 1 - p * 0.8;
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.88)';
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(22, -52);
-      ctx.lineTo(64, -46);
-      ctx.moveTo(20, -38);
-      ctx.lineTo(54, -36);
+      ctx.arc(36, -44, 24 + p * 12, -0.9, 0.7);
       ctx.stroke();
+      fx(ctx, 17, 54 + p * 16, -44, 22, 22, (1 - p) * 0.85, frame * 0.25);
       ctx.restore();
     }
     return true;

@@ -1,3 +1,5 @@
+import { fx } from '../arenaArt';
+
 /**
  * 严格遵循 Codex 4x4 透明精灵图规范：
  * 资源路径：public/assets/BOHE_CAT.png（1024x1024 真透明 RGBA PNG）
@@ -33,19 +35,22 @@ export function drawBoheMoveVisual(
 ): boolean {
   if (style === 'MINT_CLAW') {
     ctx.save();
-    ctx.strokeStyle = '#5eead4';
-    ctx.lineWidth = 4;
+    ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     for (let i = -1; i <= 1; i++) {
+      const cy = -36 + i * 10;
+      ctx.strokeStyle = i === 0 ? 'rgba(94, 234, 212, 0.92)' : 'rgba(244, 114, 182, 0.8)';
+      ctx.lineWidth = i === 0 ? 5.5 : 3.5;
       ctx.beginPath();
-      ctx.arc(28, -36 + i * 10, 24, -0.75, 0.85);
+      ctx.arc(26, cy, 28, -0.82, 0.88);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = i === 0 ? 2 : 1.3;
+      ctx.beginPath();
+      ctx.arc(28, cy, 28, -0.68, 0.72);
       ctx.stroke();
     }
-    ctx.strokeStyle = '#f472b6';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(32, -36, 28, -0.6, 0.7);
-    ctx.stroke();
+    fx(ctx, 17, 52, -36, 26, 26, 0.82, frame * 0.2);
     ctx.restore();
     return true;
   }
@@ -53,30 +58,33 @@ export function drawBoheMoveVisual(
   if (style === 'MINT_DASH_RUSH') {
     if (frame >= 4 && frame <= 20) {
       ctx.save();
-      ctx.globalAlpha *= Math.min(1,(frame-4)/2,(20-frame)/4);
-      // 青粉高速冲锋突破风锥
-      const grad = ctx.createLinearGradient(-45, -40, 88, -40);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha *= Math.min(1, (frame - 4) / 2, (20 - frame) / 4);
+      // 曲线流线青粉高速突破风锥
+      const grad = ctx.createLinearGradient(-52, -40, 92, -40);
       grad.addColorStop(0, 'rgba(45, 212, 191, 0)');
-      grad.addColorStop(0.55, 'rgba(94, 234, 212, 0.33)');
-      grad.addColorStop(1, 'rgba(244, 114, 182, 0.88)');
+      grad.addColorStop(0.55, 'rgba(94, 234, 212, 0.42)');
+      grad.addColorStop(1, 'rgba(244, 114, 182, 0.92)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(-42, -74);
-      ctx.lineTo(88, -38);
-      ctx.lineTo(-42, -4);
+      ctx.moveTo(-52, -76);
+      ctx.quadraticCurveTo(32, -68, 92, -38);
+      ctx.quadraticCurveTo(32, -8, -52, -2);
       ctx.closePath();
       ctx.fill();
 
-      // 冲锋高速流线
+      // 螺旋流线与前端手绘星芒
       ctx.strokeStyle = 'rgba(204, 251, 241, 0.9)';
-      ctx.lineWidth = 2.5;
-      for (let i = 0; i < 4; i++) {
-        const yy = -62 + i * 16;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const yy = -58 + i * 19;
         ctx.beginPath();
-        ctx.moveTo(-65 - 12*Math.sin(frame*.34+i*1.5), yy);
-        ctx.lineTo(44, yy);
+        ctx.moveTo(-64 - 10 * Math.sin(frame * 0.34 + i * 1.5), yy);
+        ctx.quadraticCurveTo(0, yy + Math.sin(frame * 0.4 + i) * 5, 58, -38 + (i - 1) * 8);
         ctx.stroke();
       }
+      fx(ctx, 17, 78, -38, 36, 36, 0.88, frame * 0.24);
       ctx.restore();
     }
     return true;
