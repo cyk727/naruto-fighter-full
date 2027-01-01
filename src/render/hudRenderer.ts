@@ -271,7 +271,7 @@ function drawPlayerBar(
   ctx.fillStyle = '#ffffff';
   ctx.fillText(hpText, hpTextX, y + 14);
 
-  // 血条下方细保护进度条（白 → 黄保 5400 → 临红 7100 → 红保 8400）
+  // 血条下方细保护进度条（白 → 黄保 5200 → 临红 6600 → 红保 7800）
   if (fighter.protectionActive || fighter.protectionDamage > 0) {
     const protY = y + barH + 3;
     const protH = 3;

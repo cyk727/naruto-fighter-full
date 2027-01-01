@@ -665,27 +665,32 @@ export function computeAiInput(
         const ultHitboxes = aiCfg.moves.ULTIMATE.hitboxes;
         const ultMultiHit = ultHitboxes.length >= 3;
         const ultTotalDmg = ultHitboxes.reduce((sum, hb) => sum + hb.damage, 0);
-        // 多段大招在 11760 大招红保体系下：避免在保护值过高且斩杀不了时浪费 4 豆吞尾段；优先在 4200~6000 甜点窗口完整灌满
+        // 多段大招在 10920 大招红保体系下：优先在甜点窗早接吃满全部段数，仅当剩余大招红保空间极小(<2800)且斩不掉时才省豆
         const ultWouldTruncateWastefully =
           profile.proTactics &&
           ultMultiHit &&
           opp.hp > 5200 &&
-          opp.protectionDamage + ultTotalDmg > ULTIMATE_PROTECTION_DAMAGE_THRESHOLD + 1200;
+          ULTIMATE_PROTECTION_DAMAGE_THRESHOLD - opp.protectionDamage < 2800;
         const ultSweetSpot =
           oppNoSub &&
           ultMultiHit &&
-          opp.protectionDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD - 1200 &&
-          opp.protectionDamage + ultTotalDmg <= ULTIMATE_PROTECTION_DAMAGE_THRESHOLD + 600;
+          opp.protectionDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD - 1400 &&
+          opp.protectionDamage + ultTotalDmg <= ULTIMATE_PROTECTION_DAMAGE_THRESHOLD + 800;
         const isPureBuffUlt =
           Boolean(aiCfg.moves.ULTIMATE.grantBerserkFrames) &&
-          ultHitboxes.length === 0 &&
-          !(aiCfg.moves.ULTIMATE.projectiles && aiCfg.moves.ULTIMATE.projectiles.length > 0);
+          (Boolean(aiCfg.moves.ULTIMATE.grantSuperArmorFrames) ||
+            (ultHitboxes.length === 0 &&
+              !(aiCfg.moves.ULTIMATE.projectiles && aiCfg.moves.ULTIMATE.projectiles.length > 0)));
+        // 对手无替身且刚进黄保(5200+)：普攻/小技能吃 10% 减伤且下坠变沉，立刻切无视黄保减伤的奥义兑现满额爆发
+        const oppInYellowCashout =
+          oppNoSub && opp.protectionDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD;
         // 卡红保满伤奥义：对手无替身且处于黄保前后的大招甜点窗口（或斩杀线）立刻秒接满伤奥义；避免白砸太子33%减伤护盾与高保护吞尾段！
         const avoidPrinceShield =
           profile.proTactics && oppPrinceShield && !isPureBuffUlt && opp.hp > 4200 && ai.hp > 5200;
         const goodUltWindow = !avoidPrinceShield && !ultWouldTruncateWastefully && (profile.proTactics
           ? isPureBuffUlt ||
             ultSweetSpot ||
+            oppInYellowCashout ||
             (oppNoSub && (opp.comboDamage >= 2000 || oppNearProtection || opp.hp <= 8500 || curStep >= 2 || opp.state === 'AIRBORNE' || opp.state === 'HITSTUN')) ||
             (opp.comboDamage >= 2200 && (opp.state === 'HITSTUN' || opp.state === 'AIRBORNE')) ||
             opp.hp <= 5600 ||
@@ -1169,8 +1174,9 @@ export function computeAiInput(
       // 武神绝不在对手手握替身时裸丢伤害奥义（仅纯变身如狗爹红眼、对手无替身、或斩杀线硬灌）！
       const isPureBuffUlt =
         Boolean(ultMove.grantBerserkFrames) &&
-        ultMove.hitboxes.length === 0 &&
-        !(ultMove.projectiles && ultMove.projectiles.length > 0);
+        (Boolean(ultMove.grantSuperArmorFrames) ||
+          (ultMove.hitboxes.length === 0 &&
+            !(ultMove.projectiles && ultMove.projectiles.length > 0)));
       const ckSafeNormalWindow =
         !ckNormalUlt ||
         oppRecovering ||
