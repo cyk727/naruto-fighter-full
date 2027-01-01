@@ -96,7 +96,7 @@ export function tryFirePrinceSword(world: WorldState, fighter: FighterEntity): v
     hitsRemaining: 1,
     hitIntervalFrames: 8,
     hitCooldownFrames: 0,
-    damage: empowered ? 660 : 580,
+    damage: empowered ? 594 : 522,
     hitstunFrames: 24,
     hitstopFrames: 3,
     knockbackX: 2.6,

@@ -133,7 +133,7 @@ it('allows shadow-only normal hits from the original position, without chakra ga
   tick(B.SKILL2|B.LEFT);play(0,26);
   a.x=toFp(140); a.chakra=1;
   expect(play(B.ATTACK,26)).toBe(1);
-  expect(b.maxHp-b.hp).toBe(55);
+  expect(b.maxHp-b.hp).toBe(50);
   expect(a.chakra).toBe(1);
 });
 it('does not double hits when shadow is far away',()=>{

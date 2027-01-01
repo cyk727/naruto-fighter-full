@@ -114,7 +114,7 @@ it('hits once at close and extended range, including after regular pickup',()=>{
     a.empoweredBasicFrames=90;
     step(B.ATTACK);
     for(let i=0;i<44;i++)step();
-    expect(b.maxHp-b.hp,String(dx)).toBe(dx<=368?1880:0);
+    expect(b.maxHp-b.hp,String(dx)).toBe(dx<=368?1692:0);
   }
 });
 
@@ -148,7 +148,7 @@ it.each([B.ATTACK,B.HOLD_ATTACK,B.SKILL1,B.SKILL2])('links a confirmed thrust in
         if(hits.length===1){
           expect(w.hitstopFrames).toBe(7);
           expect(e.skillImpactFacing).toBe(dir);
-          expect(e.damage).toBe(1880);
+          expect(e.damage).toBe(1692);
           tap=true;
         }
       }
@@ -165,7 +165,7 @@ it('does not latch a released hold or bypass the thrown knife cooldown',()=>{
   step(B.HOLD_ATTACK);
   for(let i=0;i<60;i++)step(i===21?B.SKILL1:0);
   expect(a.state).toBe('IDLE');
-  expect(b.maxHp-b.hp).toBe(1880);
+  expect(b.maxHp-b.hp).toBe(1692);
   expect(a.skill1CooldownFrames).toBeGreaterThan(0);
 });
 

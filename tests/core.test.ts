@@ -233,8 +233,9 @@ describe('2.5D Deterministic Fighting Core', () => {
     for (let i = 0; i < 20; i++) {
       stepWorld(skillWorld, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
     }
+    const s1Dmg = maodie.moves.SKILL1.hitboxes[0].damage;
     expect(hpBeforeSkill - skillWorld.fighters[1].hp).toBe(
-      Math.trunc((2277 * YELLOW_PROTECTION_DAMAGE_PCT) / 100)
+      Math.trunc((s1Dmg * YELLOW_PROTECTION_DAMAGE_PCT) / 100)
     );
 
     // 2) 奥义无视黄保减伤（首段保持满伤 920）
@@ -326,7 +327,7 @@ describe('2.5D Deterministic Fighting Core', () => {
       yellowEvents += yellowEventWorld.events.filter((e) => e.type === 'YELLOW_PROTECTION_TRIGGERED').length;
     }
     expect(yellowEvents).toBe(1);
-    expect(yellowEventWorld.fighters[1].protectionDamage).toBe(4200 + 2277);
+    expect(yellowEventWorld.fighters[1].protectionDamage).toBe(4200 + maodie.moves.SKILL1.hitboxes[0].damage);
 
     // 3) 单段高伤大招（CK 剑太虚巨剑 6000）在 6800 保护值接大时，超出 10080 的 2720 溢出伤害折半（3280 + 1360 = 4640）
     const ckPair: [NinjaConfig, NinjaConfig] = [ck, GOUDIE_PUPPY_CONFIG];

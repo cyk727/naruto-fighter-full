@@ -8,16 +8,19 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#07101c" />
+    <meta name="description" content="忍界决斗场 · 月下枫庭 — 2.5D 和风确定性帧同步格斗对战游戏，支持 17 位原创角色、3v3 车轮战、7 档 AI 与好友一链联机。" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23091525'/%3E%3Crect x='6' y='6' width='52' height='52' rx='8' fill='%23b32c19' stroke='%23f3cf85' stroke-width='3'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='32' font-family='serif' font-weight='900' fill='%23fff6dc'%3E%E6%88%98%3C/text%3E%3C/svg%3E" />
     <title>忍界决斗场 · 月下枫庭</title>
   </head>
   <body>
     <div id="app" class="app-shell">
-      <!-- 顶部极简工具条（打开页面即进战场，不遮挡操作） -->
+      <!-- 顶部黑漆描金极简工具条（打开页面即进战场，不遮挡操作） -->
       <header class="floating-toolbar">
         <div class="toolbar-left">
           <span id="mode-pill" class="mode-pill">单人实战</span>
-          <button id="btn-open-roster" class="pill-btn" title="切换 1P / 2P 角色">
+          <span class="toolbar-sep" aria-hidden="true"></span>
+          <button id="btn-open-roster" class="pill-btn primary-soft" title="切换 1P / 2P 角色">
             选角
           </button>
           <button id="btn-ai-tier" class="pill-btn ai-tier-pill" title="点击实时切换 7 档 AI 强度（萌新→武神）">
@@ -38,10 +41,11 @@
           <button id="btn-open-online" class="pill-btn highlight">
             好友联机
           </button>
-          <button id="sound-toggle" class="pill-btn" aria-pressed="true">音效开</button>
-          <button id="bgm-toggle" class="pill-btn" aria-pressed="true" title="开启/关闭和风战斗 BGM（残血自动加速）">BGM开</button>
+          <span class="toolbar-sep" aria-hidden="true"></span>
+          <button id="sound-toggle" class="pill-btn toggle-pill" aria-pressed="true">音效开</button>
+          <button id="bgm-toggle" class="pill-btn toggle-pill" aria-pressed="true" title="开启/关闭和风战斗 BGM（残血自动加速）">BGM开</button>
           <button id="btn-fps-mode" class="pill-btn" title="切换 120Hz 高刷插值 / 60Hz 原生锁帧手感">120Hz</button>
-          <button id="btn-toggle-boxes"  class="pill-btn" title="显示/隐藏 3D 判定框">
+          <button id="btn-toggle-boxes" class="pill-btn" title="显示/隐藏 3D 判定框">
             判定
           </button>
           <button id="btn-toggle-touch" class="pill-btn" title="开启/关闭虚拟手柄">
@@ -76,8 +80,10 @@
           <!-- 对局结束 MVP 结算浮层 -->
           <section id="result-overlay" class="modal-overlay hidden">
             <div class="modal-card result-mvp-card">
-              <h2 id="result-title">K.O.</h2>
-              <p id="result-subtitle"></p>
+              <div class="result-head">
+                <h2 id="result-title">K.O.</h2>
+                <p id="result-subtitle"></p>
+              </div>
               <div id="result-mvp-box" class="result-mvp-box">
                 <strong id="result-mvp-badge">🏆 决斗场 MVP</strong>
                 <span id="result-mvp-desc"></span>
@@ -136,8 +142,8 @@
 
       <!-- 桌面端底部按键提示条（手机端自动隐藏） -->
       <footer class="desktop-footer">
-        <span><strong>1P:</strong> <code>WASD</code> 移动 · <code>J</code> 普攻 · <code>K</code> 1技能 · <code>L</code> 2技能 · <code>I</code> 奥义(4豆) · <code>O</code> 秘卷 · <code>U/Space</code> 替身(1豆) · <code>T</code> 表情</span>
-        <span><strong>2P:</strong> <code>↑←↓→</code> 移动 · <code>Num1~6</code> 攻击/技能/替身/奥义/秘卷</span>
+        <span class="key-group"><strong class="p1-tag">1P</strong> <code>WASD</code> 移动 · <code>J</code> 普攻 · <code>K</code> 1技能 · <code>L</code> 2技能 · <code>I</code> 奥义(4豆) · <code>O</code> 秘卷 · <code>U/Space</code> 替身(1豆) · <code>T</code> 表情</span>
+        <span class="key-group"><strong class="p2-tag">2P</strong> <code>↑←↓→</code> 移动 · <code>Num1~6</code> 攻击/技能/替身/奥义/秘卷</span>
       </footer>
 
       <section id="roster-modal" class="hidden" role="dialog" aria-modal="true" aria-label="选择角色">

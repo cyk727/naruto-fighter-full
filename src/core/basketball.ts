@@ -19,7 +19,7 @@ export function advanceBall(w:WorldState,p:ProjectileEntity) {
     p.hitsRemaining=1;
     p.remainingFrames=60;
     p.hitCooldownFrames=0;
-    p.damage=1650;
+    p.damage=1485;
     p.knockbackX=14;
     p.launchY=12;
     p.forceKnockdown=true;

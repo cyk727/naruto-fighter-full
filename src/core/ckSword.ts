@@ -164,7 +164,7 @@ export function tickCkSword(
     ) {
       ck.orbitTickFrames = CK_ORBIT_TICK_INTERVAL;
       const armored = hasSuperArmor(opponent, opponentCfg);
-      const dmg = armored ? 105 : 140;
+      const dmg = armored ? 95 : 126;
       opponent.hp = Math.max(0, opponent.hp - dmg);
       // 一技能（剑环起手 + 环绕飞剑）共享单次最多获得 1 颗奥义豆上限
       if (!ck.swordFormPaid) {

@@ -30,11 +30,12 @@ describe.each(fighters)('$id skill links', cfg => {
       const source = drawingMove(m);
       expect(m.totalFrames).toBeGreaterThan(source.totalFrames);
       const delay = (['SPIT_DROOL','PUSH_SNOWBALL','ICE_BREATH','BASKETBALL_THROW','THUNDER_ORB_CAST'].includes(m.visualStyle ?? '') || (cfg.id === 'goudie_puppy' && m.id === 'SKILL1')) ? 6 : 0;
+      const s90 = (d: number) => Math.max(1, Math.round((d * 90) / 100));
       expect(m.cancelWindow?.startFrame).toBe(source.cancelWindow && source.cancelWindow.startFrame + delay);
-      expect(m.projectiles).toEqual(source.projectiles?.map(p => ({...p, frame:p.frame+delay})));
+      expect(m.projectiles).toEqual(source.projectiles?.map(p => ({...p, frame:p.frame+delay, damage: s90(p.damage)})));
       expect(m.footworkEndFrame).toBe(source.totalFrames + delay);
       for (const [i,hit] of m.hitboxes.entries()) {
-        expect({...hit,hitstopFrames:source.hitboxes[i].hitstopFrames}).toEqual(source.hitboxes[i]);
+        expect({...hit,hitstopFrames:source.hitboxes[i].hitstopFrames}).toEqual({...source.hitboxes[i], damage: s90(source.hitboxes[i].damage)});
         expect(drawingFrame(m,hit.startFrame)).toBe(hit.startFrame);
       }
       expect(drawingFrame(m,m.totalFrames-1)).toBe(source.totalFrames-1);

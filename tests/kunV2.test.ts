@@ -35,7 +35,7 @@ it('缓冲铁山靠撞球，强化只命中一次',()=>{
   tick(B.SKILL2);wait(4);tick(B.SKILL1);wait(19);
   expect(w.projectiles[0]?.ballMode).toBe('fire');
   wait(35);
-  expect(b.maxHp-b.hp).toBe(1650);
+  expect(b.maxHp-b.hp).toBe(1485);
   expect(w.projectiles).toHaveLength(0);
 });
 it('镜像对局不能召回对手的球，快照隔离',()=>{

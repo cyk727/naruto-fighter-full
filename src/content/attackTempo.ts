@@ -23,6 +23,8 @@ export function drawingFrame(move: MoveDef | undefined, frame: number) {
   return track.poses[lo] + u * (track.poses[hi] - track.poses[lo]);
 }
 
+const scale90 = (damage: number) => Math.max(1, Math.round((damage * 90) / 100));
+
 // Opt-in for single-shot skills. Stretch the anticipation, preserving recovery
 // and the original art frame at projectile release.
 export function rangedSkill(source: MoveDef): MoveDef {
@@ -30,7 +32,7 @@ export function rangedSkill(source: MoveDef): MoveDef {
   const track = tracks.get(move)!;
   const delay = 6;
   const release = source.projectiles![0].frame;
-  move.projectiles = source.projectiles!.map(p => ({...p, frame: p.frame + delay}));
+  move.projectiles = move.projectiles!.map(p => ({...p, frame: p.frame + delay}));
   move.motions = source.motions.map(m => ({...m, frame: Math.round(m.frame * (release + delay) / release)}));
   move.totalFrames += delay;
   move.footworkEndFrame = source.totalFrames + delay;
@@ -64,8 +66,15 @@ export function pacedSkill(source: MoveDef): MoveDef {
     footworkEndFrame: source.totalFrames,
     hitboxes: source.hitboxes.map((h,i) => ({
       ...h,
+      damage: scale90(h.damage),
       hitstopFrames: i === source.hitboxes.length-1 ? Math.max(5,h.hitstopFrames) : h.hitstopFrames,
     })),
+    projectiles: source.projectiles?.map(p => ({ ...p, damage: scale90(p.damage) })),
+    spawnMinions: source.spawnMinions?.map(m => ({ ...m, damage: scale90(m.damage) })),
+    spawnHazard: source.spawnHazard && {
+      ...source.spawnHazard,
+      damagePerTick: scale90(source.spawnHazard.damagePerTick),
+    },
     cancelWindow: source.cancelWindow && {
       ...source.cancelWindow, endFrame: source.cancelWindow.endFrame + extra,
     },
@@ -106,19 +115,22 @@ export function pacedAttack(source: MoveDef, customUltScale?: number): MoveDef {
     ...source,
     totalFrames: at(source.totalFrames),
     motions: source.motions.map(timed),
-    hitboxes: source.hitboxes.map((hit,i) => ({
-      ...window(hit),
-      // 适配无连击衰减规则：整体下调全角色普攻段（A1~A5）伤害至 78%，突出技能与奥义博弈
-      damage: normalChain ? Math.max(1, Math.round((hit.damage * 78) / 100)) : hit.damage,
-      hitstunFrames: normalChain
-        ? hit.hitstunFrames + 26
-        : ult
-          ? Math.round(hit.hitstunFrames * ultHitstunMult)
-          : hit.hitstunFrames,
-      hitstopFrames: Math.max(hit.hitstopFrames, ult
-        ? (i === source.hitboxes.length-1 ? 10 : 5)
-        : (source.hitboxes.length > 1 ? 3 : 4)),
-    })),
+    hitboxes: source.hitboxes.map((hit,i) => {
+      // 在 78% 普攻基准上统一再降至 90%（强化普攻同样降至 90%），奥义保持 100% 不变
+      const baseDamage = normalChain ? Math.max(1, Math.round((hit.damage * 78) / 100)) : hit.damage;
+      return {
+        ...window(hit),
+        damage: !ult ? scale90(baseDamage) : hit.damage,
+        hitstunFrames: normalChain
+          ? hit.hitstunFrames + 26
+          : ult
+            ? Math.round(hit.hitstunFrames * ultHitstunMult)
+            : hit.hitstunFrames,
+        hitstopFrames: Math.max(hit.hitstopFrames, ult
+          ? (i === source.hitboxes.length-1 ? 10 : 5)
+          : (source.hitboxes.length > 1 ? 3 : 4)),
+      };
+    }),
   };
   if (!ult && source.cancelWindow) {
     // Launchers and knockdown hits have a fixed catch window before the opponent recovers.
@@ -135,7 +147,12 @@ export function pacedAttack(source: MoveDef, customUltScale?: number): MoveDef {
       (steering.endFrame - steering.startFrame + 1);
     move.steerable = {...steering, speedX: steering.speedX * ratio, speedZ: steering.speedZ * ratio};
   }
-  if (source.projectiles) move.projectiles = source.projectiles.map(timed);
+  if (source.projectiles) {
+    move.projectiles = source.projectiles.map(p => ({
+      ...timed(p),
+      damage: !ult ? scale90(p.damage) : p.damage,
+    }));
+  }
   if (source.spawnMinions) move.spawnMinions = source.spawnMinions.map(timed);
   if (source.spawnHazard) move.spawnHazard = timed(source.spawnHazard);
   // Only anchor contact boundaries. Interpolating every rounded tick causes alternating speeds.

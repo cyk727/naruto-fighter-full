@@ -310,9 +310,17 @@ function choose(side:number,id:string){
 }
 function showCard(id:string,button:HTMLButtonElement){
   const c=getFighterSkillCard(id);
-  skillCard.innerHTML='<header><strong>'+getNinjaConfig(id).name+'</strong>　'+c.roleTag+'　'+formatDifficultyStars(c.difficulty)+
+  const rowClasses=['row-normal','row-s1','row-s2','row-ult','row-tip'];
+  const rowLabels=['普攻','一技','二技','奥义','联动'];
+  skillCard.innerHTML=
+    '<header><div class="card-title-wrap"><strong>'+getNinjaConfig(id).name+'</strong>'+
+    '<span class="card-role">'+c.roleTag+'</span>'+
+    '<span class="card-stars">'+formatDifficultyStars(c.difficulty)+'</span></div>'+
     '<button aria-label="关闭技能速查">关闭 ×</button></header>'+
-    [c.normal,c.skill1,c.skill2,c.skill3,chains[id]?.tip??c.tip].map((text,i)=>'<p><b>'+['普攻','一技','二技','奥义','联动'][i]+'</b>'+text.replace(/^(?:[123]技·|[345]A：)/,'')+'</p>').join('');
+    '<div class="card-rows">'+
+    [c.normal,c.skill1,c.skill2,c.skill3,chains[id]?.tip??c.tip].map((text,i)=>
+      '<p class="'+rowClasses[i]+'"><b>'+rowLabels[i]+'</b><span>'+text.replace(/^(?:[123]技·|[345]A：)/,'')+'</span></p>'
+    ).join('')+'</div>';
   skillCard.hidden=false;
   skillCard.scrollTop=0;
   for(const node of rosterModal.querySelectorAll<HTMLElement>('.select-top,article,.deck'))node.inert=true;
@@ -939,12 +947,24 @@ function loop(now: number): void {
       ['完美格挡 / 替身', s1.perfectGuards + s1.substitutionsUsed, s2.perfectGuards + s2.substitutionsUsed],
     ];
     resultStatsGrid.innerHTML = rows
-      .map(
-        ([label, v1, v2]) =>
+      .map(([label, v1, v2]) => {
+        const total = Math.max(1, v1 + v2);
+        const p1Pct = v1 === 0 && v2 === 0 ? 50 : Math.round((v1 / total) * 100);
+        const p2Pct = 100 - p1Pct;
+        return (
+          `<div class="stat-row">` +
+          `<div class="stat-values">` +
           `<span class="stat-p1${v1 >= v2 && v1 > 0 ? ' stat-win' : ''}">${v1}</span>` +
           `<span class="stat-label">${label}</span>` +
-          `<span class="stat-p2${v2 >= v1 && v2 > 0 ? ' stat-win' : ''}">${v2}</span>`
-      )
+          `<span class="stat-p2${v2 >= v1 && v2 > 0 ? ' stat-win' : ''}">${v2}</span>` +
+          `</div>` +
+          `<div class="stat-bar">` +
+          `<i class="stat-fill-p1" style="width:${p1Pct}%"></i>` +
+          `<i class="stat-fill-p2" style="width:${p2Pct}%"></i>` +
+          `</div>` +
+          `</div>`
+        );
+      })
       .join('');
   } else if (world.winnerSlot === null && resultShown) {
     resultShown = false;

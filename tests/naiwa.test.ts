@@ -75,7 +75,7 @@ describe('Naiwa',()=>{
       stepWorld(w,{p1:0,p2:B.SKILL2},[frog,ck])
       for(let i=0;i<12;i++)stepWorld(w,{p1:i===8?B.SKILL1:0,p2:0},[frog,ck])
       for(let i=0;i<10;i++)stepWorld(w,{p1:0,p2:0},[frog,ck])
-      expect(b.maxHp-b.hp).toBe(800)
+      expect(b.maxHp-b.hp).toBe(720)
       expect(b.state).toBe('HITSTUN')
       expect(b.hitstunFrames).toBeGreaterThan(0)
     }

@@ -121,7 +121,7 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           width: 96,
           height: 92,
           zHalfWidth: 36,
-          damage: 755,
+          damage: 680,
           hitstunFrames: 28,
           hitstopFrames: 6,
           knockbackX: 4.8,
