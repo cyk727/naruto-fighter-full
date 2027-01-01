@@ -20,13 +20,18 @@ import { WAIGUA_PUPPY_CONFIG } from '../src/content/fighters/waiguaPuppy';
 import { WANZI_PUPPY_CONFIG } from '../src/content/fighters/wanziPuppy';
 import {
   AI_DIFFICULTY_LIST,
+  GRAVITY_FP,
   PROTECTION_DAMAGE_THRESHOLD,
   SCROLL_LIST,
   SUB_COOLDOWN_FRAMES,
   ULTIMATE_PROTECTION_DAMAGE_THRESHOLD,
+  YELLOW_PROTECTION_DAMAGE_PCT,
+  YELLOW_PROTECTION_DAMAGE_THRESHOLD,
+  YELLOW_PROTECTION_EXTRA_GRAVITY_FP,
   computeAiInput,
   computeWorldHash,
   createInitialWorld,
+  stepFighterPhysics,
   stepWorld,
   toFp,
   InputBit,
@@ -193,6 +198,77 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(comboHits).toBe(3);
     expect(comboUlt.fighters[1].comboDamage).toBeGreaterThanOrEqual(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD);
     expect(comboUlt.fighters[1].comboDamage).toBeLessThan(6000 + 6300);
+  });
+
+  it('applies yellow protection (4200): 10% non-ult mitigation, ult ignores it, extra gravity & no ground bounce', () => {
+    const maodie = getNinjaConfig('maodie');
+    const pair: [NinjaConfig, NinjaConfig] = [maodie, GOUDIE_PUPPY_CONFIG];
+
+    // 1) 黄保期间非奥义受击减伤 10%（2277 * 90% = 2049）
+    const skillWorld = createInitialWorld(pair[0], pair[1]);
+    skillWorld.fighters[0].x = toFp(420);
+    skillWorld.fighters[1].x = toFp(500);
+    skillWorld.fighters[1].comboCount = 4;
+    skillWorld.fighters[1].comboDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
+    skillWorld.fighters[1].state = 'HITSTUN';
+    skillWorld.fighters[1].hitstunFrames = 30;
+    const hpBeforeSkill = skillWorld.fighters[1].hp;
+    stepWorld(skillWorld, { p1: InputBit.SKILL1, p2: InputBit.NONE }, pair);
+    for (let i = 0; i < 20; i++) {
+      stepWorld(skillWorld, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+    }
+    expect(hpBeforeSkill - skillWorld.fighters[1].hp).toBe(
+      Math.trunc((2277 * YELLOW_PROTECTION_DAMAGE_PCT) / 100)
+    );
+
+    // 2) 奥义无视黄保减伤（首段保持满伤 1040）
+    const ultWorld = createInitialWorld(pair[0], pair[1]);
+    ultWorld.fighters[0].x = toFp(420);
+    ultWorld.fighters[1].x = toFp(500);
+    ultWorld.fighters[0].chakra = 4;
+    ultWorld.fighters[1].comboCount = 4;
+    ultWorld.fighters[1].comboDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
+    ultWorld.fighters[1].state = 'HITSTUN';
+    ultWorld.fighters[1].hitstunFrames = 30;
+    let firstUltHitDamage = 0;
+    stepWorld(ultWorld, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, pair);
+    for (let i = 0; i < 25 && firstUltHitDamage === 0; i++) {
+      stepWorld(ultWorld, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      for (const e of ultWorld.events) {
+        if (e.type === 'HIT' && e.defenderSlot === 1) {
+          firstUltHitDamage = e.damage;
+          break;
+        }
+      }
+    }
+    expect(firstUltHitDamage).toBe(1040);
+
+    // 3) 黄保加重浮空重力 & 落地取消弹地直接倒地
+    const normalFall = createInitialWorld(pair[0], pair[1]);
+    const yellowFall = createInitialWorld(pair[0], pair[1]);
+    for (const w of [normalFall, yellowFall]) {
+      w.fighters[1].state = 'AIRBORNE';
+      w.fighters[1].y = toFp(200);
+      w.fighters[1].vy = 0;
+      w.fighters[1].airHitsTaken = 0;
+    }
+    yellowFall.fighters[1].comboDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
+    stepFighterPhysics(normalFall.fighters[1]);
+    stepFighterPhysics(yellowFall.fighters[1]);
+    expect(normalFall.fighters[1].vy).toBe(-GRAVITY_FP);
+    expect(yellowFall.fighters[1].vy).toBe(-(GRAVITY_FP + YELLOW_PROTECTION_EXTRA_GRAVITY_FP));
+
+    // 高速砸地：普通状态弹地维持 AIRBORNE，黄保状态直接 KNOCKDOWN 不弹地
+    normalFall.fighters[1].y = 100;
+    normalFall.fighters[1].vy = -1200;
+    yellowFall.fighters[1].y = 100;
+    yellowFall.fighters[1].vy = -1200;
+    stepFighterPhysics(normalFall.fighters[1]);
+    stepFighterPhysics(yellowFall.fighters[1]);
+    expect(normalFall.fighters[1].state).toBe('AIRBORNE');
+    expect(normalFall.fighters[1].vy).toBeGreaterThan(0);
+    expect(yellowFall.fighters[1].state).toBe('KNOCKDOWN');
+    expect(yellowFall.fighters[1].vy).toBe(0);
   });
 
   it('supports LockstepDriver snapshot rollback & deterministic resimulation', () => {

@@ -14,6 +14,8 @@ import {
   ROUND_TRANSITION_FRAMES,
   toFp,
   ULTIMATE_PROTECTION_DAMAGE_THRESHOLD,
+  YELLOW_PROTECTION_DAMAGE_PCT,
+  YELLOW_PROTECTION_DAMAGE_THRESHOLD,
 } from './constants';
 import { boxesOverlap3D, clampInt } from './physics';
 import type {
@@ -456,11 +458,18 @@ function applyHitToDefender(
         ? false
         : hasSuperArmor(defender, defenderConfig);
 
-  // 全额伤害结算（移除连击伤害衰减；保留霸体减伤、太子护盾减伤、红眼/觉醒增伤与牢大双强化叠加增伤）
+  // 全额伤害结算（无逐 Hit 线性衰减；保留黄保阶段 10% 减伤[奥义无视]、霸体减伤、太子护盾减伤、红眼/觉醒增伤与牢大双强化叠加增伤）
   // 镜影分身追加斩（echoOnly）不计入红保连击计数，避免分身白送对手红保
   const echoNoScale = Boolean(payload.echoOnly);
   const nextCombo = (armored || echoNoScale) ? defender.comboCount : defender.comboCount + 1;
   const armorPct = armored ? 75 : 100;
+  const yellowDefPct =
+    !armored &&
+    !payload.isUltimate &&
+    !echoNoScale &&
+    defender.comboDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD
+      ? YELLOW_PROTECTION_DAMAGE_PCT
+      : 100;
   const princeDefPct = defender.prince && defender.prince.defenseFrames > 0 ? PRINCE_DEFENSE_TAKEN_PCT : 100;
   const berserkPct = attacker.berserkFrames > 0 ? BERSERK_DAMAGE_PCT : 100;
   const stackPct =
@@ -474,7 +483,9 @@ function applyHitToDefender(
     preDefHp * 100 < defender.maxHp * payload.executeBelowPct;
   const finalDamage = execute ? defender.hp : Math.max(
     1,
-    Math.trunc((payload.damage * armorPct * princeDefPct * berserkPct * stackPct) / 100000000)
+    Math.trunc(
+      (payload.damage * armorPct * yellowDefPct * princeDefPct * berserkPct * stackPct) / 10000000000
+    )
   );
 
   if(execute && attacker.jingen)attacker.jingen.executionAt=world.frame;

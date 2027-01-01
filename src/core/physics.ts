@@ -8,6 +8,8 @@ import {
   GROUND_FRICTION_PCT,
   KNOCKDOWN_BASE_FRAMES,
   PROTECTION_FALL_GRAVITY_FP,
+  YELLOW_PROTECTION_DAMAGE_THRESHOLD,
+  YELLOW_PROTECTION_EXTRA_GRAVITY_FP,
 } from './constants';
 import type { Box3D, FighterEntity } from './types';
 
@@ -49,11 +51,15 @@ export function stepFighterPhysics(fighter: FighterEntity): void {
 
   // 垂直浮空物理
   if (fighter.y > 0 || fighter.vy !== 0) {
+    const yellowProtected =
+      !fighter.protectionActive && fighter.comboDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD;
     let gravity = GRAVITY_FP;
     if (fighter.state === 'AIRBORNE') {
       gravity = fighter.protectionActive
         ? PROTECTION_FALL_GRAVITY_FP
-        : GRAVITY_FP + fighter.airHitsTaken * AIR_COMBO_EXTRA_GRAVITY_FP;
+        : GRAVITY_FP +
+          fighter.airHitsTaken * AIR_COMBO_EXTRA_GRAVITY_FP +
+          (yellowProtected ? YELLOW_PROTECTION_EXTRA_GRAVITY_FP : 0);
     }
 
     fighter.y += fighter.vy;
@@ -63,8 +69,8 @@ export function stepFighterPhysics(fighter: FighterEntity): void {
     if (fighter.y <= 0) {
       fighter.y = 0;
       if (fighter.state === 'AIRBORNE') {
-        // 首次高速砸地可产生微小弹地效果（未红保时）
-        if (!fighter.protectionActive && fighter.vy < -900) {
+        // 首次高速砸地可产生微小弹地效果（未进入黄保/红保时）
+        if (!fighter.protectionActive && !yellowProtected && fighter.vy < -900) {
           fighter.vy = Math.trunc(-fighter.vy / 4);
         } else {
           fighter.vy = 0;

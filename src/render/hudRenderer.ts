@@ -1,5 +1,12 @@
 import { outbound } from '../core/basketball';
-import { FIXED_FPS, MAX_CHAKRA, OPENING_FRAMES, SUB_CHAKRA_COST } from '../core/constants';
+import {
+  FIXED_FPS,
+  MAX_CHAKRA,
+  OPENING_FRAMES,
+  RED_PROTECTION_WARN_DAMAGE_THRESHOLD,
+  SUB_CHAKRA_COST,
+  YELLOW_PROTECTION_DAMAGE_THRESHOLD,
+} from '../core/constants';
 import { readyLink } from '../core/skillChains';
 import { reachableDagger } from '../core/dagger';
 import { getScrollDef } from '../core/scrolls';
@@ -166,17 +173,37 @@ function drawPlayerBar(
   ctx.restore();
 
   const isThunderAwaken = config.id === 'sikong_thunder' && fighter.berserkFrames > 0;
-  ctx.strokeStyle =
-    isThunderAwaken
-      ? '#38bdf8'
-      : fighter.berserkFrames > 0
-        ? '#ef4444'
-        : fighter.empoweredBasicFrames > 0
-          ? '#facc15'
-          : fighter.slot === 0
-            ? '#f97316'
-            : '#38bdf8';
-  ctx.lineWidth = fighter.berserkFrames > 0 ? 3 : 2.5;
+  const isRedProt =
+    fighter.protectionActive || fighter.comboDamage >= RED_PROTECTION_WARN_DAMAGE_THRESHOLD;
+  const isYellowProt =
+    !isRedProt && fighter.comboDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD;
+
+  // 火影式头像框黄保/红保闪烁预警光圈（零 shadowBlur，120Hz 轻量绘制）
+  if (isRedProt || isYellowProt) {
+    const pulse = 0.55 + 0.45 * Math.sin(world.frame * (isRedProt ? 0.34 : 0.22));
+    ctx.strokeStyle = isRedProt
+      ? `rgba(239, 68, 68, ${(0.35 + pulse * 0.55).toFixed(2)})`
+      : `rgba(250, 204, 21, ${(0.32 + pulse * 0.52).toFixed(2)})`;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.roundRect(avatarX - 3, avatarY - 3, avatarSize + 6, avatarSize + 6, 12);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = isRedProt
+    ? '#ef4444'
+    : isYellowProt
+      ? '#facc15'
+      : isThunderAwaken
+        ? '#38bdf8'
+        : fighter.berserkFrames > 0
+          ? '#ef4444'
+          : fighter.empoweredBasicFrames > 0
+            ? '#facc15'
+            : fighter.slot === 0
+              ? '#f97316'
+              : '#38bdf8';
+  ctx.lineWidth = isRedProt || isYellowProt || fighter.berserkFrames > 0 ? 3 : 2.5;
   ctx.beginPath();
   ctx.roundRect(avatarX, avatarY, avatarSize, avatarSize, 10);
   ctx.stroke();
@@ -453,11 +480,27 @@ export function renderHud(
   // 连击大字
   const p2Combo = world.fighters[1].comboCount;
   if (p2Combo >= 2) {
-    drawComboBanner(ctx, 44, 130, p2Combo, world.fighters[1].protectionActive, 'left');
+    drawComboBanner(
+      ctx,
+      44,
+      130,
+      p2Combo,
+      world.fighters[1].protectionActive,
+      world.fighters[1].comboDamage,
+      'left'
+    );
   }
   const p1Combo = world.fighters[0].comboCount;
   if (p1Combo >= 2) {
-    drawComboBanner(ctx, canvasWidth - 44, 130, p1Combo, world.fighters[0].protectionActive, 'right');
+    drawComboBanner(
+      ctx,
+      canvasWidth - 44,
+      130,
+      p1Combo,
+      world.fighters[0].protectionActive,
+      world.fighters[0].comboDamage,
+      'right'
+    );
   }
 
   // 右下角实时刷新率徽标（120Hz 高刷屏自动亮绿显标）
@@ -496,8 +539,11 @@ function drawComboBanner(
   y: number,
   hits: number,
   protection: boolean,
+  comboDamage: number,
   align: 'left' | 'right'
 ): void {
+  const redWarn = !protection && comboDamage >= RED_PROTECTION_WARN_DAMAGE_THRESHOLD;
+  const yellowProt = !protection && !redWarn && comboDamage >= YELLOW_PROTECTION_DAMAGE_THRESHOLD;
   ctx.save();
   ctx.textAlign = align;
   ctx.font = '900 34px "Segoe UI", sans-serif';
@@ -505,13 +551,13 @@ function drawComboBanner(
   ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
   const label = `${hits} HIT`;
   ctx.strokeText(label, x, y);
-  ctx.fillStyle = protection ? '#f87171' : '#facc15';
+  ctx.fillStyle = protection || redWarn ? '#f87171' : '#facc15';
   ctx.fillText(label, x, y);
 
-  if (protection) {
+  if (protection || redWarn || yellowProt) {
     ctx.font = 'bold 13px "Microsoft YaHei", sans-serif';
-    ctx.fillStyle = '#fca5a5';
-    ctx.fillText('红保触发', x, y + 18);
+    ctx.fillStyle = protection || redWarn ? '#fca5a5' : '#fde047';
+    ctx.fillText(protection ? '红保触发' : redWarn ? '临近红保' : '黄保减伤', x, y + 18);
   }
   ctx.restore();
 }
