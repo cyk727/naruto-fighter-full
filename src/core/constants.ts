@@ -56,13 +56,13 @@ export const WAKEUP_FRAMES = 18;
 /** 起身保护无敌总帧数：18 帧起身硬直 + 66 帧（1.1 秒）可自由走位无敌，足够倒地一方彻底拉开安全距离 */
 export const WAKEUP_INVULN_FRAMES = 84;
 
-/** 黄/红保（防无限连保护）阈值：适配 20000 基准血量，4200 进入黄保（去弹地+加重力+非奥义10%减伤），6600 触发红保 */
-export const YELLOW_PROTECTION_DAMAGE_THRESHOLD = 4200; // 单套连击累计掉血 4200 进入黄保
+/** 黄/红保（防无限连保护）阈值：适配 20000 基准血量，5400 进入黄保（去弹地+加重力+非奥义10%减伤），8400 触发红保 */
+export const YELLOW_PROTECTION_DAMAGE_THRESHOLD = 5400; // 单套连击累计掉血 5400 进入黄保
 export const YELLOW_PROTECTION_EXTRA_GRAVITY_FP = 28; // 黄保浮空额外加重下坠重力
 export const YELLOW_PROTECTION_DAMAGE_PCT = 90; // 黄保阶段非奥义受击 10% 减伤（奥义无视黄保减伤）
-export const RED_PROTECTION_WARN_DAMAGE_THRESHOLD = 5600; // 临近红保（约 85%）头像红光预警阈值
-export const PROTECTION_DAMAGE_THRESHOLD = 6600; // 单套连击累计掉血 6600 触发红保
-/** 大招期间累计总伤害达到红保阈值的 140%（超过红保 40%，即 9240）时直接触发红保，防止卡红保接满伤奥义秒杀 */
+export const RED_PROTECTION_WARN_DAMAGE_THRESHOLD = 7100; // 临近红保（约 85%）头像红光预警阈值
+export const PROTECTION_DAMAGE_THRESHOLD = 8400; // 单套连击累计掉血 8400 触发红保
+/** 大招期间累计总伤害达到红保阈值的 140%（超过红保 40%，即 11760）时直接触发红保，防止卡红保接满伤奥义秒杀 */
 export const ULTIMATE_PROTECTION_DAMAGE_THRESHOLD = Math.trunc(
   (PROTECTION_DAMAGE_THRESHOLD * 140) / 100
 );

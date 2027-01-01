@@ -150,14 +150,15 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(world.fighters[1].invulnFrames).toBeGreaterThan(0);
   });
 
-  it('triggers red protection during ultimate once total combo damage reaches 140% of threshold (9240)', () => {
-    expect(PROTECTION_DAMAGE_THRESHOLD).toBe(6600);
-    expect(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD).toBe(9240);
+  it('triggers red protection during ultimate once total combo damage reaches 140% of threshold (11760)', () => {
+    expect(PROTECTION_DAMAGE_THRESHOLD).toBe(8400);
+    expect(YELLOW_PROTECTION_DAMAGE_THRESHOLD).toBe(5400);
+    expect(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD).toBe(11760);
 
     const maodie = getNinjaConfig('maodie');
     const pair: [NinjaConfig, NinjaConfig] = [maodie, GOUDIE_PUPPY_CONFIG];
 
-    // 裸大（总伤 ~6300 < 9240）应打满 4 段且不触发红保
+    // 裸大（总伤 ~6300 < 11760）应打满 4 段且不触发红保
     const solo = createInitialWorld(pair[0], pair[1]);
     solo.fighters[0].x = toFp(420);
     solo.fighters[1].x = toFp(500);
@@ -175,13 +176,13 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(soloHits).toBe(4);
     expect(soloProtected).toBe(false);
 
-    // 卡红保接大（开大前已有 6000 连击伤害）：第 3 段累计 9580 >= 9240 立刻触发红保，第 4 段（2720）被无敌挡掉
+    // 卡红保接大（开大前已有 8200 连击伤害）：第 3 段累计 11780 >= 11760 立刻触发红保，第 4 段（2720）被无敌挡掉
     const comboUlt = createInitialWorld(pair[0], pair[1]);
     comboUlt.fighters[0].x = toFp(420);
     comboUlt.fighters[1].x = toFp(500);
     comboUlt.fighters[0].chakra = 4;
     comboUlt.fighters[1].comboCount = 6;
-    comboUlt.fighters[1].comboDamage = 6000;
+    comboUlt.fighters[1].comboDamage = 8200;
     comboUlt.fighters[1].state = 'HITSTUN';
     comboUlt.fighters[1].hitstunFrames = 30;
     let comboHits = 0;
@@ -197,10 +198,10 @@ describe('2.5D Deterministic Fighting Core', () => {
     expect(comboProtected).toBe(true);
     expect(comboHits).toBe(3);
     expect(comboUlt.fighters[1].comboDamage).toBeGreaterThanOrEqual(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD);
-    expect(comboUlt.fighters[1].comboDamage).toBeLessThan(6000 + 6300);
+    expect(comboUlt.fighters[1].comboDamage).toBeLessThan(8200 + 6300);
   });
 
-  it('applies yellow protection (4200): 10% non-ult mitigation, ult ignores it, extra gravity & no ground bounce', () => {
+  it('applies yellow protection (5400): 10% non-ult mitigation, ult ignores it, extra gravity & no ground bounce', () => {
     const maodie = getNinjaConfig('maodie');
     const pair: [NinjaConfig, NinjaConfig] = [maodie, GOUDIE_PUPPY_CONFIG];
 
