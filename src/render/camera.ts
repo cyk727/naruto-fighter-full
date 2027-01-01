@@ -48,7 +48,7 @@ export class Camera25D {
       } else if (ev.type === 'SCROLL_CAST') {
         this.triggerShake(8, 5.5);
       } else if (ev.type === 'ULTIMATE_CAST') {
-        this.ultimateFlashFrames = 76;
+        this.ultimateFlashFrames = 260;
         this.ultimateBannerText = ev.moveName;
         this.ultimateCasterSlot = ev.slot;
         this.triggerShake(8, 5.5);

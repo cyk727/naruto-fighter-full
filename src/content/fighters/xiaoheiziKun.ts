@@ -312,13 +312,13 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           hitstunFrames: 32,
           hitstopFrames: 3,
           knockbackX: 2,
-          launchY: 12,
+          launchY: 16.5,
           hitsGrounded: true,
           chakraGain: 0,
         },
         {
           id:'kun_dunk', startFrame:47, endFrame:51,
-          offsetX:70, offsetY:0, width:300, height:200, zHalfWidth:118,
+          offsetX:70, offsetY:0, width:300, height:240, zHalfWidth:118,
           damage:1240, hitstunFrames:36, hitstopFrames:8,
           knockbackX:5, launchY:0,
           hitsGrounded: true,
@@ -326,6 +326,6 @@ export const XIAOHEIZI_KUN_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }),
+    }, 3.1),
   },
 };

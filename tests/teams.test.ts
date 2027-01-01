@@ -33,7 +33,7 @@ describe('Team rounds',()=>{
     for(let i=0;i<180;i++)s.tick(0,0)
     w.fighters[0].chakra=4
     s.tick(InputBit.ULTIMATE,0)
-    for(let i=0;i<70;i++)s.tick(0,0)
+    for(let i=0;i<75;i++)s.tick(0,0)
     expect(w.minions.length).toBe(3)
     w.fighters[0].hp=w.fighters[0].maxHp
     w.fighters[1].hp=w.fighters[1].maxHp

@@ -337,6 +337,6 @@ export const CK_SWORD_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }),
+    }, 2.8),
   },
 };

@@ -32,13 +32,13 @@ describe('泰迪动作衔接', () => {
       hero.chakra = 4;
       foe.x = hero.x + 10000;
       const hits = [];
-      for (let tick = 0; tick < 170; tick++) {
+      for (let tick = 0; tick < 250; tick++) {
         stepWorld(world, { p1: tick === 0 ? InputBit.ULTIMATE : 0, p2: 0 }, pair);
         for (const event of world.events) {
           if (event.type === 'HIT') hits.push([tick, event.heavyContact]);
         }
       }
-      expect(hits, target.id).toEqual([[20,false],[44,false],[69,false],[95,false],[125,true]]);
+      expect(hits, target.id).toEqual([[32,false],[68,false],[104,false],[143,false],[188,true]]);
       expect(hero.currentMove).toBeNull();
     }
   });

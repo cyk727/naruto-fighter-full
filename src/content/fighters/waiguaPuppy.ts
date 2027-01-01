@@ -143,6 +143,6 @@ export const WAIGUA_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }),
+    }, 2.6),
   },
 };

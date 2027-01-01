@@ -536,6 +536,6 @@ export const GOUDIE_ADULT_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }),
+    }, 3.2),
   },
 };

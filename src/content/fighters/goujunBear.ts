@@ -271,6 +271,6 @@ export const GOUJUN_BEAR_CONFIG: NinjaConfig = {
           flankOffsetZ: 20,
         },
       ],
-    }),
+    }, 2.0),
   },
 };

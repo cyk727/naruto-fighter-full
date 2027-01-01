@@ -398,6 +398,6 @@ export const TAIDI_PANDA_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }, 1.42),
+    }, 2.25),
   },
 };

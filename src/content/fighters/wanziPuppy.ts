@@ -161,6 +161,6 @@ export const WANZI_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }),
+    }, 3.0),
   },
 };

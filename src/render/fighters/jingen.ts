@@ -1,4 +1,5 @@
 import { curve, scythePose, mirrorPose } from './duoTiming';
+import { fx } from '../arenaArt';
 import { stridePhase } from '../stride';
 import { WAKEUP_FRAMES } from '../../core/constants';
 import { EXECUTION_TIME } from '../../core/jingen';
@@ -222,6 +223,272 @@ function actor(c:Ctx,sheet:Sheet,flow:Sheet,basic:Sheet,f:FighterEntity,m:MoveDe
   draw({id:ready?1:0,x:0,lift:0,tilt:0,height:1+.012*Math.sin(clock*.079)});
 }
 
+function drawCrescentArc(
+  c:Ctx,x:number,y:number,rx:number,ry:number,rot:number,
+  outer:string,inner:string,alpha:number,flipY=1
+){
+  if(alpha<=0.02)return;
+  c.save();
+  c.translate(x,y);
+  c.rotate(rot);
+  c.scale(1,flipY);
+  c.globalCompositeOperation='lighter';
+  c.globalAlpha*=alpha;
+  // 外层冷月辉光弯月弧
+  c.beginPath();
+  c.moveTo(-rx*.32,-ry*.88);
+  c.quadraticCurveTo(rx*1.12,-ry*.22,rx*.22,ry*.92);
+  c.quadraticCurveTo(rx*.68,-ry*.05,-rx*.32,-ry*.88);
+  c.closePath();
+  c.fillStyle=outer;
+  c.fill();
+  // 中层高能刃弧
+  c.beginPath();
+  c.moveTo(-rx*.18,-ry*.78);
+  c.quadraticCurveTo(rx*.98,-ry*.18,rx*.18,ry*.8);
+  c.quadraticCurveTo(rx*.66,-ry*.04,-rx*.18,-ry*.78);
+  c.closePath();
+  c.fillStyle=inner;
+  c.fill();
+  // 核心白炽刀锋线
+  c.strokeStyle='#ffffff';
+  c.lineWidth=2.6;
+  c.beginPath();
+  c.moveTo(-rx*.1,-ry*.7);
+  c.quadraticCurveTo(rx*.92,-ry*.14,rx*.14,ry*.72);
+  c.stroke();
+  c.restore();
+}
+
+function drawJingenSprite(
+  c:Ctx,sheet:Sheet,flow:Sheet,basic:Sheet,id:number,
+  x:number,lift:number,tilt:number,height=1
+){
+  if(id>=32){
+    if(basic.width)sprite(c,basic,id,x,lift,tilt,height);
+    else sprite(c,sheet,1,x,lift,tilt,height);
+    return;
+  }
+  const extra=id>=16;
+  const ready=extra && flow.width>0;
+  sprite(c,ready?flow:sheet,extra&&!ready?fallback[id-16]:id,x,lift,tilt,height);
+}
+
+// 金根奥义·断月连斩专属演出：镜影双镰交错舞斩 + 空中残月连弧 + 终结金青十字断月！
+function drawJingenUltimate(
+  c:Ctx,sheet:Sheet,flow:Sheet,basic:Sheet,
+  m:MoveDef,t:number,clock:number
+){
+  const hits=m.hitboxes.filter(h=>!h.echoOnly);
+  if(!hits.length)return;
+  const first=hits[0].startFrame;
+  const last=hits[hits.length-1].startFrame;
+  const total=m.totalFrames;
+  const cx=58; // 目标中心相对位置（角色本地坐标系）
+  const clamp=(v:number)=>Math.min(1,Math.max(0,v));
+  const smooth=(v:number)=>{const u=clamp(v);return u*u*(3-2*u);};
+
+  // 1. 地面冷月法阵（全程随斩击脉动，终结时转为金青断月冲击环）
+  const fieldIn=smooth(t/Math.max(6,first*.55));
+  const fieldOut=smooth((total-t)/Math.max(12,(total-last)*.55));
+  const fieldAlpha=fieldIn*fieldOut;
+  if(fieldAlpha>0.02){
+    c.save();
+    c.globalCompositeOperation='lighter';
+    const isFinPhase=t>=last-4;
+    const pulse=1+0.07*Math.sin(t*.28);
+    c.globalAlpha*=fieldAlpha*(isFinPhase?0.78:0.52);
+    c.strokeStyle=isFinPhase?'#fde047':'#38bdf8';
+    c.lineWidth=isFinPhase?2.8:2.0;
+    c.beginPath();
+    c.ellipse(cx,-2,82*pulse,22*pulse,0,0,Math.PI*2);
+    c.stroke();
+    c.strokeStyle='#e0f2fe';
+    c.lineWidth=1.2;
+    c.setLineDash([12,10]);
+    c.beginPath();
+    c.ellipse(cx,-2,62,16,0,0,Math.PI*2);
+    c.stroke();
+    c.setLineDash([]);
+    // 蓄力与起跳时的银青气旋
+    if(t<first){
+      const prep=smooth(t/first);
+      fx(c,14,0,-4,62+prep*56,22+prep*18,(1-prep*.4)*0.75,0);
+      fx(c,17,12,-58,34+prep*38,34+prep*38,Math.sin(prep*Math.PI)*0.95,t*.18);
+    }
+    c.restore();
+  }
+
+  // 2. 计算当前所处斩击段落与动态穿梭位姿（本体 + 镜影分身镜像夹击）
+  let i=0;
+  while(i+1<hits.length && t>=(hits[i].startFrame+hits[i+1].startFrame)/2)i++;
+  const hitStart=hits[i].startFrame;
+  const age=t-hitStart;
+  const isFinal=i===hits.length-1;
+
+  // 各段本体穿梭落点：[x偏移, 滞空高度, 朝向, 镰刀斩击阶段, 斩击倾角]
+  const waypoints:[number,number,number,number,number][]=[
+    [10, 22,  1, 0, -0.35],
+    [96, 44, -1, 1,  0.42],
+    [14, 54,  1, 0, -0.52],
+    [98, 34, -1, 1,  0.28],
+    [28, 62,  1, 2, -0.68],
+    [18, 56,  1, 2,  0.58],
+  ];
+
+  let bodyX=0, bodyLift=0, bodyFace=1;
+  if(t<first){
+    // 蓄力跃起阶段：压低重心后纵身腾空
+    const u=smooth(t/Math.max(1,first));
+    bodyX=waypoints[0][0]*u;
+    bodyLift=waypoints[0][1]*Math.sin(u*Math.PI*0.65);
+    bodyFace=1;
+  }else if(isFinal){
+    // 终结段前先悬停高空蓄力（金青月环聚能），命中瞬间斜向下俯冲贯穿！
+    const prevHit=hits[i-1].startFrame;
+    const chargeU=smooth((t-(prevHit+10))/Math.max(8,last-prevHit-12));
+    const dashU=smooth((t-(last-3))/12);
+    const recoverU=smooth((t-(last+16))/Math.max(12,total-last-18));
+    if(age<0){
+      bodyX=28*(1-chargeU)+12*chargeU;
+      bodyLift=62*(1-chargeU)+74*chargeU;
+      bodyFace=1;
+    }else if(recoverU<=0){
+      bodyX=12+84*dashU;
+      bodyLift=74*(1-dashU)+8*dashU;
+      bodyFace=1;
+    }else{
+      bodyX=96*(1-recoverU)+0*recoverU;
+      bodyLift=8*(1-recoverU);
+      bodyFace=1;
+    }
+  }else{
+    // 1~5 段：在目标左右空中高速瞬步交错穿插
+    const [wx,wy,wf]=waypoints[i];
+    const [px,py]=i===0?[0,10]:[waypoints[i-1][0],waypoints[i-1][1]];
+    const moveU=smooth((age+9)/8);
+    bodyX=px+(wx-px)*moveU;
+    bodyLift=py+(wy-py)*moveU+Math.sin(clamp((age+4)/14)*Math.PI)*7;
+    bodyFace=wf;
+  }
+
+  const stage=waypoints[Math.min(i,waypoints.length-1)][3];
+  // 按慢放奥义节奏舒展挥镰动作（避免瞬切僵直）
+  const animAge=age*0.56;
+  const p=scythePose(stage,animAge);
+  const drawId=t<first-8 ? 24 : (isFinal && age<-3 ? 25 : (isFinal && age>16 ? 1 : swingDrawing(stage,animAge)));
+
+  // 终结段蓄力光环（第 5 刀与第 6 刀之间高空聚月）
+  if(isFinal && age<2 && age>-20){
+    const cu=smooth((age+20)/20);
+    c.save();
+    c.globalCompositeOperation='lighter';
+    c.translate(bodyX,-bodyLift-58);
+    c.strokeStyle='#fde047';
+    c.lineWidth=2.5;
+    c.globalAlpha*=Math.sin(cu*Math.PI)*0.9;
+    c.beginPath();
+    c.arc(0,0,78*(1-cu*0.72),0,Math.PI*2);
+    c.stroke();
+    c.strokeStyle='#7dd3fc';
+    c.lineWidth=2;
+    c.beginPath();
+    c.arc(0,0,52*(1-cu*0.55),0,Math.PI*2);
+    c.stroke();
+    fx(c,17,0,0,38+cu*54,38+cu*54,cu*0.95,clock*0.2);
+    c.restore();
+  }
+
+  // 3. 镜影分身同步夹击（在目标对侧以冰青半透明残影协同挥镰！）
+  if(t>=first-4 && t<=last+22){
+    const ghostX=2*cx-bodyX;
+    const ghostLift=bodyLift+(isFinal?0:((i%2?-8:8)));
+    const ghostFace=-bodyFace;
+    const ghostFade=t>last+8 ? smooth((last+22-t)/14) : 1;
+    c.save();
+    c.translate(ghostX,-ghostLift);
+    c.scale(ghostFace,1);
+    c.globalCompositeOperation='lighter';
+    c.globalAlpha*=0.54*ghostFade;
+    drawJingenSprite(c,sheet,flow,basic,drawId,p.extend*6,Math.max(0,p.lift)*.65,p.lean*.18,1);
+    c.restore();
+  }
+
+  // 4. 本体动作绘制（带高空冷月光晕）
+  c.save();
+  c.translate(bodyX,-bodyLift);
+  c.scale(bodyFace,1);
+  if(t>=first-4 && t<=last+18){
+    c.save();
+    c.globalCompositeOperation='lighter';
+    const aura=c.createRadialGradient(0,-48,6,0,-48,54);
+    aura.addColorStop(0,isFinal?'rgba(253,224,71,0.34)':'rgba(125,211,252,0.32)');
+    aura.addColorStop(1,'rgba(56,189,248,0)');
+    c.fillStyle=aura;
+    c.beginPath();c.arc(0,-48,54,0,Math.PI*2);c.fill();
+    c.restore();
+  }
+  const rise=stage===2?Math.max(0,5-Math.abs(animAge-6)*1.25):0;
+  drawJingenSprite(c,sheet,flow,basic,drawId,p.extend*6,Math.max(0,p.lift)*.7+rise,p.lean*.19,1+Math.min(0,p.lift)*.005);
+  c.restore();
+
+  // 5. 多层残月刀芒与断月终结大十字斩（每段持续 14~22 帧，绝不闪断！）
+  for(let k=0;k<hits.length;k++){
+    const ka=t-hits[k].startFrame;
+    const fin=k===hits.length-1;
+    const span=fin?24:14;
+    if(ka<-3 || ka>span)continue;
+    const u=clamp((ka+3)/(span+3));
+    const fade=Math.sin(Math.pow(u,0.65)*Math.PI);
+    const [,wy,wf,,rot]=waypoints[k];
+    if(!fin){
+      // 本体残月弧 + 对侧镜影回月弧双刀交错
+      const scale=0.92+k*0.07;
+      drawCrescentArc(c,cx-wf*10,-wy-42,68*scale,74*scale,rot+u*0.28,'#0284c7','#7dd3fc',fade*0.92,wf);
+      drawCrescentArc(c,cx+wf*12,-wy-36,56*scale,62*scale,-rot-u*0.24,'#1d4ed8','#bae6fd',fade*0.64,-wf);
+      if(ka>=0 && ka<=9){
+        const sf=1-ka/9;
+        fx(c,17,cx,-wy-42,58*sf+28,58*sf+28,sf*0.95,k*0.9+ka*0.14);
+        fx(c,14,cx,-4,92+ka*7,28+ka*2.2,sf*0.52,0);
+      }
+    }else{
+      // 终结第 6 刀：双镰十字断月绝斩（金白主裂 + 冰青镜影副裂 + 满屏月爆！）
+      const burst=Math.max(0,1-Math.max(0,ka)/span);
+      const grow=smooth((ka+3)/6);
+      c.save();
+      c.globalCompositeOperation='lighter';
+      // 主副双巨型弯月十字弧
+      drawCrescentArc(c,cx,-48,118*grow,112*grow,-0.48,'#f59e0b','#fef08a',fade*0.98,1);
+      drawCrescentArc(c,cx,-48,108*grow,104*grow,0.52,'#0284c7','#7dd3fc',fade*0.86,-1);
+      // 贯通夜空的金白 X 形断月剑痕
+      for(const [ang,col,thick] of [[-0.52,'#fde047',12],[0.52,'#38bdf8',9]] as const){
+        c.save();
+        c.translate(cx,-52);
+        c.rotate(ang);
+        c.globalAlpha*=burst*0.95;
+        const len=175*grow+Math.max(0,ka)*2.4;
+        c.fillStyle=col;
+        c.beginPath();
+        c.moveTo(-len,0);c.lineTo(0,-thick*burst-2);c.lineTo(len,0);c.lineTo(0,thick*burst+2);
+        c.closePath();c.fill();
+        c.fillStyle='#ffffff';
+        c.beginPath();
+        c.moveTo(-len*.88,0);c.lineTo(0,-thick*0.4*burst-1);c.lineTo(len*.88,0);c.lineTo(0,thick*0.4*burst+1);
+        c.closePath();c.fill();
+        c.restore();
+      }
+      // 中心爆裂与地面月震环
+      if(ka>=0){
+        const shock=clamp(ka/18);
+        fx(c,0,cx,-52,135+shock*75,135+shock*75,(1-shock)*0.92,shock*0.6);
+        fx(c,14,cx,-4,135+shock*120,42+shock*34,(1-shock)*0.88,0);
+        fx(c,17,cx,-52,108*(1-shock*0.5),108*(1-shock*0.5),(1-shock)*0.95,ka*0.18);
+      }
+      c.restore();
+    }
+  }
+}
+
 // Idle alpha bounds at 2x: Shiqi 296px, Jingen 229px. Keep the foot origin and sheet aspect.
 const bodyScale = 296 / 229;
 export function drawJingen(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number,interp:number,sheet:Sheet,flow:Sheet,basic:Sheet){
@@ -230,9 +497,9 @@ export function drawJingen(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number
   // Match the standing height of the other human fighters.
   c.scale(bodyScale,bodyScale*.93);
   if(m?.id==='ULTIMATE'){
-    const last=m.hitboxes.at(-1)!.startFrame;
-    const lift=Math.min(1,Math.max(0,(t-10)/8),Math.max(0,(last-t)/7));
-    c.translate(0,-39*lift);
+    drawJingenUltimate(c,sheet,flow,basic,m,t,time+interp);
+    c.restore();
+    return;
   }
   if(m?.id==='SKILL2' && t<15){
     c.save();
@@ -270,37 +537,96 @@ export function drawMirror(c:Ctx,f:FighterEntity,m:MoveDef|undefined,time:number
 }
 
 // Render-only overlay. Match outcome and damage have already been settled.
-export function drawExecution(c:Ctx,t:number,sheet:Sheet){
+export function drawExecution(c:Ctx,rawT:number,sheet:Sheet){
+  const t=rawT*(54/EXECUTION_TIME);
+  const clamp=(v:number)=>Math.min(1,Math.max(0,v));
+  const ease=(v:number)=>1-(1-clamp(v))**3;
   c.save();
-  c.globalAlpha=Math.min(1,(EXECUTION_TIME-t)/9);
-  c.fillStyle='rgba(3,9,25,.88)';c.fillRect(0,0,960,540);
-  c.translate(480,280);
-  const travel=Math.min(1,Math.max(0,(t-9)/13));
+  c.globalAlpha=Math.min(1,(EXECUTION_TIME-rawT)/12);
+  // 深夜冷月天幕
+  const bg=c.createRadialGradient(480,260,30,480,260,540);
+  bg.addColorStop(0,'rgba(12,32,68,0.92)');
+  bg.addColorStop(1,'rgba(2,6,18,0.96)');
+  c.fillStyle=bg;c.fillRect(0,0,960,540);
+  c.translate(480,272);
+
+  // 中央巨型冷月：双镰交错瞬间沿斜线断为两半缓缓错开！
+  const mr=126*ease(t/6);
+  const split=ease((t-14)/14);
+  const cleaveAng=-0.42;
+  const halo=c.createRadialGradient(0,0,mr*0.4,0,0,mr*2.1);
+  halo.addColorStop(0,'rgba(125,211,252,0.42)');
+  halo.addColorStop(0.55,'rgba(56,189,248,0.14)');
+  halo.addColorStop(1,'rgba(14,165,233,0)');
+  c.fillStyle=halo;c.beginPath();c.arc(0,0,mr*2.1,0,Math.PI*2);c.fill();
+
+  for(const side of [-1,1]){
+    c.save();
+    const drift=split*32;
+    c.translate(side*Math.cos(cleaveAng+Math.PI/2)*drift+side*split*10,side*Math.sin(cleaveAng+Math.PI/2)*drift-side*split*6);
+    c.rotate(cleaveAng);
+    c.beginPath();
+    if(side<0)c.rect(-mr*1.5,-mr*1.5,mr*3,mr*1.5);
+    else c.rect(-mr*1.5,0,mr*3,mr*1.5);
+    c.clip();
+    const mg=c.createRadialGradient(-24,-24,8,0,0,mr);
+    mg.addColorStop(0,'#ffffff');
+    mg.addColorStop(0.6,'#e0f2fe');
+    mg.addColorStop(1,'#38bdf8');
+    c.fillStyle=mg;
+    c.beginPath();c.arc(0,0,mr,0,Math.PI*2);c.fill();
+    c.restore();
+  }
+
+  // 本体与青光镜影对向疾驰交错斩月
+  const travel=ease((t-7)/14);
   for(const side of [-1,1]){
     c.save();
     if(side>0)c.globalCompositeOperation='lighter';
-    c.translate(side*(195-380*travel),68);
-    c.scale(-side*1.35,1.35);
-    if(t>=34)c.scale(-1,1);
-    sprite(c,sheet,t<9?2:t<16?8:t<22?10:t<29?11:1,0,0,0);
+    c.translate(side*(240-470*travel),78);
+    c.scale(-side*1.42,1.42);
+    if(t>=32)c.scale(-1,1);
+    sprite(c,sheet,t<8?2:t<15?8:t<22?10:t<29?11:1,0,0,0);
     c.restore();
   }
-  if(t>=10){
+
+  // 金青断月巨裂十字光刃
+  if(t>=9){
     c.save();
-    c.scale(Math.min(1,(t-9)/8),1);
+    const grow=ease((t-9)/7);
+    const fade=1-clamp((t-28)/22)*0.75;
     c.globalCompositeOperation='lighter';
-    for(const side of [-1,1]){
-      c.save();c.scale(1,side);
-      paint(c,'M-302 98 Q-45 -26 306 -128 Q13 -12 -302 98','#50c5ff','#d9ffff',3);
+    c.globalAlpha*=fade;
+    c.scale(grow,1);
+    for(const [sy,fill,edge] of [[1,'#fde047','#ffffff'],[-1,'#38bdf8','#e0f2fe']] as const){
+      c.save();c.scale(1,sy);
+      paint(c,'M-360 124 Q-48 -28 364 -152 Q16 -14 -360 124',fill,edge,3.2);
       c.restore();
     }
+    fx(c,17,0,0,150*fade,150*fade,fade*0.95,t*0.14);
     c.restore();
   }
-  if(t>=20){
-    c.save();const scale=1+Math.max(0,27-t)*.065;c.scale(scale,scale);
-    c.fillStyle='#9c2336';c.beginPath();c.arc(0,0,66,0,Math.PI*2);c.fill();
-    c.font='900 106px KaiTi, STKaiti, serif';c.textAlign='center';c.textBaseline='middle';
-    c.fillStyle='#fff2d1';c.fillText('斩',0,4);c.restore();
+
+  // 朱红鎏金「斩」印重压定格
+  if(t>=19){
+    c.save();
+    const slam=1+Math.max(0,26-t)*0.075;
+    c.scale(slam,slam);
+    const sealGrad=c.createRadialGradient(-16,-16,8,0,0,72);
+    sealGrad.addColorStop(0,'#dc2626');
+    sealGrad.addColorStop(0.7,'#991b1b');
+    sealGrad.addColorStop(1,'#450a0a');
+    c.fillStyle=sealGrad;
+    c.beginPath();c.arc(0,0,70,0,Math.PI*2);c.fill();
+    c.strokeStyle='#fde047';c.lineWidth=3.5;
+    c.beginPath();c.arc(0,0,70,0,Math.PI*2);c.stroke();
+    c.strokeStyle='rgba(254,240,138,0.55)';c.lineWidth=1.5;
+    c.beginPath();c.arc(0,0,62,0,Math.PI*2);c.stroke();
+    c.font='900 108px KaiTi, STKaiti, serif';
+    c.textAlign='center';c.textBaseline='middle';
+    c.lineWidth=5;c.strokeStyle='#2a060d';c.strokeText('斩',0,5);
+    c.fillStyle='#fff6db';c.fillText('斩',0,5);
+    c.restore();
   }
   c.restore();
 }

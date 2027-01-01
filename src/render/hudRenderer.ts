@@ -1119,10 +1119,11 @@ export function renderHud(
   // 连击大字
   const p2Combo = world.fighters[1].comboCount;
   if (p2Combo >= 2) {
+    const leftComboY = status.mode === 'practice' && status.comboStats ? 228 : 146;
     drawComboBanner(
       ctx,
       36,
-      146,
+      leftComboY,
       p2Combo,
       world.fighters[1].protectionActive,
       world.fighters[1].protectionDamage,

@@ -317,6 +317,6 @@ export const NAIWA_FROG_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }),
+    }, 2.7),
   },
 };

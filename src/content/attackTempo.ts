@@ -83,8 +83,8 @@ export function pacedAttack(source: MoveDef, customUltScale?: number): MoveDef {
   const normalChain = !ult && !empowered;
   const contact = source.hitboxes[0]?.startFrame ?? 0;
   // Preserve crisp first press and skill cancels; stretch full normal combo rhythm smoothly at 60/120 Hz.
-  // Extend ULTIMATE duration uniformly (~1.88x authored frames) so damage unfolds dramatically rather than bursting instantly.
-  const scale = ult ? (customUltScale ?? 1.88) : normalChain ? 2.24 : 1.19;
+  // Extend ULTIMATE duration according to each fighter's skill presentation form (default 2.8x, tailored per fighter).
+  const scale = ult ? (customUltScale ?? 2.8) : normalChain ? 2.24 : 1.19;
   // Preserve normal-chain spawn cadence; allow ULTIMATE projectile/summon volleys to stretch uniformly from frame 0.
   const lastSpawn = ult
     ? undefined
@@ -116,7 +116,7 @@ export function pacedAttack(source: MoveDef, customUltScale?: number): MoveDef {
           ? Math.round(hit.hitstunFrames * ultHitstunMult)
           : hit.hitstunFrames,
       hitstopFrames: Math.max(hit.hitstopFrames, ult
-        ? (i === source.hitboxes.length-1 ? 11 : 6)
+        ? (i === source.hitboxes.length-1 ? 14 : 7)
         : (source.hitboxes.length > 1 ? 3 : 4)),
     })),
   };

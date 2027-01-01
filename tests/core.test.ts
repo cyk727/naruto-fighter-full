@@ -171,7 +171,7 @@ describe('2.5D Deterministic Fighting Core', () => {
     let soloHits = 0;
     let soloProtected = false;
     stepWorld(solo, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, pair);
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < 200; i++) {
       stepWorld(solo, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
       for (const e of solo.events) {
         if (e.type === 'HIT' && e.defenderSlot === 1) soloHits += 1;
@@ -190,12 +190,20 @@ describe('2.5D Deterministic Fighting Core', () => {
     comboUlt.fighters[1].comboDamage = 7000;
     comboUlt.fighters[1].protectionDamage = 7000;
     comboUlt.fighters[1].state = 'HITSTUN';
-    comboUlt.fighters[1].hitstunFrames = 30;
+    comboUlt.fighters[1].hitstunFrames = 45;
     let comboHits = 0;
     let comboProtected = false;
+    let peakProtectionDamage = comboUlt.fighters[1].protectionDamage;
+    let peakComboDamage = comboUlt.fighters[1].comboDamage;
     stepWorld(comboUlt, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, pair);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 180; i++) {
       stepWorld(comboUlt, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      if (comboUlt.fighters[1].protectionDamage > peakProtectionDamage) {
+        peakProtectionDamage = comboUlt.fighters[1].protectionDamage;
+      }
+      if (comboUlt.fighters[1].comboDamage > peakComboDamage) {
+        peakComboDamage = comboUlt.fighters[1].comboDamage;
+      }
       for (const e of comboUlt.events) {
         if (e.type === 'HIT' && e.defenderSlot === 1) comboHits += 1;
         if (e.type === 'PROTECTION_TRIGGERED' && e.slot === 1) comboProtected = true;
@@ -203,8 +211,8 @@ describe('2.5D Deterministic Fighting Core', () => {
     }
     expect(comboProtected).toBe(true);
     expect(comboHits).toBe(3);
-    expect(comboUlt.fighters[1].protectionDamage).toBeGreaterThanOrEqual(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD);
-    expect(comboUlt.fighters[1].comboDamage).toBeLessThan(7000 + 5500);
+    expect(peakProtectionDamage).toBeGreaterThanOrEqual(ULTIMATE_PROTECTION_DAMAGE_THRESHOLD);
+    expect(peakComboDamage).toBeLessThan(7000 + 5500);
   });
 
   it('applies yellow protection (4600): 10% non-ult mitigation, ult ignores it, extra gravity & no ground bounce', () => {
@@ -238,10 +246,10 @@ describe('2.5D Deterministic Fighting Core', () => {
     ultWorld.fighters[1].comboDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
     ultWorld.fighters[1].protectionDamage = YELLOW_PROTECTION_DAMAGE_THRESHOLD;
     ultWorld.fighters[1].state = 'HITSTUN';
-    ultWorld.fighters[1].hitstunFrames = 30;
+    ultWorld.fighters[1].hitstunFrames = 50;
     let firstUltHitDamage = 0;
     stepWorld(ultWorld, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, pair);
-    for (let i = 0; i < 25 && firstUltHitDamage === 0; i++) {
+    for (let i = 0; i < 45 && firstUltHitDamage === 0; i++) {
       stepWorld(ultWorld, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
       for (const e of ultWorld.events) {
         if (e.type === 'HIT' && e.defenderSlot === 1) {
@@ -330,11 +338,11 @@ describe('2.5D Deterministic Fighting Core', () => {
     ckWorld.fighters[1].comboDamage = 6800;
     ckWorld.fighters[1].protectionDamage = 6800;
     ckWorld.fighters[1].state = 'HITSTUN';
-    ckWorld.fighters[1].hitstunFrames = 65;
+    ckWorld.fighters[1].hitstunFrames = 90;
     const hpBeforeCkUlt = ckWorld.fighters[1].hp;
     let ckTriggeredRed = false;
     stepWorld(ckWorld, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, ckPair);
-    for (let i = 0; i < 75; i++) {
+    for (let i = 0; i < 105; i++) {
       stepWorld(ckWorld, { p1: InputBit.NONE, p2: InputBit.NONE }, ckPair);
       if (ckWorld.events.some((e) => e.type === 'PROTECTION_TRIGGERED' && e.slot === 1)) {
         ckTriggeredRed = true;
@@ -695,7 +703,7 @@ describe('丸子（小时候）专属战斗机制', () => {
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
     expect(world.fighters[0].chakra).toBe(0);
 
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 170; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
       hits += world.events.filter((e) => e.type === 'HIT').length;
     }
@@ -808,7 +816,7 @@ describe('哈哈（HAHA）专属战斗机制', () => {
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
     expect(world.fighters[0].chakra).toBe(0);
 
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 170; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
     }
     expect(world.fighters[1].hp).toBeLessThan(SHIQI_YOUNG_CONFIG.maxHp - 2200);
@@ -851,7 +859,7 @@ describe('狗爷（GOU YE）专属战斗机制', () => {
     world.fighters[1].z = toFp(120);
 
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 145; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
     }
 
@@ -1078,16 +1086,16 @@ describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 �
   it('伤害性大招以27%(5400)为基准按范围与效果分档（4600~6000），加成性大招（狗爹/牢大）直伤克制并补强觉醒增益，牢大支持双强化普攻叠加增伤', () => {
     const target = GOUDIE_PUPPY_CONFIG; // 20000 基准木桩
     const damageUlts: Array<[NinjaConfig, number, number]> = [
-      [SHIQI_YOUNG_CONFIG, 150, 145],
-      [WAIGUA_PUPPY_CONFIG, 115, 135],
-      [WANZI_PUPPY_CONFIG, 100, 150],
-      [HAHA_PUPPY_CONFIG, 160, 145],
-      [GOUYE_PUPPY_CONFIG, 115, 135],
-      [GOUJUN_BEAR_CONFIG, 140, 180],
-      [NAIWA_FROG_CONFIG, 75, 145],
-      [XIAOHEIZI_KUN_CONFIG, 100, 150],
-      [BOHE_CAT_CONFIG, 160, 160],
-      [TAIDI_PANDA_CONFIG, 100, 165],
+      [SHIQI_YOUNG_CONFIG, 150, 165],
+      [WAIGUA_PUPPY_CONFIG, 115, 190],
+      [WANZI_PUPPY_CONFIG, 100, 230],
+      [HAHA_PUPPY_CONFIG, 160, 200],
+      [GOUYE_PUPPY_CONFIG, 115, 180],
+      [GOUJUN_BEAR_CONFIG, 140, 140],
+      [NAIWA_FROG_CONFIG, 75, 210],
+      [XIAOHEIZI_KUN_CONFIG, 100, 235],
+      [BOHE_CAT_CONFIG, 160, 245],
+      [TAIDI_PANDA_CONFIG, 100, 245],
     ];
     for (const [cfg, dist, frames] of damageUlts) {
       const pair: [NinjaConfig, NinjaConfig] = [cfg, target];
@@ -1106,8 +1114,8 @@ describe('20000 基准血量档位、大招≥22%核验与火影决斗场 3v3 �
 
     // 加成性大招：狗爹（红眼狂暴 11s + 初始霸体 3.5s）与牢大（雷霆觉醒 8.5s + 大招强化普攻 8.5s）
     const buffUlts: Array<[NinjaConfig, number, number]> = [
-      [GOUDIE_PUPPY_CONFIG, 65, 105],
-      [SIKONG_THUNDER_CONFIG, 100, 145],
+      [GOUDIE_PUPPY_CONFIG, 65, 115],
+      [SIKONG_THUNDER_CONFIG, 100, 220],
     ];
     for (const [cfg, dist, frames] of buffUlts) {
       const pair: [NinjaConfig, NinjaConfig] = [cfg, target];
@@ -1274,7 +1282,7 @@ describe('小黑子（练习两年半）专属战斗机制', () => {
 
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
     expect(world.fighters[0].chakra).toBe(0);
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 200; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
     }
 
@@ -1297,7 +1305,7 @@ describe('薄荷（疾风薄荷猫）前冲与龙卷风专属机制', () => {
     world.fighters[0].chakra = 4;
     world.fighters[1].x = world.fighters[0].x + toFp(distance);
     let hits = 0;
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 225; i++) {
       stepWorld(world, { p1: i ? InputBit.NONE : input, p2: InputBit.NONE }, PAIR);
       hits += world.events.filter(event => event.type === 'HIT').length;
     }
@@ -1348,7 +1356,7 @@ describe('薄荷（疾风薄荷猫）前冲与龙卷风专属机制', () => {
 
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
     expect(world.fighters[0].chakra).toBe(0);
-    for (let i = 0; i < 125; i++) {
+    for (let i = 0; i < 200; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
     }
 
@@ -1571,7 +1579,7 @@ describe('牢大（雷霆之王）天雷引强化A与雷霆万钧机制', () => 
     expect(world.fighters[0].chakra).toBe(0);
     expect(world.fighters[0].berserkFrames).toBeGreaterThan(300);
 
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 180; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
     }
 
@@ -1726,7 +1734,7 @@ describe('多地图主场、无限火力 URF、表情轮盘与 3v3 MVP 战绩系
     w.fighters[0].chakra = 4;
     stepWorld(w, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, [p1Team[0], p2Team[0]], getNinjaConfig);
     tracker.consumeFrame(w);
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 185; i++) {
       stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, [p1Team[0], p2Team[0]], getNinjaConfig);
       tracker.consumeFrame(w);
     }
@@ -1796,7 +1804,7 @@ describe('泰迪（竹林熊猫）翠竹困敌、炸气霸体与竹林连斩机�
     stepWorld(world, { p1: InputBit.ULTIMATE, p2: InputBit.NONE }, PAIR);
     expect(world.fighters[0].chakra).toBe(0);
 
-    for (let i = 0; i < 165; i++) {
+    for (let i = 0; i < 245; i++) {
       stepWorld(world, { p1: InputBit.NONE, p2: InputBit.NONE }, PAIR);
     }
 

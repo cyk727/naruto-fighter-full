@@ -27,9 +27,9 @@ function paw(c:C,x:number,y:number,s:number){
 }
 
 // Cinematic accents run on the simulation clock. They never stop control or move hitboxes.
-export function finisher(c:C,w:WorldState,slot:PlayerSlot,cfg:NinjaConfig,cam:number,rawT:number){
+export function finisher(c:C,w:WorldState,slot:PlayerSlot,cfg:NinjaConfig,cam:number,rawT:number,duration=139){
   const f=w.fighters[slot],id=cfg.id,color=palette[id]??'#ffeeac'
-  const t=rawT*(44/75)
+  const t=rawT*(44/Math.max(44,duration))
   const p=t/44
   c.save()
   c.globalAlpha=.62*clamp((44-t)/12)
@@ -145,13 +145,96 @@ export function finisher(c:C,w:WorldState,slot:PlayerSlot,cfg:NinjaConfig,cam:nu
       const a=j*2.4,x=115+Math.cos(a)*l*.6,y=-(j%5+2)*35*Math.sin(Math.PI*clamp((t-10-j*.4)/30))
       polygon(c,[x-10,y,x+3,y-24,x+13,y-9,x+2,y+7])
     }
+  }else if(id==='jingen'){
+    // 金根奥义·断月连斩专属天幕：银青满月升空、多段月痕斩裂，终结段一镰将满月斜斩为两半！
+    const ult=cfg.moves.ULTIMATE
+    const inUlt=f.state==='ATTACK' && f.currentMove==='ULTIMATE'
+    const jf=inUlt ? f.stateFrame : rawT
+    const lastHit=ult.hitboxes.at(-1)?.startFrame ?? 139
+    const mx=76,my=-148+26*(1-ease(jf/22))
+    const mr=88*ease(jf/18)
+    const split=ease((jf-lastHit)/26)
+    const cleaveAng=-0.52
+    // 满月外晕与星尘光环
+    const halo=c.createRadialGradient(mx,my,mr*.35,mx,my,mr*2.15)
+    halo.addColorStop(0,'rgba(186,230,253,0.48)')
+    halo.addColorStop(0.5,'rgba(56,189,248,0.18)')
+    halo.addColorStop(1,'rgba(14,165,233,0)')
+    c.fillStyle=halo
+    c.beginPath();c.arc(mx,my,mr*2.15,0,tau);c.fill()
+    // 旋转月轮符环
+    c.save();c.translate(mx,my);c.rotate(jf*.018)
+    c.strokeStyle='rgba(125,211,252,0.55)';c.lineWidth=2
+    c.setLineDash([16,12])
+    c.beginPath();c.arc(0,0,mr*1.26,0,tau);c.stroke()
+    c.setLineDash([])
+    c.restore()
+    // 两半满月：前 5 刀合为整月，第 6 刀命中瞬间沿斜线裂开缓缓错位！
+    for(const side of [-1,1]){
+      c.save()
+      c.translate(mx,my)
+      const drift=split*26
+      c.translate(side*Math.cos(cleaveAng+Math.PI/2)*drift+side*split*9,side*Math.sin(cleaveAng+Math.PI/2)*drift-side*split*6)
+      c.rotate(cleaveAng)
+      c.beginPath()
+      if(side<0)c.rect(-mr*1.5,-mr*1.5,mr*3,mr*1.5)
+      else c.rect(-mr*1.5,0,mr*3,mr*1.5)
+      c.clip()
+      const mg=c.createRadialGradient(-mr*.2,-mr*.2,4,0,0,mr)
+      mg.addColorStop(0,'#ffffff')
+      mg.addColorStop(0.55,'#dbeafe')
+      mg.addColorStop(0.88,'#7dd3fc')
+      mg.addColorStop(1,'#38bdf8')
+      c.fillStyle=mg
+      c.beginPath();c.arc(0,0,mr,0,tau);c.fill()
+      c.restore()
+    }
+    // 前 5 段连斩精确对齐命中帧，在月面与夜空留下交叉青白月痕
+    for(let i=0;i<ult.hitboxes.length-1;i++){
+      const u=clamp((jf-ult.hitboxes[i].startFrame)/22)
+      if(u<=0||u>=1)continue
+      c.save()
+      c.translate(mx+(i%2?14:-14),my+56+(i-2)*16)
+      c.rotate((i%2?-0.55:0.48)+(i-2)*0.12)
+      c.globalAlpha*=Math.sin(Math.PI*u)
+      c.fillStyle=i%2?'#bae6fd':'#38bdf8'
+      const len=138+u*78
+      polygon(c,[-len,0,0,-5.5*(1-u*.4),len,0,0,5.5*(1-u*.4)])
+      c.fillStyle='#ffffff'
+      polygon(c,[-len*.8,0,0,-2.4,len*.8,0,0,2.4])
+      c.restore()
+    }
+    // 终结段第 6 刀：金白断月巨裂光刃横贯满月！
+    if(split>0){
+      const flash=Math.sin(Math.PI*clamp((jf-lastHit)/30))
+      c.save()
+      c.translate(mx,my);c.rotate(cleaveAng)
+      c.globalAlpha*=Math.max(0.28,flash)
+      c.fillStyle='#fde047'
+      const span=268*ease((jf-lastHit)/10)
+      polygon(c,[-span,0,0,-15*flash-3,span,0,0,15*flash+3])
+      c.fillStyle='#ffffff'
+      polygon(c,[-span*.92,0,0,-5.5*flash-1.5,span*.92,0,0,5.5*flash+1.5])
+      c.restore()
+      for(let k=0;k<12;k++){
+        const a=cleaveAng+(k-5.5)*0.26
+        const d=28+split*(102+(k%4)*34)
+        c.save()
+        c.translate(mx+Math.cos(a)*d,my+Math.sin(a)*d)
+        c.rotate(a)
+        c.globalAlpha*=(1-split*.72)
+        c.fillStyle=k%3===0?'#fde047':'#e0f2fe'
+        polygon(c,[-12,0,0,-3.5,12,0,0,3.5])
+        c.restore()
+      }
+    }
   }
   c.restore()
 }
 
 export function cutIn(c:C,cfg:NinjaConfig,rawT:number,slot:PlayerSlot){
-  if(rawT>=44)return
-  const t=rawT*(31/44)
+  if(rawT>=56)return
+  const t=rawT*(31/56)
   const e=ease((t+1)/7),exit=clamp((t-19)/12)**2,color=palette[cfg.id]??'#ffeeac'
   c.save()
   c.translate(slot?960:0,86-98*exit);c.scale(slot?-1:1,1)

@@ -47,6 +47,6 @@ export const MAODIE_CONFIG:NinjaConfig={
      endFrame:t+(i===3?5:4),offsetX:i===3?92:90,width:i===3?248:228,height:i===3?152:142,
      zHalfWidth:i===3?90:82,knockbackX:i===3?12.5:0,launchY:i===3?10.5:0,
      pullToOffsetX:i===3?undefined:76,forceKnockdown:i===3,hitsGrounded:true,
-     hitstopFrames:i===3?8:4,hitstunFrames:i===3?38:34}))})
+     hitstopFrames:i===3?8:4,hitstunFrames:i===3?38:34}))}, 3.0)
  }
 };

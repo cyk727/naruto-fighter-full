@@ -38,7 +38,7 @@ it('expires after five seconds',()=>{
 });
 it('launches then lands all six ultimate hits',()=>{
   const {a,b,play}=duel();
-  expect(play(B.ULTIMATE,110)).toBe(6);
+  expect(play(B.ULTIMATE,240)).toBe(6);
   expect(a.chakra).toBe(0);
   expect(b.maxHp-b.hp).toBe(5100);
 });
@@ -46,7 +46,7 @@ it.each([-1,0,1])('checks strict 20 percent threshold before first damage (%i HP
   const {a,b,tick}=duel();
   b.hp=b.maxHp/5+delta;
   tick(B.ULTIMATE);
-  for(let n=0;n<28 && !a.moveHitIds.length;n++)tick();
+  for(let n=0;n<40 && !a.moveHitIds.length;n++)tick();
   expect(a.moveHitIds).toContain('jg_moon0');
   if(delta<0)expect(b.hp).toBe(0);
   else {expect(b.hp).toBeGreaterThan(0);expect(b.vy).toBeGreaterThan(0);}
@@ -54,8 +54,8 @@ it.each([-1,0,1])('checks strict 20 percent threshold before first damage (%i HP
 it('cannot execute through invulnerability or across the map',()=>{
   for(const gap of [85,600]){
     const {b,play}=duel(gap); b.hp=3000;
-    if(gap===85)b.invulnFrames=150;
-    play(B.ULTIMATE); expect(b.hp).toBe(3000);
+    if(gap===85)b.invulnFrames=240;
+    play(B.ULTIMATE,240); expect(b.hp).toBe(3000);
   }
 });
 
@@ -64,7 +64,7 @@ it('respects guard before checking execute',()=>{
   const w=createInitialWorld(j,bear);
   const [a,b]=w.fighters;
   a.chakra=4;b.hp=2000;b.x=a.x+toFp(80);
-  for(let i=0;i<20;i++)stepWorld(w,{p1:i?0:B.ULTIMATE,p2:i?0:B.SKILL2},[j,bear]);
+  for(let i=0;i<36;i++)stepWorld(w,{p1:i?0:B.ULTIMATE,p2:i===16?B.SKILL2:0},[j,bear]);
   expect(a.moveHitIds).toContain('jg_moon0');
   expect(b.hp).toBe(2000);
 });
@@ -72,7 +72,7 @@ it('executes the active fighter only and hands over to the reserve',()=>{
   const w=createInitialWorld([j,target,j],[target,j,target]);
   const [a,b]=w.fighters;
   a.chakra=4;b.hp=2000;b.x=a.x+toFp(80);
-  for(let i=0;i<115;i++)stepWorld(w,{p1:i?0:B.ULTIMATE,p2:0},[j,target],getNinjaConfig);
+  for(let i=0;i<150;i++)stepWorld(w,{p1:i?0:B.ULTIMATE,p2:0},[j,target],getNinjaConfig);
   expect(w.winnerSlot).toBeNull();
   expect(w.teams[1].activeIndex).toBe(1);
   expect(w.fighters[1].hp).toBe(j.maxHp);
@@ -165,7 +165,7 @@ it('cancels the launcher into an ultimate without resetting the slash cooldown',
   tick(B.ULTIMATE);
   expect(a.currentMove).toBe('ULTIMATE');
   expect(a.skill1CooldownFrames).toBe(420);
-  for(let i=0;i<20;i++)tick();
+  for(let i=0;i<36;i++)tick();
   expect(a.moveHitIds).toContain('jg_moon0');
 });
 it('镜影留场时开大不产生虚假的同步挥镰',()=>{

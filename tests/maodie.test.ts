@@ -2,7 +2,7 @@ import {it,expect} from 'vitest';
 import {createInitialWorld,stepWorld,InputBit as B,toFp,FIXED_FPS} from '../src/core';
 import {getNinjaConfig} from '../src/content/registry';
 import {getIntroBanter,getVictoryBanter} from '../src/content/fighterBanter';
-function duel(first:number,other=0,gap=80,startHp?:number){
+function duel(first:number,other=0,gap=80,startHp?:number,frames=105){
  const cat=getNinjaConfig('maodie'),enemy=getNinjaConfig('shiqi_young');
  const w=createInitialWorld(cat,enemy);const [a,b]=w.fighters;
  a.chakra=4;b.x=a.x+toFp(gap);
@@ -11,7 +11,7 @@ function duel(first:number,other=0,gap=80,startHp?:number){
  const heals:number[]=[];
  let peakSlow=0;
  let cdAfterEat=0;
- for(let i=0;i<105;i++){
+ for(let i=0;i<frames;i++){
   stepWorld(w,{p1:i?0:first,p2:i?0:other},[cat,enemy]);
   if(b.slowFrames>peakSlow)peakSlow=b.slowFrames;
   if(i===40)cdAfterEat=a.skill2CooldownFrames;
@@ -113,8 +113,8 @@ it('格挡后仅反击一次且不受伤',()=>{
  expect(heals).toHaveLength(0);
  expect(hits).toEqual([2737]);
 });
-it('三哈一重拍消耗四豆且末击最重',()=>{const {a,hits}=duel(B.ULTIMATE);expect(a.chakra).toBe(0);expect(hits).toHaveLength(4);expect(hits[3]).toBe(Math.max(...hits));});
-it('远处不会隔空拍中',()=>expect(duel(B.ULTIMATE,0,400).hits).toHaveLength(0));
+it('三哈一重拍消耗四豆且末击最重',()=>{const {a,hits}=duel(B.ULTIMATE,0,80,undefined,220);expect(a.chakra).toBe(0);expect(hits).toHaveLength(4);expect(hits[3]).toBe(Math.max(...hits));});
+it('远处不会隔空拍中',()=>expect(duel(B.ULTIMATE,0,400,undefined,220).hits).toHaveLength(0));
 it('耄耋专属宿敌互动台词生效',()=>{
  const [l1,l2]=getIntroBanter('maodie','bohe_cat');
  expect(l1).toContain('薄荷小鱼干');

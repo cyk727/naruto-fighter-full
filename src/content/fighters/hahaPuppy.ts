@@ -304,6 +304,6 @@ export const HAHA_PUPPY_CONFIG: NinjaConfig = {
           chakraGain: 0,
         },
       ],
-    }),
+    }, 2.7),
   },
 };

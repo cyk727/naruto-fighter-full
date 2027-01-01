@@ -81,7 +81,7 @@ describe('ck设计稿（御剑双形态）专属机制', () => {
     expect(b.hp).toBe(b.maxHp);
     // 巨剑落下爆发单发高伤
     let maxHit = 0;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 90; i++) {
       tick();
       if (b.maxHp - b.hp > maxHit) maxHit = b.maxHp - b.hp;
     }
@@ -90,7 +90,7 @@ describe('ck设计稿（御剑双形态）专属机制', () => {
     // 走出落点范围可轻松躲掉太虚巨剑
     const dodge = setup(115);
     dodge.tick(B.ULTIMATE);
-    for (let i = 0; i < 70; i++) dodge.tick(0, B.RIGHT);
+    for (let i = 0; i < 110; i++) dodge.tick(0, B.RIGHT);
     expect(dodge.b.hp).toBe(dodge.b.maxHp);
   });
 

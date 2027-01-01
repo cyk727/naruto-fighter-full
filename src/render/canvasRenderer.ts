@@ -210,8 +210,12 @@ export class CanvasRenderer {
     paintStage(ctx,this.stageId,camX,renderTime);
 
     const slot=this.camera.ultimateCasterSlot;
-    const age=75-this.camera.ultimateFlashFrames;
-    if(age<75)finisher(ctx,world,slot,configs[slot],camX,age);
+    const age=259-this.camera.ultimateFlashFrames;
+    const caster=world.fighters[slot];
+    const ultBackdropDur=caster.ck && caster.ck.arrayFrames>0 && caster.currentMove!=='ULTIMATE'
+      ? 110
+      : Math.min(250, Math.max(82, Math.round(configs[slot].moves.ULTIMATE.totalFrames * 1.05)));
+    if(age<ultBackdropDur)finisher(ctx,world,slot,configs[slot],camX,age,ultBackdropDur);
 
     for(const zone of world.hazardZones){
       if(zone.kind==='WIND_VORTEX'){
@@ -339,7 +343,7 @@ export class CanvasRenderer {
     this.drawEmoteBubbles(ctx, world, camX);
 
     ctx.restore();
-    if(age<44)cutIn(ctx,configs[slot],age,slot);
+    if(age<56)cutIn(ctx,configs[slot],age,slot);
 
     // 5. 顶部 HUD、实测帧率徽标与底部同步信息
     renderHud(ctx, world, configs, status, w, h, liveFps);

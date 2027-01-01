@@ -5,7 +5,7 @@ import type { FighterEntity, NinjaConfig, MoveSlot } from './types';
 
 export const FOLLOW_UP = 72;
 export const MIRROR_TIME = 5 * FIXED_FPS;
-export const EXECUTION_TIME = 54;
+export const EXECUTION_TIME = 78;
 export const isSlash = (s: MoveSlot|null) => s==='SKILL1'||s==='SKILL1_B'||s==='SKILL1_C';
 
 // Only confirmed fighter hits reach this function. Guarded contacts and

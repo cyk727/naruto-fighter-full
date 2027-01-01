@@ -110,7 +110,7 @@ describe('狗爹（太子）（龙纹御剑）专属机制', () => {
     sNorm.b.scrollArmorFrames = 60; // 给对手挂霸体，验证抓取可破霸体！
     sNorm.tick(B.ULTIMATE);
     expect(sNorm.a.prince?.empoweredCast).toBe(false);
-    for (let i = 0; i < 85; i++) sNorm.tick();
+    for (let i = 0; i < 190; i++) sNorm.tick();
     const dmgNorm = sNorm.b.maxHp - sNorm.b.hp;
     expect(dmgNorm).toBe(4800);
 
@@ -120,7 +120,7 @@ describe('狗爹（太子）（龙纹御剑）专属机制', () => {
     sEmp.tick(B.ULTIMATE);
     expect(sEmp.a.prince?.empoweredCast).toBe(true);
     expect(sEmp.a.prince?.charge).toBe(0);
-    for (let i = 0; i < 95; i++) sEmp.tick();
+    for (let i = 0; i < 210; i++) sEmp.tick();
     const dmgEmp = sEmp.b.maxHp - sEmp.b.hp;
     expect(dmgEmp).toBe(6450);
   });
