@@ -460,8 +460,12 @@ export interface FighterEntity {
   /** 当前承受的连击统计 */
   comboCount: number;
   comboDamage: number;
-  /** 保护值累计（平地僵直/抓取按 70% 计入，浮空/奥义按 100% 计入） */
+  /** 保护值累计（平地僵直/抓取按 75% 计入，浮空/奥义按 100% 计入；断连后延迟衰减，防洗保护） */
   protectionDamage: number;
+  /** 防断连洗保护累计受击段数（与 protectionDamage 同步锁定与衰减） */
+  protectionHits: number;
+  /** 保护值锁定剩余帧数（脱离受击且无敌结束后归零前不衰减） */
+  protectionHoldFrames: number;
   airHitsTaken: number;
   prevInputBits: number;
   stopPresses: number;

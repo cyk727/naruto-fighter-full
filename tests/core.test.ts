@@ -23,6 +23,8 @@ import {
   GRAVITY_FP,
   GROUND_GRAB_PROTECTION_WEIGHT_PCT,
   PROTECTION_DAMAGE_THRESHOLD,
+  PROTECTION_DECAY_DELAY_FRAMES,
+  PROTECTION_DECAY_PER_FRAME,
   PROTECTION_HIT_THRESHOLD,
   PROTECTION_OVERFLOW_DAMAGE_PCT,
   SCROLL_LIST,
@@ -354,6 +356,126 @@ describe('2.5D Deterministic Fighting Core', () => {
     const expectedDmg = expectedRoom + Math.trunc((expectedOverflow * PROTECTION_OVERFLOW_DAMAGE_PCT) / 100);
     expect(ckTriggeredRed).toBe(true);
     expect(hpBeforeCkUlt - ckWorld.fighters[1].hp).toBe(expectedDmg);
+  });
+
+  it('prevents combo-drop & float-drop protection resets (防断连/放落地洗保护) and decays only after safe neutral', () => {
+    const maodie = getNinjaConfig('maodie');
+    const pair: [NinjaConfig, NinjaConfig] = [maodie, GOUDIE_PUPPY_CONFIG];
+
+    // 1) 平地打几下 -> 停手断连回 IDLE 等待 1 秒 -> 再回来打，保护值保留并顺畅触发黄保与红保
+    {
+      const w = createInitialWorld(pair[0], pair[1]);
+      const [a, b] = w.fighters;
+      a.x = toFp(420);
+      b.x = toFp(500);
+      // 每轮打 1 技能（2049），再故意完全停手等对手硬直/倒地起身无敌结束并在 IDLE 断连停顿 30 帧，再回来继续打
+      let yellowCount = 0;
+      let redCount = 0;
+      for (let round = 0; round < 5; round++) {
+        a.skill1CooldownFrames = 0;
+        a.x = b.x - toFp(75);
+        stepWorld(w, { p1: InputBit.SKILL1, p2: InputBit.NONE }, pair);
+        for (let i = 0; i < 35; i++) {
+          stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+          yellowCount += w.events.filter((e) => e.type === 'YELLOW_PROTECTION_TRIGGERED').length;
+          redCount += w.events.filter((e) => e.type === 'PROTECTION_TRIGGERED').length;
+        }
+        if (redCount > 0) break;
+        // 故意停手等对手完全恢复 IDLE 且无敌结束，再多空等 30 帧（0.5 秒 < 2.5 秒锁定期）
+        for (let i = 0; i < 180 && (w.fighters[1].state !== 'IDLE' || b.invulnFrames > 0); i++) {
+          stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+        }
+        for (let i = 0; i < 30; i++) {
+          stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+        }
+        expect(w.fighters[1].state).toBe('IDLE');
+        expect(b.comboCount).toBe(0);
+        expect(b.protectionDamage).toBeGreaterThan(0);
+      }
+      expect(yellowCount).toBeGreaterThanOrEqual(1);
+      expect(redCount).toBe(1);
+      expect(b.protectionActive).toBe(true);
+    }
+
+    // 2) 浮空打几下 -> 空着让对手在空中落下倒地再起身 -> 无敌结束后立刻压起身，保护值与浮空次数仍完整保留
+    {
+      const w = createInitialWorld(pair[0], pair[1]);
+      const [a, b] = w.fighters;
+      a.x = toFp(420);
+      b.x = toFp(500);
+      b.state = 'AIRBORNE';
+      b.y = toFp(90);
+      b.vy = toFp(6);
+      b.protectionDamage = 4000;
+      b.protectionHits = 5;
+      b.protectionHoldFrames = PROTECTION_DECAY_DELAY_FRAMES;
+      b.airHitsTaken = 2;
+
+      // 完全停手，让对手浮空落地 -> 倒地 -> 起身 -> 无敌结束
+      for (let i = 0; i < 200 && (w.fighters[1].state !== 'IDLE' || b.invulnFrames > 0); i++) {
+        stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      }
+      expect(w.fighters[1].state).toBe('IDLE');
+      expect(b.invulnFrames).toBe(0);
+      expect(b.comboCount).toBe(0);
+      // 起身无敌刚结束时，先前的 4000 保护值与浮空计数未被洗掉
+      expect(b.protectionDamage).toBe(4000);
+      expect(b.protectionHits).toBe(5);
+      expect(b.airHitsTaken).toBe(2);
+
+      // 对手立刻回来打 1 技能 -> 直接跨过 4600 触发黄保
+      a.x = b.x - toFp(75);
+      let hitYellow = false;
+      stepWorld(w, { p1: InputBit.SKILL1, p2: InputBit.NONE }, pair);
+      for (let i = 0; i < 20; i++) {
+        stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+        if (w.events.some((e) => e.type === 'YELLOW_PROTECTION_TRIGGERED')) hitYellow = true;
+      }
+      expect(hitYellow).toBe(true);
+      expect(b.protectionDamage).toBeGreaterThanOrEqual(YELLOW_PROTECTION_DAMAGE_THRESHOLD);
+    }
+
+    // 3) 真正脱战满 2.5 秒（150 帧）后开始按每帧 40 平稳衰减归零；交替身立即清空
+    {
+      const w = createInitialWorld(pair[0], pair[1]);
+      const [, b] = w.fighters;
+      b.protectionDamage = 1200;
+      b.protectionHits = 4;
+      b.protectionHoldFrames = PROTECTION_DECAY_DELAY_FRAMES;
+      b.airHitsTaken = 2;
+
+      // 锁定期内（150 帧）保持不变
+      for (let i = 0; i < PROTECTION_DECAY_DELAY_FRAMES; i++) {
+        stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      }
+      expect(b.protectionDamage).toBe(1200);
+      expect(b.protectionHoldFrames).toBe(0);
+
+      // 锁定期满后开始衰减（每帧 -40）
+      stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      expect(b.protectionDamage).toBe(1200 - PROTECTION_DECAY_PER_FRAME);
+
+      // 继续安全拉扯直到归零
+      for (let i = 0; i < 40; i++) {
+        stepWorld(w, { p1: InputBit.NONE, p2: InputBit.NONE }, pair);
+      }
+      expect(b.protectionDamage).toBe(0);
+      expect(b.protectionHits).toBe(0);
+      expect(b.airHitsTaken).toBe(0);
+
+      // 替身脱困立即清零所有保护累计
+      b.state = 'HITSTUN';
+      b.hitstunFrames = 30;
+      b.protectionDamage = 5000;
+      b.protectionHits = 8;
+      b.protectionHoldFrames = PROTECTION_DECAY_DELAY_FRAMES;
+      b.chakra = 2;
+      stepWorld(w, { p1: InputBit.NONE, p2: InputBit.SUBSTITUTE }, pair);
+      expect(b.state).toBe('SUBSTITUTION');
+      expect(b.protectionDamage).toBe(0);
+      expect(b.protectionHits).toBe(0);
+      expect(b.protectionHoldFrames).toBe(0);
+    }
   });
 
   it('supports LockstepDriver snapshot rollback & deterministic resimulation', () => {

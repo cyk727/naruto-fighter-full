@@ -11,6 +11,7 @@ import {
   KNOCKDOWN_BASE_FRAMES,
   MAX_CHAKRA,
   PROTECTION_DAMAGE_THRESHOLD,
+  PROTECTION_DECAY_DELAY_FRAMES,
   PROTECTION_HIT_THRESHOLD,
   PROTECTION_INVULN_FRAMES,
   PROTECTION_OVERFLOW_DAMAGE_PCT,
@@ -618,11 +619,15 @@ function applyHitToDefender(
     return;
   }
 
-  // 更新连击计数与防无限连保护检查
+  // 更新连击计数与防无限连保护检查（保护值与段数独立于连击显示，断连后延迟衰减防洗保护）
   defender.comboCount = nextCombo;
   defender.comboDamage += finalDamage;
   if (!echoNoScale) {
     defender.protectionDamage += Math.trunc((finalDamage * protWeightPct) / 100);
+    defender.protectionHits += 1;
+    defender.protectionHoldFrames = PROTECTION_DECAY_DELAY_FRAMES;
+  } else if (defender.protectionDamage > 0 || defender.protectionHits > 0) {
+    defender.protectionHoldFrames = PROTECTION_DECAY_DELAY_FRAMES;
   }
   defender.currentMove = null;
   defender.bufferedMove = null;
@@ -632,7 +637,7 @@ function applyHitToDefender(
     ? crossesDamageProt || defender.protectionDamage >= ULTIMATE_PROTECTION_DAMAGE_THRESHOLD
     : crossesDamageProt ||
       defender.protectionDamage >= PROTECTION_DAMAGE_THRESHOLD ||
-      defender.comboCount >= PROTECTION_HIT_THRESHOLD;
+      Math.max(defender.comboCount, defender.protectionHits) >= PROTECTION_HIT_THRESHOLD;
 
   if (hitProtection) {
     defender.protectionActive = true;

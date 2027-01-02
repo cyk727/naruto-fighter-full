@@ -71,8 +71,11 @@ export const ULTIMATE_PROTECTION_DAMAGE_THRESHOLD = Math.trunc(
 );
 export const PROTECTION_OVERFLOW_DAMAGE_PCT = 50; // 触发红保/大招红保那一击，超出阈值的溢出伤害按 50% 折算
 export const GROUND_GRAB_PROTECTION_WEIGHT_PCT = 75; // 平地僵直/抓取命中按 75% 计入保护值（实际扣血仍 100%）
-export const PROTECTION_HIT_THRESHOLD = 17; // 单套连击达到 17 Hit 触发红保（匹配 7200 红保）
+export const PROTECTION_HIT_THRESHOLD = 17; // 单套/短窗累计受击达到 17 Hit 触发红保（匹配 7200 红保）
 export const PROTECTION_INVULN_FRAMES = 84; // 保护落地无敌帧
+export const PROTECTION_DECAY_DELAY_FRAMES = 150; // 脱离受击且无敌结束后，保护值继续锁定 2.5 秒（防断连/放落地洗保护）
+export const PROTECTION_DECAY_PER_FRAME = 40; // 锁定期结束后每帧衰减 40 保护值（2400/秒），平稳回落至 0
+export const PROTECTION_HIT_DECAY_INTERVAL_FRAMES = 12; // 衰减期每 12 帧衰减 1 次保护连击计数
 
 /** 地面掉落武器（如拾柒掷出的短刀）机制常量 */
 export const GROUND_WEAPON_LIFETIME_FRAMES = 12 * FIXED_FPS; // 12 秒未捡起自动飞回，避免死锁

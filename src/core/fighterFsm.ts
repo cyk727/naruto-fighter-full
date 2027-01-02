@@ -10,6 +10,9 @@ import {
   CHEAT_SPEED_FRAMES,
   FIXED_FPS,
   MAX_CHAKRA,
+  PROTECTION_DECAY_DELAY_FRAMES,
+  PROTECTION_DECAY_PER_FRAME,
+  PROTECTION_HIT_DECAY_INTERVAL_FRAMES,
   SLOW_SPEED_PCT,
   SPEED_BOOST_PCT,
   SUB_CHAKRA_COST,
@@ -395,11 +398,7 @@ function tryTriggerSubstitution(
   fighter.subCooldownFrames = SUB_COOLDOWN_FRAMES;
   fighter.grabbedByTailFrames = 0;
   fighter.bambooTrapFrames = 0;
-  fighter.protectionActive = false;
-  fighter.comboCount = 0;
-  fighter.comboDamage = 0;
-  fighter.protectionDamage = 0;
-  fighter.airHitsTaken = 0;
+  resetAllProtection(fighter);
 
   world.events.push({
     type: 'SUBSTITUTION',
@@ -485,12 +484,57 @@ function pickRequestedAttack(
   return null;
 }
 
-function resetComboTracking(fighter: FighterEntity): void {
+/** 仅清空当前可见连击数/单套连伤显示（断连时保留保护记忆，防止对手停手断连洗保护） */
+function resetComboStreak(fighter: FighterEntity): void {
+  fighter.comboCount = 0;
+  fighter.comboDamage = 0;
+}
+
+/** 完全清空所有连击与黄/红保累计（仅在红保触发完毕起身或交替身脱困时调用） */
+function resetAllProtection(fighter: FighterEntity): void {
   fighter.comboCount = 0;
   fighter.comboDamage = 0;
   fighter.protectionDamage = 0;
+  fighter.protectionHits = 0;
+  fighter.protectionHoldFrames = 0;
   fighter.airHitsTaken = 0;
   fighter.protectionActive = false;
+}
+
+/**
+ * 保护值延迟衰减：
+ * - 受击/浮空/倒地/起身无敌期间绝不衰减；
+ * - 脱离受击且无敌结束后进入自由态，先锁定 2.5 秒（150 帧），期满后再缓慢回落至 0。
+ */
+function tickProtectionDecay(fighter: FighterEntity): void {
+  if (fighter.protectionActive) return;
+  if (fighter.protectionDamage <= 0 && fighter.protectionHits <= 0 && fighter.airHitsTaken <= 0) {
+    fighter.protectionHoldFrames = 0;
+    return;
+  }
+  if (
+    (fighter.state !== 'IDLE' && fighter.state !== 'MOVE' && fighter.state !== 'ATTACK') ||
+    fighter.invulnFrames > 0
+  ) {
+    return;
+  }
+  if (fighter.protectionHoldFrames > 0) {
+    fighter.protectionHoldFrames -= 1;
+    return;
+  }
+  if (fighter.protectionDamage > 0) {
+    fighter.protectionDamage = Math.max(0, fighter.protectionDamage - PROTECTION_DECAY_PER_FRAME);
+  }
+  if (
+    fighter.protectionHits > 0 &&
+    fighter.stateFrame % PROTECTION_HIT_DECAY_INTERVAL_FRAMES === 0
+  ) {
+    fighter.protectionHits = Math.max(0, fighter.protectionHits - 1);
+  }
+  if (fighter.protectionDamage === 0) {
+    fighter.protectionHits = 0;
+    fighter.airHitsTaken = 0;
+  }
 }
 
 function tryTriggerScroll(
@@ -740,11 +784,12 @@ export function stepFighterFSM(
   if (!(bits & InputBit.HOLD_ATTACK)) fighter.autoRepeatDelay = 0;
   else if (fighter.autoRepeatDelay > 0) fighter.autoRepeatDelay--;
   fighter.stateFrame += 1;
+  tickProtectionDecay(fighter);
 
   switch (fighter.state) {
     case 'IDLE':
     case 'MOVE': {
-      resetComboTracking(fighter);
+      resetComboStreak(fighter);
 
       // 允许在自由态发起普攻/技能/奥义
       const requested = pickRequestedAttack(fighter, config, bits, undefined, fighter.autoRepeatDelay === 0);
@@ -1107,7 +1152,13 @@ export function stepFighterFSM(
       if (fighter.stateFrame >= fighter.hitstunFrames) {
         fighter.state = 'IDLE';
         fighter.stateFrame = 0;
-        resetComboTracking(fighter);
+        resetComboStreak(fighter);
+        if (fighter.protectionDamage > 0 || fighter.protectionHits > 0) {
+          fighter.protectionHoldFrames = Math.max(
+            fighter.protectionHoldFrames,
+            PROTECTION_DECAY_DELAY_FRAMES
+          );
+        }
       }
       break;
     }
@@ -1122,7 +1173,17 @@ export function stepFighterFSM(
         fighter.state = 'WAKEUP';
         fighter.stateFrame = 0;
         fighter.invulnFrames = Math.max(fighter.invulnFrames, WAKEUP_INVULN_FRAMES);
-        resetComboTracking(fighter);
+        if (fighter.protectionActive) {
+          resetAllProtection(fighter);
+        } else {
+          resetComboStreak(fighter);
+          if (fighter.protectionDamage > 0 || fighter.protectionHits > 0) {
+            fighter.protectionHoldFrames = Math.max(
+              fighter.protectionHoldFrames,
+              PROTECTION_DECAY_DELAY_FRAMES
+            );
+          }
+        }
       }
       break;
     }

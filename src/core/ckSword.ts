@@ -7,6 +7,7 @@ import {
   KNOCKDOWN_BASE_FRAMES,
   MAX_CHAKRA,
   PROTECTION_DAMAGE_THRESHOLD,
+  PROTECTION_DECAY_DELAY_FRAMES,
   PROTECTION_INVULN_FRAMES,
   PROTECTION_OVERFLOW_DAMAGE_PCT,
   toFp,
@@ -282,6 +283,8 @@ export function tickCkSword(
             if (!armored) {
               opponent.comboDamage += dmg;
               opponent.protectionDamage += dmg;
+              opponent.protectionHits += 1;
+              opponent.protectionHoldFrames = PROTECTION_DECAY_DELAY_FRAMES;
               if (crossesProt || opponent.protectionDamage >= PROTECTION_DAMAGE_THRESHOLD) {
                 opponent.protectionActive = true;
                 opponent.invulnFrames = PROTECTION_INVULN_FRAMES;
