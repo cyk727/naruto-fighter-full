@@ -1,8 +1,6 @@
-import {
-  DEFAULT_AI_DIFFICULTY,
-  computeAiInput,
-} from '../core/aiController';
+import { DEFAULT_AI_DIFFICULTY } from '../core/aiController';
 import type { AiDifficulty } from '../core/aiController';
+import { computeTierAiInput } from '../core/tierAi';
 import { MAX_CHAKRA, SUB_CHAKRA_COST, toFp } from '../core/constants';
 import { DEFAULT_P1_SCROLL, DEFAULT_P2_SCROLL } from '../core/scrolls';
 import type { ScrollId } from '../core/scrolls';
@@ -186,14 +184,14 @@ export class LocalSession implements ISession {
         }
         return InputBit.NONE;
       case 'AI_LIVE':
-        return computeAiInput(this.world, 1, this.configs, this.aiDifficulty);
+        return computeTierAiInput(this.world, 1, this.configs, this.aiDifficulty, this.resolve);
     }
   }
 
   public tick(localP1Bits: number, localP2Bits: number): SessionTickResult {
     const p2Bits = this.world.frame < this.world.openingFrames ? InputBit.NONE :
       this.mode === 'training'
-        ? computeAiInput(this.world, 1, this.configs, this.aiDifficulty)
+        ? computeTierAiInput(this.world, 1, this.configs, this.aiDifficulty, this.resolve)
         : this.mode === 'practice'
           ? this.computePracticeDummyBits()
           : localP2Bits;

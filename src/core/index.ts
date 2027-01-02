@@ -7,3 +7,4 @@ export * from './fighterFsm';
 export * from './simulation';
 export * from './scrolls';
 export * from './aiController';
+export * from './tierAi';
